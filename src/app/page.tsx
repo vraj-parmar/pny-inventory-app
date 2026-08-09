@@ -1,103 +1,117 @@
-import Image from "next/image";
+import { redirect } from "next/navigation";
 
-export default function Home() {
+import { auth, signOut } from "@/lib/auth";
+import { db } from "@/lib/db";
+
+/**
+ * TEMPORARY home page — proves the auth and database chain works end to end.
+ *
+ * Replaced by the real role-scoped dashboard (docs/14-ui-and-navigation.md)
+ * once the app shell lands.
+ */
+
+export default async function HomePage() {
+  const session = await auth();
+  if (!session?.user) redirect("/sign-in");
+
+  // The session is a claim, not a fact. Authorisation always re-reads the user
+  // from the database — docs/12-access-control.md.
+  const user = await db.user.findUnique({
+    where: { id: session.user.id },
+    select: {
+      email: true,
+      name: true,
+      role: true,
+      genderScope: true,
+      isAuditor: true,
+      isActive: true,
+    },
+  });
+
+  if (!user?.isActive) {
+    // Deactivated mid-session: refused on the very next request.
+    redirect("/sign-in?error=AccessDenied");
+  }
+
+  const [people, items, users, auditEntries] = await Promise.all([
+    db.person.count(),
+    db.item.count(),
+    db.user.count(),
+    db.auditLog.count(),
+  ]);
+
   return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+    <main className="mx-auto max-w-2xl px-5 py-10">
+      <header className="mb-8">
+        <h1 className="text-2xl font-semibold tracking-tight text-ink">
+          PNY Inventory
+        </h1>
+        <p className="mt-1 text-sm text-ink-soft">
+          Week 1 · foundation. The dashboard replaces this page.
+        </p>
+      </header>
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
-        </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
+      <section className="mb-6 rounded-[--radius-card] border border-line bg-surface p-5">
+        <h2 className="text-xs font-semibold uppercase tracking-wide text-ink-faint">
+          Signed in
+        </h2>
+        <p className="mt-2 text-lg font-medium text-ink">
+          {user.name ?? user.email}
+        </p>
+        <p className="text-sm text-ink-soft">{user.email}</p>
+
+        <dl className="mt-4 grid grid-cols-3 gap-3 border-t border-line pt-4 text-sm">
+          <div>
+            <dt className="text-xs text-ink-faint">Role</dt>
+            <dd className="mt-0.5 font-medium text-ink">{user.role}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-ink-faint">Scope</dt>
+            <dd className="mt-0.5 font-medium text-ink">{user.genderScope}</dd>
+          </div>
+          <div>
+            <dt className="text-xs text-ink-faint">Auditor</dt>
+            <dd className="mt-0.5 font-medium text-ink">
+              {user.isAuditor ? "Yes" : "No"}
+            </dd>
+          </div>
+        </dl>
+      </section>
+
+      <section className="mb-8 rounded-[--radius-card] border border-line bg-surface p-5">
+        <h2 className="text-xs font-semibold uppercase tracking-wide text-ink-faint">
+          Database
+        </h2>
+        <dl className="mt-3 grid grid-cols-4 gap-3 text-sm">
+          <Stat label="People" value={people} />
+          <Stat label="Items" value={items} />
+          <Stat label="Users" value={users} />
+          <Stat label="Audit" value={auditEntries} />
+        </dl>
+      </section>
+
+      <form
+        action={async () => {
+          "use server";
+          await signOut({ redirectTo: "/sign-in" });
+        }}
+      >
+        <button
+          type="submit"
+          className="min-h-12 rounded-[--radius-control] border border-line bg-surface px-5 text-sm font-medium text-ink transition-colors hover:bg-surface-sunken"
         >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
+          Sign out
+        </button>
+      </form>
+    </main>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: number }) {
+  return (
+    <div>
+      <dt className="text-xs text-ink-faint">{label}</dt>
+      <dd className="tabular mt-0.5 text-xl font-semibold text-ink">{value}</dd>
     </div>
   );
 }

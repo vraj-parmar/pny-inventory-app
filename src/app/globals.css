@@ -1,26 +1,74 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/**
+ * Design tokens — docs/14-ui-and-navigation.md.
+ *
+ * Light only, deliberately. The app is used outdoors in a tent in daylight, and
+ * a single high-contrast palette is one less thing to get wrong in four weeks.
+ *
+ * Semantic colours pair with an icon or text everywhere they are used — colour
+ * is never the sole carrier of meaning (NFR-10).
+ */
+
+@theme {
+  /* Surfaces */
+  --color-canvas: #f6f7f9;
+  --color-surface: #ffffff;
+  --color-surface-sunken: #eef0f4;
+  --color-line: #d9dde5;
+  --color-line-strong: #b6bdcb;
+
+  /* Text */
+  --color-ink: #10151f;
+  --color-ink-soft: #4a5468;
+  --color-ink-faint: #78829a;
+
+  /* Brand — French blue / red, echoing v1's Paris palette */
+  --color-brand: #0b3b8c;
+  --color-brand-strong: #072a66;
+  --color-brand-soft: #e7edf8;
+  --color-accent: #d1344a;
+
+  /* Semantic state */
+  --color-ok: #1a7f52;
+  --color-ok-soft: #e3f4ec;
+  --color-warn: #9a6212;
+  --color-warn-soft: #fdf1dc;
+  --color-danger: #b3261e;
+  --color-danger-soft: #fdeceb;
+  --color-info: #1f5f8b;
+  --color-info-soft: #e6f0f7;
+
+  /* Radii */
+  --radius-control: 0.625rem;
+  --radius-card: 1rem;
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  html {
+    /* Stop iOS Safari zooming when a numeric field is focused at the desk. */
+    -webkit-text-size-adjust: 100%;
   }
-}
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  body {
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    /* Room for the fixed bottom nav plus the home indicator. */
+    padding-bottom: env(safe-area-inset-bottom);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Quantities must line up in columns. */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Visible focus is non-negotiable — gloved, hurried, outdoor use. */
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
 }
