@@ -1,0 +1,726 @@
+// PNY Inventory App — database schema
+//
+// Specification: docs/03-data-model.md. Read docs/04-quantity-semantics.md before
+// touching anything quantity-related; the counters here are load-bearing.
+//
+// Connection URLs come from prisma.config.ts (CLI) and src/lib/db.ts (runtime).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ===========================================================================
+// Enums
+// ===========================================================================
+
+/// Hierarchical: OWNER > ADMIN > LOGISTICS/EOD_CHECKER > VOLUNTEER.
+/// AUDITOR is deliberately NOT here — it is the orthogonal User.isAuditor flag,
+/// grantable only by OWNER. See docs/12-access-control.md.
+enum Role {
+  OWNER
+  ADMIN
+  LOGISTICS
+  EOD_CHECKER
+  VOLUNTEER
+}
+
+/// Applies to the person a transaction is FOR, never to items.
+enum GenderScope {
+  GENTS
+  LADIES
+  BOTH
+}
+
+enum Gender {
+  GENTS
+  LADIES
+}
+
+enum ItemType {
+  PROP
+  COSTUME
+}
+
+enum Location {
+  INDIA
+  USA
+  LONDON
+  PARIS
+}
+
+/// Stock commits at AWAITING_HANDOVER, not at COMPLETED. See docs/05-state-machines.md.
+enum CheckoutStatus {
+  AWAITING_HANDOVER
+  COMPLETED
+  CANCELLED
+}
+
+/// The loan settles at AWAITING_DROPOFF, not at COMPLETED.
+enum ReturnStatus {
+  AWAITING_DROPOFF
+  COMPLETED
+  CANCELLED
+}
+
+/// One ReturnLine per (item, condition) — never three counters on one row.
+enum ReturnCondition {
+  GOOD
+  DAMAGED
+  LOST
+}
+
+/// VERIFIED and FAILED are terminal. DAMAGED/LOST lines are created VERIFIED.
+enum EodStatus {
+  AWAITING_EOD
+  VERIFIED
+  FAILED
+}
+
+enum ShipmentMode {
+  CONTAINER
+  VEHICLE
+  AIR
+  HAND_CARRY
+}
+
+/// Only these legs are tracked. USA->London is recorded as ARRIVE_LONDON;
+/// India->Paris direct is recorded as ARRIVE_PARIS. See docs/11-flow-transit.md.
+enum ShipmentLeg {
+  ARRIVE_LONDON
+  LONDON_TO_PARIS
+  ARRIVE_PARIS
+  OUTBOUND_FROM_PARIS
+}
+
+/// RECEIVED is terminal — corrections go through item stock adjustment.
+enum ShipmentStatus {
+  PLANNED
+  DEPARTED
+  ARRIVED
+  RECEIVED
+}
+
+enum EodFailReason {
+  NOT_ON_SHELF
+  WRONG_QUANTITY
+  WRONG_ITEM
+  OTHER
+}
+
+enum AuditOutcome {
+  SUCCESS
+  FAILURE
+  DENIED
+}
+
+/// Taxonomy defined in docs/13-audit-and-privacy.md.
+enum AuditAction {
+  // Auth
+  AUTH_SIGN_IN
+  AUTH_SIGN_IN_DENIED
+  AUTH_SIGN_OUT
+
+  // Person
+  PERSON_LOOKUP
+  PERSON_LOOKUP_NOT_FOUND
+  PERSON_LOOKUP_OUT_OF_SCOPE
+
+  // Contact
+  PHONE_REVEALED
+  PHONE_ADDED
+  PHONE_UPDATED
+
+  // Check-out
+  CHECKOUT_STARTED
+  CHECKOUT_ABANDONED
+  CHECKOUT_CONFIRMED
+  CHECKOUT_COMPLETED
+  CHECKOUT_CANCELLED
+
+  // Check-in
+  RETURN_STARTED
+  RETURN_ABANDONED
+  RETURN_SUBMITTED
+  RETURN_ON_BEHALF
+  RETURN_COMPLETED
+  RETURN_CANCELLED
+
+  // End-of-day
+  EOD_VERIFIED
+  EOD_FAILED
+
+  // Items
+  ITEM_CREATED
+  ITEM_UPDATED
+  ITEM_LOCATION_SET
+  ITEM_STOCK_ADJUSTED
+
+  // Groups
+  GROUP_CREATED
+  GROUP_UPDATED
+  GROUP_ALLOCATION_CHANGED
+  GROUP_PACKED
+  GROUP_LEAD_CHANGED
+
+  // Transit
+  SHIPMENT_CREATED
+  SHIPMENT_UPDATED
+  SHIPMENT_DEPARTED
+  SHIPMENT_DEPARTURE_UNDONE
+  SHIPMENT_ARRIVED
+  SHIPMENT_ARRIVAL_UNDONE
+  SHIPMENT_RECEIVED
+  SHIPMENT_DISCREPANCY_RECORDED
+
+  // Users
+  USER_CREATED
+  USER_ROLE_CHANGED
+  USER_SCOPE_CHANGED
+  USER_DEACTIVATED
+  AUDITOR_GRANTED
+  AUDITOR_REVOKED
+
+  // Access
+  ACCESS_DENIED
+
+  // Data
+  IMPORT_RUN
+  EXPORT_GENERATED
+  BACKUP_SYNCED
+  RECONCILIATION_RUN
+  RECONCILIATION_MISMATCH
+  CONTACT_PURGED
+  SETTING_UPDATED
+
+  // Audit
+  AUDIT_VIEWED
+  AUDIT_SEARCHED
+  AUDIT_EXPORTED
+}
+
+// ===========================================================================
+// Staff and authentication
+// ===========================================================================
+
+model User {
+  id          String      @id @default(cuid())
+  email       String      @unique
+  name        String?
+  image       String?
+  role        Role        @default(VOLUNTEER)
+  genderScope GenderScope @default(BOTH)
+
+  /// Audit access. Grantable ONLY by OWNER — enforced in the service layer.
+  isAuditor Boolean @default(false)
+  isActive  Boolean @default(true)
+
+  emailVerified DateTime?
+
+  createdByUserId String?
+  createdBy       User?   @relation("UserCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  createdUsers    User[]  @relation("UserCreatedBy")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  accounts Account[]
+  sessions Session[]
+
+  auditLogs            AuditLog[]            @relation("AuditActor")
+  checkoutsPerformed   CheckoutTransaction[] @relation("CheckoutPerformedBy")
+  returnsPerformed     ReturnTransaction[]   @relation("ReturnPerformedBy")
+  eodChecks            ReturnLine[]          @relation("EodCheckedBy")
+  allocationReversals  ReturnAllocation[]    @relation("AllocationReversedBy")
+  contactUpdates       PersonContact[]       @relation("ContactUpdatedBy")
+  groupPacks           GroupAllocation[]     @relation("GroupPackedBy")
+  shipmentDepartures   Shipment[]            @relation("ShipmentDepartedBy")
+  shipmentArrivals     Shipment[]            @relation("ShipmentArrivedBy")
+  shipmentLineReceipts ShipmentLine[]        @relation("ShipmentLineReceivedBy")
+  settingUpdates       AppSetting[]          @relation("SettingUpdatedBy")
+
+  @@index([role])
+  @@index([isActive])
+}
+
+/// Auth.js adapter table.
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+/// Database-backed sessions, deliberately not JWT: deactivating a user must take
+/// effect on their very next request. See docs/12-access-control.md.
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// ===========================================================================
+// People
+// ===========================================================================
+
+/// The supplied directory. Authoritative: an SID absent here CANNOT collect.
+/// Contains NO contact details — those live in PersonContact so that person
+/// queries physically cannot return a phone number.
+model Person {
+  id        String  @id @default(cuid())
+  sid       String  @unique
+  firstName String
+  surname   String
+  gender    Gender
+  isActive  Boolean @default(true)
+
+  importedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  contact PersonContact?
+
+  checkoutTransactions CheckoutTransaction[] @relation("CheckoutPerson")
+  checkoutLines        CheckoutLine[]        @relation("CheckoutLinePerson")
+  returnsAsOwner       ReturnTransaction[]   @relation("ReturnLoanOwner")
+  returnsAsReturner    ReturnTransaction[]   @relation("ReturnReturnedBy")
+  groupsLed            Group[]               @relation("GroupLead")
+
+  @@index([surname, firstName])
+  @@index([gender])
+  @@index([isActive])
+}
+
+/// Contact details, quarantined from Person by design (docs/13-audit-and-privacy.md).
+/// The ONLY read path for phoneE164 is the audited person.revealPhone operation.
+/// Everything else reads a `hasPhone` boolean computed in the database.
+model PersonContact {
+  personId String @id
+  person   Person @relation(fields: [personId], references: [id], onDelete: Cascade)
+
+  /// E.164, e.g. +33612345678
+  phoneE164    String?
+  phoneCountry String?
+  email        String?
+
+  updatedByUserId String?
+  updatedBy       User?    @relation("ContactUpdatedBy", fields: [updatedByUserId], references: [id], onDelete: SetNull)
+  updatedAt       DateTime @updatedAt
+}
+
+// ===========================================================================
+// Inventory
+// ===========================================================================
+
+model Item {
+  id   String   @id @default(cuid())
+  /// Human-facing identifier: P-000 / C-000. Separate from the primary key so a
+  /// mislabelled code can be corrected without cascading through every loan.
+  code String   @unique
+  type ItemType
+  /// Per-type sequence backing `code`.
+  seq  Int
+
+  name        String
+  description String?
+  category    String?
+  photoUrl    String?
+
+  totalQty Int @default(0)
+
+  /// Location is three columns; the display string is composed in code and never
+  /// stored. A v1 spreadsheet formula went stale and lied about 76 rows.
+  rack      Int?
+  rowLetter String?
+  box       Int?
+
+  origin Location @default(LONDON)
+
+  /// Held out of circulation / written off. Neither returns to available stock.
+  /// totalQty is NEVER reduced by loss — see docs/02-requirements.md A-04.
+  damagedQty Int @default(0)
+  lostQty    Int @default(0)
+
+  isActive Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  checkoutLines    CheckoutLine[]
+  returnLines      ReturnLine[]
+  groupAllocations GroupAllocation[]
+  shipmentLines    ShipmentLine[]
+
+  @@unique([type, seq])
+  @@index([rack, rowLetter, box])
+  @@index([name])
+  @@index([type])
+  @@index([isActive])
+}
+
+// ===========================================================================
+// Check-out
+// ===========================================================================
+
+model CheckoutTransaction {
+  id        String @id @default(cuid())
+  /// Client-generated idempotency key, created when the form OPENS (not at
+  /// submit) so a retry reuses it. See docs/16-architecture.md.
+  requestId String @unique @db.Uuid
+
+  personId String
+  person   Person @relation("CheckoutPerson", fields: [personId], references: [id])
+
+  performedByUserId String
+  performedBy       User   @relation("CheckoutPerformedBy", fields: [performedByUserId], references: [id])
+
+  groupId String?
+  group   Group?  @relation(fields: [groupId], references: [id], onDelete: SetNull)
+
+  status CheckoutStatus @default(AWAITING_HANDOVER)
+
+  cancelReason String?
+
+  createdAt   DateTime  @default(now())
+  completedAt DateTime?
+
+  lines CheckoutLine[]
+
+  @@index([personId])
+  @@index([status])
+  @@index([createdAt])
+  @@index([groupId])
+}
+
+model CheckoutLine {
+  id String @id @default(cuid())
+
+  transactionId String
+  transaction   CheckoutTransaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+
+  /// Denormalised from the transaction. "What does SID X still owe?" is the
+  /// hottest query in the app. INVARIANT: always equals transaction.personId
+  /// (reconciliation check R7).
+  personId String
+  person   Person @relation("CheckoutLinePerson", fields: [personId], references: [id])
+
+  itemId String
+  item   Item   @relation(fields: [itemId], references: [id])
+
+  /// Units taken. Immutable once written.
+  qty Int
+
+  expectedReturnDate DateTime @db.Date
+
+  /// Running totals of non-reversed allocations pointing at this line. They make
+  /// every quantity an O(1) single-row read instead of an aggregate over the
+  /// return history. Only ever written in the same transaction as the allocation.
+  /// Reconciliation checks R1-R3 re-derive them from scratch.
+  ///
+  ///   onLoan    = qty - verifiedReturnedQty
+  ///   stillOwed = qty - verifiedReturnedQty - pendingReturnedQty
+  ///
+  /// See docs/04-quantity-semantics.md.
+  verifiedReturnedQty Int @default(0)
+  pendingReturnedQty  Int @default(0)
+
+  createdAt DateTime @default(now())
+
+  allocations ReturnAllocation[]
+
+  @@index([personId, itemId])
+  @@index([expectedReturnDate])
+  @@index([transactionId])
+  @@index([itemId])
+}
+
+// ===========================================================================
+// Check-in
+// ===========================================================================
+
+model ReturnTransaction {
+  id        String @id @default(cuid())
+  requestId String @unique @db.Uuid
+
+  /// Whose loan is being settled.
+  personId String
+  person   Person @relation("ReturnLoanOwner", fields: [personId], references: [id])
+
+  /// Who physically handed the items in, when that is someone else (FR-39).
+  /// Null for an ordinary return.
+  returnedByPersonId String?
+  returnedBy         Person? @relation("ReturnReturnedBy", fields: [returnedByPersonId], references: [id])
+
+  performedByUserId String
+  performedBy       User   @relation("ReturnPerformedBy", fields: [performedByUserId], references: [id])
+
+  status ReturnStatus @default(AWAITING_DROPOFF)
+
+  cancelReason String?
+
+  createdAt   DateTime  @default(now())
+  completedAt DateTime?
+
+  lines ReturnLine[]
+
+  @@index([personId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+/// One line per (item, condition). Splitting by condition means a failed EoD check
+/// reverses exactly one line — no proportional arithmetic.
+model ReturnLine {
+  id String @id @default(cuid())
+
+  returnTransactionId String
+  returnTransaction   ReturnTransaction @relation(fields: [returnTransactionId], references: [id], onDelete: Cascade)
+
+  itemId String
+  item   Item   @relation(fields: [itemId], references: [id])
+
+  condition ReturnCondition
+  qty       Int
+
+  /// GOOD lines start AWAITING_EOD. DAMAGED and LOST are created VERIFIED —
+  /// there is no shelf count to confirm (A-06).
+  eodStatus EodStatus @default(AWAITING_EOD)
+
+  eodCheckedByUserId String?
+  eodCheckedBy       User?          @relation("EodCheckedBy", fields: [eodCheckedByUserId], references: [id], onDelete: SetNull)
+  eodCheckedAt       DateTime?
+  eodFailReason      EodFailReason?
+  eodNote            String?
+
+  /// Damage description.
+  note String?
+
+  createdAt DateTime @default(now())
+
+  allocations ReturnAllocation[]
+
+  @@index([eodStatus])
+  @@index([returnTransactionId])
+  @@index([itemId])
+  @@index([createdAt])
+}
+
+/// THE link v1 never had: this return repays that specific check-out.
+/// Allocated FIFO by the checkout line's expectedReturnDate at the moment of
+/// return, so nothing downstream has to re-infer it. See docs/04-quantity-semantics.md.
+model ReturnAllocation {
+  id String @id @default(cuid())
+
+  returnLineId String
+  returnLine   ReturnLine @relation(fields: [returnLineId], references: [id], onDelete: Cascade)
+
+  checkoutLineId String
+  checkoutLine   CheckoutLine @relation(fields: [checkoutLineId], references: [id])
+
+  qty Int
+
+  /// A failed EoD check sets this — it NEVER deletes the row. A deleted row
+  /// cannot be audited.
+  reversedAt       DateTime?
+  reversedByUserId String?
+  reversedBy       User?     @relation("AllocationReversedBy", fields: [reversedByUserId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+
+  @@index([returnLineId])
+  @@index([checkoutLineId])
+  @@index([reversedAt])
+}
+
+// ===========================================================================
+// PNY groups
+// ===========================================================================
+
+model Group {
+  id   String @id @default(cuid())
+  name String @unique
+
+  leadPersonId String
+  leadPerson   Person @relation("GroupLead", fields: [leadPersonId], references: [id])
+
+  gender Gender
+
+  notes    String?
+  isPacked Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  allocations GroupAllocation[]
+  checkouts   CheckoutTransaction[]
+
+  @@index([leadPersonId])
+  @@index([gender])
+}
+
+/// A PLAN, not a loan. Reserves nothing and moves no stock — only the check-out
+/// on the day creates CheckoutLine rows.
+model GroupAllocation {
+  id String @id @default(cuid())
+
+  groupId String
+  group   Group  @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  itemId String
+  item   Item   @relation(fields: [itemId], references: [id])
+
+  plannedQty Int
+
+  packedQty      Int?
+  packedAt       DateTime?
+  packedByUserId String?
+  packedBy       User?     @relation("GroupPackedBy", fields: [packedByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([groupId, itemId])
+  @@index([itemId])
+}
+
+// ===========================================================================
+// Transit
+// ===========================================================================
+
+model Shipment {
+  id        String       @id @default(cuid())
+  reference String
+  mode      ShipmentMode
+  leg       ShipmentLeg
+
+  origin      Location
+  destination Location
+
+  plannedDepartureDate DateTime? @db.Date
+  plannedArrivalDate   DateTime? @db.Date
+
+  departedAt       DateTime?
+  departedByUserId String?
+  departedBy       User?     @relation("ShipmentDepartedBy", fields: [departedByUserId], references: [id], onDelete: SetNull)
+
+  arrivedAt       DateTime?
+  arrivedByUserId String?
+  arrivedBy       User?     @relation("ShipmentArrivedBy", fields: [arrivedByUserId], references: [id], onDelete: SetNull)
+
+  status ShipmentStatus @default(PLANNED)
+  notes  String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  lines ShipmentLine[]
+
+  @@index([status])
+  @@index([leg])
+  @@index([plannedArrivalDate])
+}
+
+model ShipmentLine {
+  id String @id @default(cuid())
+
+  shipmentId String
+  shipment   Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+
+  itemId String
+  item   Item   @relation(fields: [itemId], references: [id])
+
+  expectedQty Int
+  receivedQty Int?
+
+  /// Required when receivedQty differs from expectedQty (FR-85).
+  discrepancyNote String?
+
+  receivedAt       DateTime?
+  receivedByUserId String?
+  receivedBy       User?     @relation("ShipmentLineReceivedBy", fields: [receivedByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([shipmentId, itemId])
+  @@index([itemId])
+}
+
+// ===========================================================================
+// Audit
+// ===========================================================================
+
+/// APPEND-ONLY. The application's database role holds INSERT and SELECT on this
+/// table and nothing else — enforced by grant in a migration, not by convention.
+///
+/// actorEmail and subjectPersonSid are deliberate SNAPSHOTS rather than foreign
+/// keys: an entry must stay readable after the row it referred to is gone.
+model AuditLog {
+  id BigInt   @id @default(autoincrement())
+  at DateTime @default(now())
+
+  actorUserId String?
+  actor       User?   @relation("AuditActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+  actorEmail  String?
+
+  action  AuditAction
+  outcome AuditOutcome @default(SUCCESS)
+
+  entityType String?
+  entityId   String?
+
+  subjectPersonSid String?
+
+  summary String
+  data    Json?
+
+  requestId String? @db.Uuid
+  ip        String?
+  userAgent String?
+
+  @@index([at])
+  @@index([actorUserId])
+  @@index([action])
+  @@index([subjectPersonSid])
+  @@index([entityType, entityId])
+}
+
+// ===========================================================================
+// Settings
+// ===========================================================================
+
+/// Small key/value store: event dates, return instructions, feature flags.
+/// Avoids a redeploy to change a date — Q-01 is still open, so no date is
+/// hardcoded anywhere.
+model AppSetting {
+  key   String @id
+  value Json
+
+  updatedByUserId String?
+  updatedBy       User?    @relation("SettingUpdatedBy", fields: [updatedByUserId], references: [id], onDelete: SetNull)
+  updatedAt       DateTime @updatedAt
+}

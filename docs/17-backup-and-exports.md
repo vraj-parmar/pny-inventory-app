@@ -1,0 +1,138 @@
+# 17 — Backup and Exports
+
+Two different needs that are easy to conflate:
+
+- **Backup** — if the app is unavailable, can the event carry on?
+- **Export** — someone needs data in a spreadsheet to work with.
+
+Satisfies FR-42, FR-64, FR-113 to FR-115.
+
+---
+
+## What "backup" has to guarantee
+
+> If the app is down for two hours on the busiest day, the desk can keep working from
+> the backup, and the work can be re-entered afterwards.
+
+That is a stronger requirement than "the data is recoverable". Neon's point-in-time
+recovery already protects against data *loss*; it does nothing for a volunteer
+standing at a desk with a queue. Two mechanisms, addressing different failures:
+
+| Failure | Protection |
+|---|---|
+| Data corrupted or deleted | Neon point-in-time recovery |
+| App or network unavailable during the event | **The Google Sheet mirror** |
+| Someone needs to work in Excel | On-demand exports |
+
+---
+
+## The Google Sheet mirror (FR-113)
+
+A scheduled one-way sync, **app → Sheet**, every **15 minutes**.
+
+A Vercel cron job calls `POST /api/cron/backup`, authenticated by `CRON_SECRET`,
+which rewrites each tab from current data via a Google service account. Each run
+writes a `BACKUP_SYNCED` audit row, and the dashboard shows the last successful sync
+time — a backup nobody can see the freshness of is a backup nobody trusts.
+
+### Tabs
+
+Chosen so the desk can run from them, not to mirror the schema.
+
+| Tab | Contents | Why it is there |
+|---|---|---|
+| `Outstanding` | SID, name, item code, name, **still owed**, due date, days overdue | **The critical one.** Who has what, right now |
+| `Items` | Code, name, type, category, total, available, on loan, damaged, lost, location | Find an item and know if it can go out |
+| `People` | SID, first name, surname, gender | Confirm identity at the desk |
+| `Today` | Today's check-outs and check-ins with quantities and volunteer | Reconcile the day |
+| `AwaitingCheck` | Return lines pending EoD, with location | Continue EoD checks |
+| `Groups` | Group, lead SID, item, planned and packed quantities | PNY day fallback |
+| `DamageLoss` | Item, quantity, condition, date, note | Running record |
+| `Meta` | Last sync time, row counts per tab | Prove freshness at a glance |
+
+### What the mirror deliberately excludes
+
+**Phone numbers.** Running the desk needs people, items, locations and outstanding
+loans — not contact details. Mirroring numbers into a spreadsheet every fifteen
+minutes would quietly undo the entire reveal-on-request policy
+([13](13-audit-and-privacy.md)), because a spreadsheet has no concept of an audited
+read. Chasing overdue returns uses the per-person audited reveal, or the owner-only
+contact export.
+
+Also excluded: the audit log (owner-only, exported separately) and any internal ids.
+The Sheet uses SIDs and item codes — the identifiers a human can act on.
+
+### Rules
+
+- **One-way.** Edits made in the Sheet are never read back (A-13). A two-way sync
+  needs conflict resolution, which is the offline-queue problem in a different
+  costume — and this app is deliberately online-only.
+- **Full rewrite per tab**, not incremental. Simpler, and it cannot drift.
+- **A failed sync alerts.** Two consecutive failures are a dashboard warning; the
+  runbook covers manual triggering via `backup.syncNow`.
+- **Access is limited** to the owner and a named operational account. It contains
+  personal data, just less of it.
+
+---
+
+## Exports (FR-114)
+
+All XLSX via SheetJS, generated server-side, every one audited
+(`EXPORT_GENERATED`), every one respecting the caller's gender scope.
+
+| Export | Capability | Contents | Phones |
+|---|---|---|:---:|
+| Inventory | `item.view` | Items with quantities and locations | No |
+| Outstanding loans | `overdue.view` | Who has what, still owed, due dates | No |
+| Overdue (FR-64) | `overdue.export` | Overdue only, with days overdue | No |
+| **Damage and loss** (FR-42) | `export.damageLoss` | Item, quantity, condition, who returned, on whose behalf, date, note, volunteer | No |
+| Transactions | `item.view` | Check-outs and check-ins for a date range | No |
+| Group plans | `group.manage` | Planned vs packed vs collected | No |
+| **Contact** | `export.contact` — **owner only** | SID, name, phone | **Yes** |
+| Audit | `audit.view` | Filtered audit entries | No |
+
+### The damage and loss export
+
+Called out explicitly in the brief, so it is a first-class export rather than a
+filter on something else. One row per damaged or lost return line:
+
+`Date · Item code · Item name · Condition · Quantity · Loan owner SID · Loan owner
+name · Returned by SID · Note · Volunteer · EoD status`
+
+Filterable by date range, condition and item.
+
+### The contact export
+
+The one export containing phone numbers, and therefore **owner-only** and audited
+with the filters used. Deliberately more friction than revealing numbers one at a
+time — bulk extraction of contact details should be a decision, not a convenience.
+
+Once downloaded the app cannot recall it. The runbook says so plainly.
+
+---
+
+## Restoring
+
+### The app is down mid-event
+
+1. Open the backup Sheet. `Meta` shows how fresh it is.
+2. Run the desk from `Outstanding`, `Items` and `People` — record check-outs and
+   check-ins on paper or in a scratch tab.
+3. When the app returns, re-enter the paper transactions. The 15-minute window means
+   at most a handful.
+4. Run reconciliation ([04](04-quantity-semantics.md#reconciliation)) and resolve
+   anything R1–R8 reports.
+
+### Data loss in the database
+
+1. Neon point-in-time recovery to just before the incident.
+2. Compare against the Sheet mirror to find what fell in the gap.
+3. Re-enter, then reconcile.
+
+The Sheet is the **cross-check**, not the restore source. It is a denormalised view
+without allocations or audit history — enough to keep serving people, not enough to
+rebuild the ledger.
+
+> **Test the restore before go-live.** A backup that has never been restored from is
+> a hypothesis. Week 4 includes a rehearsal: open the Sheet, process three
+> transactions from it on paper, re-enter them, reconcile.
