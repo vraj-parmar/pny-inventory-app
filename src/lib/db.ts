@@ -1,0 +1,61 @@
+import { PrismaPg } from "@prisma/adapter-pg";
+
+import { PrismaClient } from "@/generated/prisma/client";
+
+/**
+ * Runtime database client.
+ *
+ * Uses the POOLED connection (DATABASE_URL). Migrations use the direct
+ * connection instead, configured separately in prisma.config.ts — migrations
+ * cannot run through a connection pooler.
+ *
+ * Prisma 7 removed the bundled query engine, so a driver adapter is required.
+ * We use node-postgres over the Neon pooler rather than Neon's serverless
+ * WebSocket driver: this app leans heavily on interactive transactions with
+ * `SELECT ... FOR UPDATE` row locks (docs/16-architecture.md), and plain TCP
+ * through pgbouncer is the simpler, better-proven path for that on Vercel's
+ * Node runtime.
+ */
+
+function createPrismaClient(): PrismaClient {
+  const connectionString = process.env["DATABASE_URL"];
+
+  if (!connectionString) {
+    // Fail loudly at startup rather than at the first query. A missing database
+    // URL must never degrade into a half-working app.
+    throw new Error(
+      "DATABASE_URL is not set. Copy .env.example to .env and fill it in — see docs/18-operations-runbook.md",
+    );
+  }
+
+  const adapter = new PrismaPg({
+    connectionString,
+    // Each serverless instance keeps its own pool, and Neon's pooler already
+    // fans out to the database. A small per-instance pool avoids many warm
+    // instances collectively exhausting the pooler's client slots.
+    max: 5,
+    // A desk volunteer should get a fast, clear failure rather than a spinner.
+    connectionTimeoutMillis: 10_000,
+    idleTimeoutMillis: 30_000,
+  });
+
+  return new PrismaClient({
+    adapter,
+    log:
+      process.env.NODE_ENV === "development"
+        ? ["warn", "error"]
+        : ["error"],
+  });
+}
+
+// Next.js dev server hot-reloads modules, which would otherwise create a new
+// pool on every edit until the database refuses connections.
+const globalForPrisma = globalThis as unknown as {
+  prisma: PrismaClient | undefined;
+};
+
+export const db: PrismaClient = globalForPrisma.prisma ?? createPrismaClient();
+
+if (process.env.NODE_ENV !== "production") {
+  globalForPrisma.prisma = db;
+}
