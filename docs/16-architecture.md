@@ -129,15 +129,24 @@ not. Everything above exists to make that impossible.
 
 ## Environments
 
-| Environment | Database | Auth | Notes |
+| Environment | Neon branch | Auth | Notes |
 |---|---|---|---|
-| Local | Neon branch or local Postgres | Google OAuth, `localhost:3000` callback | Seed script provides a sample directory and catalogue |
-| Preview | Neon branch per pull request | Same client, preview callback | Never points at production data |
-| Production | Neon primary, pooled | Production OAuth client | Point-in-time recovery enabled |
+| Local | **`dev`** | Google OAuth, `localhost:3000` callback | Seed script provides a sample directory and catalogue |
+| Tests | **`test`** | — | `src/lib/db.ts` **throws** under Vitest unless `TEST_DATABASE_URL` is set |
+| Preview | branch per pull request | Same client, preview callback | Never points at production data |
+| Production | **`production`** | Production OAuth client | Point-in-time recovery enabled |
 
-**Preview deployments must never reach the production database.** A preview branch
-running a destructive migration against live event data is the kind of mistake that
-ends an event.
+**Nothing but the production deployment touches the production branch.** Three
+separate branches exist for one reason: the seed script can overwrite records, and
+integration tests write audit rows that are **append-only and therefore impossible
+to clean up**. A stray local run against production leaves permanent litter in the
+one table that is supposed to be trustworthy.
+
+That is a guarantee rather than a convention: `src/lib/db.ts` refuses to start under
+Vitest without `TEST_DATABASE_URL`, rather than falling back to `DATABASE_URL`.
+
+Branches are cheap and copy-on-write, so `dev` starts as a snapshot of production
+and can be reset whenever it drifts.
 
 ### Environment variables
 
