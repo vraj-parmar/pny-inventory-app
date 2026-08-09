@@ -17,9 +17,30 @@ import { PrismaClient } from "@/generated/prisma/client";
  * Node runtime.
  */
 
-function createPrismaClient(): PrismaClient {
-  const connectionString = process.env["DATABASE_URL"];
+/**
+ * Under Vitest, refuse to run against anything but TEST_DATABASE_URL.
+ *
+ * Integration tests write audit rows, and the audit log is append-only by
+ * design — a test run against the live database leaves permanent litter that
+ * cannot be cleaned up. Falling back to DATABASE_URL when TEST_DATABASE_URL is
+ * unset would make that failure silent, so this throws instead.
+ *
+ * TEST_DATABASE_URL points at a separate Neon branch.
+ */
+function resolveConnectionString(): string {
+  const isTest = process.env["VITEST"] === "true" || process.env["VITEST"] === "1";
 
+  if (isTest) {
+    const testUrl = process.env["TEST_DATABASE_URL"];
+    if (!testUrl) {
+      throw new Error(
+        "TEST_DATABASE_URL is not set. Tests must not run against the live database — see .env.example",
+      );
+    }
+    return testUrl;
+  }
+
+  const connectionString = process.env["DATABASE_URL"];
   if (!connectionString) {
     // Fail loudly at startup rather than at the first query. A missing database
     // URL must never degrade into a half-working app.
@@ -27,6 +48,11 @@ function createPrismaClient(): PrismaClient {
       "DATABASE_URL is not set. Copy .env.example to .env and fill it in — see docs/18-operations-runbook.md",
     );
   }
+  return connectionString;
+}
+
+function createPrismaClient(): PrismaClient {
+  const connectionString = resolveConnectionString();
 
   const adapter = new PrismaPg({
     connectionString,

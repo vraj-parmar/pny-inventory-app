@@ -1,5 +1,3 @@
-import { headers } from "next/headers";
-
 import type { AuditAction, AuditOutcome, Prisma } from "@/generated/prisma/client";
 import type { PrismaClient } from "@/generated/prisma/client";
 
@@ -73,9 +71,14 @@ export interface RequestContext {
  * Behind Vercel's proxy the socket address is the proxy, so the client address
  * comes from x-forwarded-for. Only the first entry is taken: later entries are
  * attacker-controllable and would let someone forge their own audit trail.
+ *
+ * `next/headers` is imported dynamically so this module stays usable outside a
+ * Next.js request — the seed script, migrations and tests all write audit rows,
+ * and none of them has a request to read headers from.
  */
 export async function getRequestContext(): Promise<RequestContext> {
   try {
+    const { headers } = await import("next/headers");
     const headerList = await headers();
     const forwardedFor = headerList.get("x-forwarded-for");
     const ip =

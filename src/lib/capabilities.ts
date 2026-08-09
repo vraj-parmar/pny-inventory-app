@@ -1,0 +1,221 @@
+import type { Gender, GenderScope, Role } from "@/generated/prisma/client";
+
+/**
+ * The capability matrix from docs/12-access-control.md, as executable data.
+ *
+ * Access has two INDEPENDENT dimensions:
+ *   - Role  — WHAT you may do. Hierarchical.
+ *   - Scope — WHOSE data you may do it to. GENTS | LADIES | BOTH.
+ *
+ * Gender is a scope, not a role. Folding it into the role list would double
+ * every role and guarantee someone eventually forgets one.
+ *
+ * `audit.view` is deliberately absent from the role grants below: it depends on
+ * the orthogonal `isAuditor` flag, because reading the audit log is not "more
+ * of" the same authority. An admin has no business reading it by virtue of
+ * being an admin.
+ */
+
+export const CAPABILITIES = [
+  "desk.checkout",
+  "desk.checkin",
+  "desk.checkin.onBehalf",
+  "person.lookup",
+  "person.revealPhone",
+  "person.updatePhone",
+  "item.view",
+  "overdue.view",
+  "group.checkout",
+  "dashboard.view",
+  "eod.verify",
+  "transit.view",
+  "transit.manage",
+  "receiving.perform",
+  "item.manage",
+  "item.adjustStock",
+  "group.manage",
+  "overdue.export",
+  "export.damageLoss",
+  "export.contact",
+  "contact.purge",
+  "import.run",
+  "backup.runNow",
+  "settings.manage",
+  "user.manage",
+  "user.manageAdmins",
+  "user.grantAuditor",
+  "audit.view",
+  "reconciliation.run",
+] as const;
+
+export type Capability = (typeof CAPABILITIES)[number];
+
+/**
+ * Role inheritance. A role holds everything its parents hold.
+ *
+ *        OWNER
+ *          |
+ *        ADMIN
+ *        /    \
+ * LOGISTICS  EOD_CHECKER
+ *        \    /
+ *      VOLUNTEER
+ *
+ * Note this is a TREE, not a straight line. LOGISTICS and EOD_CHECKER are
+ * siblings: neither inherits the other, so a logistics user cannot verify
+ * returns and an EoD checker cannot manage shipments. A simple numeric rank
+ * would get that wrong.
+ */
+const ROLE_INHERITS: Record<Role, readonly Role[]> = {
+  OWNER: ["ADMIN"],
+  ADMIN: ["LOGISTICS", "EOD_CHECKER"],
+  LOGISTICS: ["VOLUNTEER"],
+  EOD_CHECKER: ["VOLUNTEER"],
+  VOLUNTEER: [],
+};
+
+/** What each role adds directly, before inheritance. */
+const DIRECT_GRANTS: Record<Role, readonly Capability[]> = {
+  VOLUNTEER: [
+    "desk.checkout",
+    "desk.checkin",
+    "desk.checkin.onBehalf",
+    "person.lookup",
+    "person.revealPhone",
+    "person.updatePhone",
+    "item.view",
+    "overdue.view",
+    "group.checkout",
+    "dashboard.view",
+  ],
+  EOD_CHECKER: ["eod.verify"],
+  LOGISTICS: ["transit.view", "transit.manage", "receiving.perform"],
+  ADMIN: [
+    "item.manage",
+    "item.adjustStock",
+    "group.manage",
+    "overdue.export",
+    "export.damageLoss",
+    "import.run",
+    "backup.runNow",
+    "settings.manage",
+    "user.manage",
+    "reconciliation.run",
+  ],
+  OWNER: [
+    "user.manageAdmins",
+    "user.grantAuditor",
+    "export.contact",
+    "contact.purge",
+  ],
+};
+
+function resolveCapabilities(role: Role, seen = new Set<Role>()): Set<Capability> {
+  if (seen.has(role)) return new Set();
+  seen.add(role);
+
+  const result = new Set<Capability>(DIRECT_GRANTS[role]);
+  for (const parent of ROLE_INHERITS[role]) {
+    for (const capability of resolveCapabilities(parent, seen)) {
+      result.add(capability);
+    }
+  }
+  return result;
+}
+
+/** Effective capabilities per role, computed once at module load. */
+export const ROLE_CAPABILITIES: Record<Role, ReadonlySet<Capability>> = {
+  OWNER: resolveCapabilities("OWNER"),
+  ADMIN: resolveCapabilities("ADMIN"),
+  LOGISTICS: resolveCapabilities("LOGISTICS"),
+  EOD_CHECKER: resolveCapabilities("EOD_CHECKER"),
+  VOLUNTEER: resolveCapabilities("VOLUNTEER"),
+};
+
+/**
+ * How gender scope applies to each capability.
+ *
+ *   "none"         — items and shipments are not gendered; no subject to check.
+ *   "subject"      — check the subject person's gender against the caller's scope.
+ *   "requiresBoth" — the caller must hold BOTH. A scope requirement, not a role
+ *                    one: a LOGISTICS user scoped to GENTS cannot manage transit.
+ */
+export type ScopeRule = "none" | "subject" | "requiresBoth";
+
+export const CAPABILITY_SCOPE: Record<Capability, ScopeRule> = {
+  "desk.checkout": "subject",
+  "desk.checkin": "subject",
+  "desk.checkin.onBehalf": "subject",
+  "person.lookup": "subject",
+  "person.revealPhone": "subject",
+  "person.updatePhone": "subject",
+  "item.view": "none",
+  "overdue.view": "subject",
+  "group.checkout": "subject",
+  "dashboard.view": "subject",
+  "eod.verify": "subject",
+  "transit.view": "requiresBoth",
+  "transit.manage": "requiresBoth",
+  "receiving.perform": "requiresBoth",
+  "item.manage": "none",
+  "item.adjustStock": "none",
+  "group.manage": "subject",
+  "overdue.export": "subject",
+  "export.damageLoss": "none",
+  "export.contact": "subject",
+  "contact.purge": "none",
+  "import.run": "none",
+  "backup.runNow": "none",
+  "settings.manage": "none",
+  "user.manage": "none",
+  "user.manageAdmins": "none",
+  "user.grantAuditor": "none",
+  "audit.view": "none",
+  "reconciliation.run": "none",
+};
+
+export interface CapabilityHolder {
+  role: Role;
+  genderScope: GenderScope;
+  isAuditor: boolean;
+}
+
+/** Does this user hold the capability at all, ignoring the subject? */
+export function hasCapability(
+  user: CapabilityHolder,
+  capability: Capability,
+): boolean {
+  if (capability === "audit.view") {
+    // The orthogonal flag. OWNER holds it implicitly.
+    return user.isAuditor || user.role === "OWNER";
+  }
+
+  if (!ROLE_CAPABILITIES[user.role].has(capability)) return false;
+
+  if (CAPABILITY_SCOPE[capability] === "requiresBoth") {
+    return user.genderScope === "BOTH";
+  }
+
+  return true;
+}
+
+/** Is this person within the caller's gender scope? */
+export function isSubjectInScope(
+  scope: GenderScope,
+  subjectGender: Gender,
+): boolean {
+  return scope === "BOTH" || scope === subjectGender;
+}
+
+/**
+ * Genders this user may act on — for narrowing database queries so out-of-scope
+ * people never enter a result set in the first place.
+ */
+export function visibleGenders(scope: GenderScope): Gender[] {
+  return scope === "BOTH" ? ["GENTS", "LADIES"] : [scope];
+}
+
+/** Every capability this user holds. For rendering navigation. */
+export function capabilitiesFor(user: CapabilityHolder): Set<Capability> {
+  return new Set(CAPABILITIES.filter((c) => hasCapability(user, c)));
+}
