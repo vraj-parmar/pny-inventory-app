@@ -71,12 +71,12 @@ const SAMPLE_PEOPLE: Array<{
 }> = [
   { sid: "1001", firstName: "Nikhil", surname: "Patel", gender: "GENTS", phone: "+33612345678" },
   { sid: "1002", firstName: "Rohan", surname: "Shah", gender: "GENTS" },
-  { sid: "1003", firstName: "Amit", surname: "Desai", gender: "GENTS", phone: "+447700900123" },
+  { sid: "1003", firstName: "Amit", surname: "Desai", gender: "GENTS", phone: "+447400123456" },
   { sid: "1004", firstName: "Kiran", surname: "Mehta", gender: "GENTS" },
   { sid: "1005", firstName: "Dev", surname: "Joshi", gender: "GENTS", phone: "+919825012345" },
   { sid: "2001", firstName: "Priya", surname: "Trivedi", gender: "LADIES", phone: "+33698765432" },
   { sid: "2002", firstName: "Anjali", surname: "Bhatt", gender: "LADIES" },
-  { sid: "2003", firstName: "Meera", surname: "Raval", gender: "LADIES", phone: "+447700900456" },
+  { sid: "2003", firstName: "Meera", surname: "Raval", gender: "LADIES", phone: "+447400123457" },
   { sid: "2004", firstName: "Sneha", surname: "Vyas", gender: "LADIES" },
   { sid: "2005", firstName: "Riya", surname: "Modi", gender: "LADIES" },
 ];
