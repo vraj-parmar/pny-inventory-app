@@ -265,9 +265,24 @@ export function CheckInFlow() {
                       disabled={pending || returnerSid.trim() === ""}
                       onClick={() =>
                         startTransition(async () => {
-                          const result = await searchPeopleAction(returnerSid);
+                          setError(null);
+                          const typed = returnerSid.trim();
+
+                          // Someone cannot return on their own behalf. The
+                          // service normalises this away, but showing
+                          // "Returned by Nikhil Patel" on Nikhil's own loan
+                          // reads as a recorded fact when it means nothing.
+                          if (typed === loan.person.sid) {
+                            setReturnedBy(null);
+                            setError(
+                              `SID ${typed} is the person the items belong to. If they are here themselves, use "They are here" instead.`,
+                            );
+                            return;
+                          }
+
+                          const result = await searchPeopleAction(typed);
                           const found = result.ok
-                            ? result.data.find((p) => p.sid === returnerSid.trim())
+                            ? result.data.find((p) => p.sid === typed)
                             : undefined;
                           if (found) setReturnedBy(found);
                           else setError("That SID was not found.");

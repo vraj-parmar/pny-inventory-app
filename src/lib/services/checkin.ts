@@ -236,6 +236,13 @@ export async function submitCheckin(
     requireSubjectInScope(actor, person.gender);
 
     let returnedBy: { id: string; sid: string; firstName: string; surname: string } | null = null;
+
+    // Nobody returns on their own behalf. If the two are the same person this
+    // is simply an ordinary return, so `returnedByPersonId` is normalised to
+    // null rather than rejected — the desk's intent is unambiguous and refusing
+    // it would only be pedantry. Recording it would be worse: a
+    // RETURN_ON_BEHALF entry saying someone acted for themselves is noise in
+    // the one log that has to stay trustworthy.
     if (data.returnedByPersonId && data.returnedByPersonId !== person.id) {
       const found = await tx.person.findUnique({
         where: { id: data.returnedByPersonId },

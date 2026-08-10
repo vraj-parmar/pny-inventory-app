@@ -336,6 +336,33 @@ describe("worked example 7 — on-behalf return", () => {
     });
     expect(audit).not.toBeNull();
   });
+
+  it("treats returning for YOURSELF as an ordinary return, not an on-behalf one", async () => {
+    // The desk can type the loan owner's own SID into the "who is handing
+    // these in" field. That is just a normal return, and recording it as
+    // on-behalf would put a meaningless entry in the audit log.
+    const person = await makePerson("W7self");
+    const item = await makeItem("Example seven self", 10);
+    await checkout(person.id, item.id, 2, "2026-09-01");
+
+    const { transactionId } = await submitCheckin({
+      requestId: randomUUID(),
+      personId: person.id,
+      returnedByPersonId: person.id,
+      lines: [{ itemId: item.id, qtyGood: 2, qtyDamaged: 0, qtyLost: 0 }],
+    });
+
+    const transaction = await db.returnTransaction.findUnique({
+      where: { id: transactionId },
+      select: { returnedByPersonId: true },
+    });
+    expect(transaction?.returnedByPersonId).toBeNull();
+
+    const audit = await db.auditLog.findFirst({
+      where: { entityId: transactionId, action: "RETURN_ON_BEHALF" },
+    });
+    expect(audit).toBeNull();
+  });
 });
 
 describe("allocations are recorded, not inferred", () => {
