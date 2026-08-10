@@ -128,20 +128,21 @@ export async function applyDirectoryImport(
         });
       }
 
+      // Sequential, NOT Promise.all: a transaction is a single connection,
+      // and concurrent queries on one connection interleave unpredictably
+      // (and are removed outright in pg@9). Chunking still bounds memory.
       for (const batch of chunk(toUpdate)) {
-        await Promise.all(
-          batch.map((row) =>
-            tx.person.update({
-              where: { sid: row.sid },
-              data: {
-                firstName: row.firstName,
-                surname: row.surname,
-                gender: row.gender,
-                importedAt: now,
-              },
-            }),
-          ),
-        );
+        for (const row of batch) {
+          await tx.person.update({
+            where: { sid: row.sid },
+            data: {
+              firstName: row.firstName,
+              surname: row.surname,
+              gender: row.gender,
+              importedAt: now,
+            },
+          });
+        }
       }
 
       // Contacts need person ids, including for rows just created.
@@ -157,17 +158,15 @@ export async function applyDirectoryImport(
         }
 
         for (const batch of chunk(withPhone)) {
-          await Promise.all(
-            batch.map((row) => {
-              const personId = ids.get(row.sid);
-              if (!personId || !row.phone) return Promise.resolve();
-              return tx.personContact.upsert({
-                where: { personId },
-                create: { personId, phone: row.phone },
-                update: { phone: row.phone },
-              });
-            }),
-          );
+          for (const row of batch) {
+            const personId = ids.get(row.sid);
+            if (!personId || !row.phone) continue;
+            await tx.personContact.upsert({
+              where: { personId },
+              create: { personId, phone: row.phone },
+              update: { phone: row.phone },
+            });
+          }
         }
       }
 
@@ -339,24 +338,23 @@ export async function applyCatalogueImport(
         });
       }
 
+      // Sequential — see the note in applyDirectoryImport.
       for (const batch of chunk(toUpdate)) {
-        await Promise.all(
-          batch.map((row) =>
-            tx.item.update({
-              where: { code: row.code },
-              data: {
-                name: row.name,
-                category: row.category,
-                description: row.description,
-                totalQty: row.totalQty,
-                origin: row.origin,
-                rack: row.rack,
-                rowLetter: row.rowLetter,
-                box: row.box,
-              },
-            }),
-          ),
-        );
+        for (const row of batch) {
+          await tx.item.update({
+            where: { code: row.code },
+            data: {
+              name: row.name,
+              category: row.category,
+              description: row.description,
+              totalQty: row.totalQty,
+              origin: row.origin,
+              rack: row.rack,
+              rowLetter: row.rowLetter,
+              box: row.box,
+            },
+          });
+        }
       }
 
       const result: ApplyResult = {
