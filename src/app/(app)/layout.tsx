@@ -78,8 +78,14 @@ export default async function AppLayout({
           </div>
         </header>
 
-        {/* Bottom padding clears the fixed mobile nav. */}
-        <main className="flex-1 pb-24 md:pb-8">{children}</main>
+        {/*
+          Bottom padding clears the FIXED mobile nav (min-h-16 plus the home
+          indicator). Too little and the last action on a page sits underneath
+          it, which reads as a missing button rather than a hidden one.
+        */}
+        <main className="flex-1 pb-[calc(7rem+env(safe-area-inset-bottom))] md:pb-8">
+          {children}
+        </main>
       </div>
 
       <BottomNav bar={bar} overflow={overflow} />

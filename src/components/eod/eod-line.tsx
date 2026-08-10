@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 
 import { failLineAction, verifyLineAction } from "@/app/(app)/eod/actions";
 import { LocationLabel } from "@/components/location-label";
@@ -28,6 +28,18 @@ export function EodLine({ line }: { line: EodQueueLine }) {
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<"verified" | "failed" | null>(null);
   const [pending, startTransition] = useTransition();
+  const failPanel = useRef<HTMLDivElement>(null);
+
+  /**
+   * Opening the panel grows the card by roughly 200px, which on a phone can
+   * push the confirm button under the fixed bottom nav — it looks like there
+   * is no way to submit. Scroll it into view so the action is always reachable.
+   */
+  useEffect(() => {
+    if (failing) {
+      failPanel.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+    }
+  }, [failing]);
 
   const verify = () =>
     startTransition(async () => {
@@ -134,7 +146,7 @@ export function EodLine({ line }: { line: EodQueueLine }) {
       )}
 
       {failing ? (
-        <div className="mt-3 space-y-3 border-t border-line pt-3">
+        <div ref={failPanel} className="mt-3 space-y-3 border-t border-line pt-3">
           <label className="block">
             <span className="block text-sm font-medium text-ink">What went wrong?</span>
             <select
@@ -166,7 +178,7 @@ export function EodLine({ line }: { line: EodQueueLine }) {
               disabled={pending}
               className="min-h-12 flex-1 rounded-[--radius-control] bg-warn px-4 text-base font-semibold text-white disabled:opacity-60"
             >
-              {pending ? "Recording…" : "Fail this check"}
+              {pending ? "Recording…" : `Fail — reopen ${line.qty} on SID ${line.personSid}`}
             </button>
             <button
               type="button"
