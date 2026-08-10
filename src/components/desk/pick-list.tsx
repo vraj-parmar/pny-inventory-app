@@ -227,7 +227,7 @@ export function PickList({
             <button
               type="button"
               onClick={() => setConfirming(true)}
-              disabled={!allTicked}
+              disabled={!allTicked || error !== null}
               className="min-h-14 w-full rounded-[--radius-control] bg-brand px-5 text-base font-semibold text-white disabled:opacity-50"
             >
               {allTicked

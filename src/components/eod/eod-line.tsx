@@ -151,7 +151,10 @@ export function EodLine({ line }: { line: EodQueueLine }) {
             <span className="block text-sm font-medium text-ink">What went wrong?</span>
             <select
               value={reason}
-              onChange={(event) => setReason(event.target.value as EodFailReason)}
+              onChange={(event) => {
+                setReason(event.target.value as EodFailReason);
+                setError(null);
+              }}
               className="mt-1 min-h-12 w-full rounded-[--radius-control] border border-line bg-surface px-3 text-base text-ink"
             >
               {FAIL_REASONS.map((option) => (
@@ -163,7 +166,10 @@ export function EodLine({ line }: { line: EodQueueLine }) {
           </label>
           <input
             value={note}
-            onChange={(event) => setNote(event.target.value)}
+            onChange={(event) => {
+              setNote(event.target.value);
+              setError(null);
+            }}
             placeholder="Anything useful to add"
             className="min-h-12 w-full rounded-[--radius-control] border border-line bg-surface px-3.5 text-base text-ink"
           />
@@ -175,7 +181,7 @@ export function EodLine({ line }: { line: EodQueueLine }) {
             <button
               type="button"
               onClick={fail}
-              disabled={pending}
+              disabled={pending || error !== null}
               // Deliberately bg-warn-soft + text-warn rather than a solid fill with
               // white text. Dark-on-light cannot become invisible if a utility
               // fails to generate, and this button is the one destructive action
@@ -198,7 +204,7 @@ export function EodLine({ line }: { line: EodQueueLine }) {
           <button
             type="button"
             onClick={verify}
-            disabled={pending}
+            disabled={pending || error !== null}
             className="min-h-12 flex-1 rounded-[--radius-control] bg-ok px-4 text-base font-semibold text-white disabled:opacity-60"
           >
             {pending ? "…" : `All ${line.qty} there`}

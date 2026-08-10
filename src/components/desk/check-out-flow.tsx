@@ -226,7 +226,10 @@ export function CheckOutFlow({ today }: { today: string }) {
               type="date"
               value={returnDate}
               min={today}
-              onChange={(event) => setReturnDate(event.target.value)}
+              onChange={(event) => {
+                setReturnDate(event.target.value);
+                setError(null);
+              }}
               aria-label="Expected return date"
               className="mt-3 min-h-12 w-full rounded-[--radius-control] border border-line bg-surface px-3.5 text-base text-ink"
             />
@@ -245,7 +248,7 @@ export function CheckOutFlow({ today }: { today: string }) {
             <button
               type="button"
               onClick={confirm}
-              disabled={pending}
+              disabled={pending || error !== null}
               className="min-h-14 flex-1 rounded-[--radius-control] bg-brand px-5 text-base font-semibold text-white disabled:opacity-60"
             >
               {pending ? "Confirming…" : "Confirm check-out"}

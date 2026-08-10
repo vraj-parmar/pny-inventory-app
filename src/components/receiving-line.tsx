@@ -140,7 +140,7 @@ export function ReceivingLine({
           )}
 
           <div className="flex items-center gap-3">
-            <SaveButton counted={counted} />
+            <SaveButton counted={counted} blocked={!state.ok && Boolean(state.message)} />
             {counted && !state.message && (
               <span className="text-sm font-medium text-ok">Counted ✓</span>
             )}
@@ -154,12 +154,12 @@ export function ReceivingLine({
   );
 }
 
-function SaveButton({ counted }: { counted: boolean }) {
+function SaveButton({ counted, blocked }: { counted: boolean; blocked: boolean }) {
   const { pending } = useFormStatus();
   return (
     <button
       type="submit"
-      disabled={pending}
+      disabled={pending || blocked}
       className="min-h-11 rounded-[--radius-control] border border-line bg-surface px-4 text-sm font-medium text-ink disabled:opacity-50"
     >
       {pending ? "Saving…" : counted ? "Update count" : "Save count"}

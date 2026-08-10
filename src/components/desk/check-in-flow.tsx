@@ -255,7 +255,12 @@ export function CheckInFlow() {
                   <div className="mt-1 flex gap-2">
                     <input
                       value={returnerSid}
-                      onChange={(event) => setReturnerSid(event.target.value)}
+                      onChange={(event) => {
+                        setReturnerSid(event.target.value);
+                        // Editing the field is the fix, so it clears the block.
+                        setError(null);
+                        setReturnedBy(null);
+                      }}
                       inputMode="numeric"
                       placeholder="SID of the person at the desk"
                       className="tabular min-h-12 flex-1 rounded-[--radius-control] border border-line bg-surface px-3.5 text-base text-ink"
@@ -315,14 +320,15 @@ export function CheckInFlow() {
                   key={item.itemId}
                   item={item}
                   entry={entries.get(item.itemId)}
-                  onChange={(entry) =>
+                  onChange={(entry) => {
+                    setError(null);
                     setEntries((current) => {
                       const next = new Map(current);
                       if (entry) next.set(item.itemId, entry);
                       else next.delete(item.itemId);
                       return next;
-                    })
-                  }
+                    });
+                  }}
                 />
               ))}
             </ul>
@@ -341,7 +347,7 @@ export function CheckInFlow() {
             <button
               type="button"
               onClick={submit}
-              disabled={pending || totalUnits === 0 || overCap}
+              disabled={pending || totalUnits === 0 || overCap || error !== null}
               className="min-h-14 flex-1 rounded-[--radius-control] bg-brand px-5 text-base font-semibold text-white shadow-lg disabled:opacity-50"
             >
               {pending

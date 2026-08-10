@@ -219,7 +219,7 @@ export function DropOffList({
             <button
               type="button"
               onClick={finish}
-              disabled={!allTicked || pending}
+              disabled={!allTicked || pending || error !== null}
               className="min-h-14 w-full rounded-[--radius-control] bg-ok px-5 text-base font-semibold text-white disabled:opacity-50"
             >
               {pending
