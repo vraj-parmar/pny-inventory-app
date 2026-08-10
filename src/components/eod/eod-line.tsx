@@ -176,7 +176,7 @@ export function EodLine({ line }: { line: EodQueueLine }) {
               type="button"
               onClick={fail}
               disabled={pending}
-              className="min-h-12 flex-1 rounded-[--radius-control] bg-warn px-4 text-base font-semibold text-white disabled:opacity-60"
+              className="min-h-12 flex-1 rounded-[--radius-control] border border-warn bg-warn px-4 text-base font-semibold text-white disabled:opacity-60"
             >
               {pending ? "Recording…" : `Fail — reopen ${line.qty} on SID ${line.personSid}`}
             </button>
