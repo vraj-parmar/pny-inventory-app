@@ -1,0 +1,339 @@
+import { z } from "zod";
+
+import { db } from "@/lib/db";
+import { fromDbDate, isValidIsoDate, toDbDate, today } from "@/lib/dates";
+import type { IsoDate } from "@/lib/dates";
+import { ServiceError, notFoundOrOutOfScope } from "@/lib/errors";
+import { compareLocation } from "@/lib/location";
+import { availableForUpdate } from "@/lib/quantities";
+import { requireCapability, requireSubjectInScope } from "@/lib/service";
+import { auditedTransaction, lockItems } from "@/lib/tx";
+
+/**
+ * Check-out (docs/06-flow-check-out.md).
+ *
+ * The single most-used operation in the app. Two things it must never get
+ * wrong:
+ *
+ *   1. STOCK COMMITS AT CONFIRMATION, not at handover. The volunteer confirms,
+ *      then walks to the racks. If stock only committed on their return, a
+ *      second desk could promise the same last unit while they walked.
+ *
+ *   2. ALL-OR-NOTHING. One unavailable line fails the whole transaction. A
+ *      partial write would leave the volunteer holding a pick-list that does
+ *      not match what was actually reserved.
+ */
+
+export const checkoutLineSchema = z.object({
+  itemId: z.string().min(1),
+  qty: z.coerce.number().int().min(1, "Quantity must be at least 1"),
+  expectedReturnDate: z.string().refine(isValidIsoDate, "Invalid date"),
+});
+
+export const confirmCheckoutSchema = z.object({
+  /** Generated when the form OPENS, so a retry reuses it (NFR-06). */
+  requestId: z.uuid(),
+  personId: z.string().min(1),
+  groupId: z.string().min(1).nullable().optional(),
+  lines: z.array(checkoutLineSchema).min(1, "Add at least one item"),
+});
+
+export type ConfirmCheckoutInput = z.infer<typeof confirmCheckoutSchema>;
+
+export interface PickListLine {
+  itemId: string;
+  code: string;
+  name: string;
+  qty: number;
+  rack: number | null;
+  rowLetter: string | null;
+  box: number | null;
+  expectedReturnDate: IsoDate;
+}
+
+export interface PickList {
+  transactionId: string;
+  status: "AWAITING_HANDOVER" | "COMPLETED" | "CANCELLED";
+  personSid: string;
+  personName: string;
+  lines: PickListLine[];
+}
+
+/**
+ * Confirms a check-out. Stock is committed here.
+ *
+ * Idempotent by `requestId`: a double-tap or a retry on bad tent wifi returns
+ * the original transaction rather than booking the stock twice.
+ */
+export async function confirmCheckout(
+  input: ConfirmCheckoutInput,
+): Promise<{ transactionId: string; alreadyExisted: boolean }> {
+  const actor = await requireCapability("desk.checkout");
+  const data = confirmCheckoutSchema.parse(input);
+
+  // Idempotency: if this requestId already produced a transaction, return it.
+  const existing = await db.checkoutTransaction.findUnique({
+    where: { requestId: data.requestId },
+    select: { id: true },
+  });
+  if (existing) return { transactionId: existing.id, alreadyExisted: true };
+
+  // One line per item — two lines for the same item would each pass the
+  // availability check while together exceeding it.
+  const merged = new Map<string, { qty: number; expectedReturnDate: string }>();
+  for (const line of data.lines) {
+    const current = merged.get(line.itemId);
+    merged.set(line.itemId, {
+      qty: (current?.qty ?? 0) + line.qty,
+      // Earliest date wins: the person is accountable from the soonest deadline.
+      expectedReturnDate:
+        current && current.expectedReturnDate < line.expectedReturnDate
+          ? current.expectedReturnDate
+          : line.expectedReturnDate,
+    });
+  }
+
+  return auditedTransaction(actor, async (tx) => {
+    const person = await tx.person.findUnique({
+      where: { id: data.personId },
+      select: { id: true, sid: true, firstName: true, surname: true, gender: true, isActive: true },
+    });
+    if (!person) throw notFoundOrOutOfScope();
+    requireSubjectInScope(actor, person.gender);
+    if (!person.isActive) {
+      throw new ServiceError("FORBIDDEN", "This person is inactive in the directory.");
+    }
+
+    const itemIds = [...merged.keys()];
+    // Lock BEFORE reading availability — reading without the lock held is
+    // exactly the race that lets two desks oversell the last unit.
+    await lockItems(tx, itemIds);
+
+    const items = await tx.item.findMany({
+      where: { id: { in: itemIds } },
+      select: { id: true, code: true, name: true, isActive: true },
+    });
+    const itemsById = new Map(items.map((item) => [item.id, item]));
+
+    for (const [itemId, line] of merged) {
+      const item = itemsById.get(itemId);
+      if (!item || !item.isActive) {
+        throw new ServiceError("NOT_FOUND", "One of those items no longer exists.");
+      }
+
+      const available = await availableForUpdate(tx, itemId);
+      if (line.qty > available) {
+        // Name the item and the true figure — "insufficient stock" alone leaves
+        // the volunteer guessing which of five lines is the problem.
+        throw new ServiceError(
+          "INSUFFICIENT_STOCK",
+          `${item.code} ${item.name}: only ${available} available, ${line.qty} requested.`,
+        );
+      }
+    }
+
+    const transaction = await tx.checkoutTransaction.create({
+      data: {
+        requestId: data.requestId,
+        personId: person.id,
+        performedByUserId: actor.id,
+        groupId: data.groupId ?? null,
+        status: "AWAITING_HANDOVER",
+        lines: {
+          create: [...merged.entries()].map(([itemId, line]) => ({
+            personId: person.id,
+            itemId,
+            qty: line.qty,
+            expectedReturnDate: toDbDate(line.expectedReturnDate),
+          })),
+        },
+      },
+      select: { id: true },
+    });
+
+    const totalUnits = [...merged.values()].reduce((sum, line) => sum + line.qty, 0);
+
+    return {
+      result: { transactionId: transaction.id, alreadyExisted: false },
+      audit: {
+        action: "CHECKOUT_CONFIRMED",
+        entityType: "CheckoutTransaction",
+        entityId: transaction.id,
+        subjectPersonSid: person.sid,
+        requestId: data.requestId,
+        summary: `Checked out ${totalUnits} unit(s) across ${merged.size} item(s) to SID ${person.sid}`,
+        data: {
+          lines: [...merged.entries()].map(([itemId, line]) => ({
+            code: itemsById.get(itemId)?.code,
+            qty: line.qty,
+            expectedReturnDate: line.expectedReturnDate,
+          })),
+        },
+      },
+    };
+  });
+}
+
+/** The pick-list: what to collect and where, in walking order (FR-19). */
+export async function getPickList(transactionId: string): Promise<PickList | null> {
+  const actor = await requireCapability("desk.checkout");
+
+  const transaction = await db.checkoutTransaction.findUnique({
+    where: { id: transactionId },
+    select: {
+      id: true,
+      status: true,
+      person: { select: { sid: true, firstName: true, surname: true, gender: true } },
+      lines: {
+        select: {
+          itemId: true,
+          qty: true,
+          expectedReturnDate: true,
+          item: {
+            select: { code: true, name: true, rack: true, rowLetter: true, box: true },
+          },
+        },
+      },
+    },
+  });
+
+  if (!transaction) return null;
+  requireSubjectInScope(actor, transaction.person.gender);
+
+  const lines: PickListLine[] = transaction.lines.map((line) => ({
+    itemId: line.itemId,
+    code: line.item.code,
+    name: line.item.name,
+    qty: line.qty,
+    rack: line.item.rack,
+    rowLetter: line.item.rowLetter,
+    box: line.item.box,
+    expectedReturnDate: fromDbDate(line.expectedReturnDate),
+  }));
+
+  // A walking order through the tent, not the order items were selected.
+  lines.sort(compareLocation);
+
+  return {
+    transactionId: transaction.id,
+    status: transaction.status,
+    personSid: transaction.person.sid,
+    personName: `${transaction.person.firstName} ${transaction.person.surname}`.trim(),
+    lines,
+  };
+}
+
+/** Handover confirmed — the end of the check-out (FR-22). */
+export async function completeCheckout(transactionId: string): Promise<void> {
+  const actor = await requireCapability("desk.checkout");
+
+  await auditedTransaction(actor, async (tx) => {
+    const transaction = await tx.checkoutTransaction.findUnique({
+      where: { id: transactionId },
+      select: { id: true, status: true, person: { select: { sid: true, gender: true } } },
+    });
+    if (!transaction) throw notFoundOrOutOfScope();
+    requireSubjectInScope(actor, transaction.person.gender);
+
+    // Re-read inside the transaction: a second tab may have finished it.
+    if (transaction.status !== "AWAITING_HANDOVER") {
+      throw new ServiceError(
+        "INVALID_STATE",
+        `This check-out is already ${transaction.status.toLowerCase().replace("_", " ")}.`,
+      );
+    }
+
+    await tx.checkoutTransaction.update({
+      where: { id: transactionId },
+      data: { status: "COMPLETED", completedAt: new Date() },
+    });
+
+    return {
+      result: undefined,
+      audit: {
+        action: "CHECKOUT_COMPLETED",
+        entityType: "CheckoutTransaction",
+        entityId: transactionId,
+        subjectPersonSid: transaction.person.sid,
+        summary: `Handed over to SID ${transaction.person.sid}`,
+      },
+    };
+  });
+}
+
+/**
+ * Abandons a confirmed check-out and RELEASES the stock.
+ *
+ * For when an item turns out not to be on the shelf. Without this, the system
+ * believes stock is out that nobody is holding.
+ */
+export async function cancelCheckout(
+  transactionId: string,
+  reason: string,
+): Promise<void> {
+  const actor = await requireCapability("desk.checkout");
+
+  await auditedTransaction(actor, async (tx) => {
+    const transaction = await tx.checkoutTransaction.findUnique({
+      where: { id: transactionId },
+      select: {
+        id: true,
+        status: true,
+        person: { select: { sid: true, gender: true } },
+        lines: { select: { itemId: true } },
+      },
+    });
+    if (!transaction) throw notFoundOrOutOfScope();
+    requireSubjectInScope(actor, transaction.person.gender);
+
+    if (transaction.status !== "AWAITING_HANDOVER") {
+      throw new ServiceError(
+        "INVALID_STATE",
+        `This check-out is already ${transaction.status.toLowerCase().replace("_", " ")} and cannot be cancelled.`,
+      );
+    }
+
+    await lockItems(tx, transaction.lines.map((line) => line.itemId));
+
+    // CANCELLED stops counting against stock — see quantities.ts. The lines
+    // stay for the record; nothing is deleted.
+    await tx.checkoutTransaction.update({
+      where: { id: transactionId },
+      data: { status: "CANCELLED", cancelReason: reason.trim() || null },
+    });
+
+    return {
+      result: undefined,
+      audit: {
+        action: "CHECKOUT_CANCELLED",
+        entityType: "CheckoutTransaction",
+        entityId: transactionId,
+        subjectPersonSid: transaction.person.sid,
+        summary: `Cancelled check-out for SID ${transaction.person.sid} — stock released${reason ? `: ${reason}` : ""}`,
+        data: { reason },
+      },
+    };
+  });
+}
+
+/** Records that a desk interaction began, for FR-90. No write. */
+export async function beginCheckout(sid: string): Promise<void> {
+  const actor = await requireCapability("desk.checkout");
+  const { writeAudit, getRequestContext } = await import("@/lib/audit");
+  const { ip, userAgent } = await getRequestContext();
+
+  await writeAudit(db, {
+    action: "CHECKOUT_STARTED",
+    actorUserId: actor.id,
+    actorEmail: actor.email,
+    subjectPersonSid: sid,
+    summary: `Started a check-out for SID ${sid}`,
+    ip,
+    userAgent,
+  });
+}
+
+/** Today in the event timezone — computed on the SERVER, never the browser. */
+export function eventToday(): IsoDate {
+  return today();
+}

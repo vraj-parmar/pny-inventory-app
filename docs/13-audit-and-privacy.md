@@ -139,9 +139,21 @@ cached, never written to local storage, and disappears on navigation.
   selector plus a national number, stored E.164 (FR-13). International numbers are
   the norm here, not an edge case — people are arriving from four countries.
 - **Number on record** → "show number" reveals it, and it can be corrected (FR-15).
-  Corrections log the old and new values in the audit payload; this is one of the
-  few places a before/after is genuinely needed, because a mistyped correction
-  otherwise silently destroys the only way to contact someone.
+  A correction is audited as an event — who changed it, for which SID, and
+  whether a number existed before — but **the numbers themselves are not
+  recorded**.
+
+  > An earlier draft of this document said corrections should log the old and new
+  > values, on the grounds that a mistyped correction destroys the only way to
+  > reach someone. That contradicted the retention guarantee below: the audit log
+  > is append-only and outlives `PersonContact`, so any number written into it
+  > would survive the purge and could never be redacted. The audit log would
+  > quietly become the longest-lived copy of exactly the data this design keeps
+  > at arm's length.
+  >
+  > A mistyped number is recoverable — the desk re-reads it from the person at
+  > their next collection. An unpurgeable contact history is not. The retention
+  > guarantee wins.
 
 ---
 

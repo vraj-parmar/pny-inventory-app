@@ -1,0 +1,11 @@
+-- AuditLog.actorUserId is a snapshot, not a foreign key.
+--
+-- The FK carried `ON DELETE SET NULL`, which makes deleting a User an UPDATE on
+-- AuditLog — and the append-only trigger refuses UPDATE. The result was that any
+-- user who had ever done anything audited could never be deleted, and the error
+-- said "AuditLog is append-only", which points at the wrong thing entirely.
+--
+-- Dropping the constraint also matches the stated design: actorUserId,
+-- actorEmail and subjectPersonSid are all snapshots, so an audit entry stays
+-- readable after the row it referred to is gone. The column and its index stay.
+ALTER TABLE "AuditLog" DROP CONSTRAINT IF EXISTS "AuditLog_actorUserId_fkey";

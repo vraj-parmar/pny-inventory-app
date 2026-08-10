@@ -231,7 +231,6 @@ model User {
   accounts Account[]
   sessions Session[]
 
-  auditLogs            AuditLog[]            @relation("AuditActor")
   checkoutsPerformed   CheckoutTransaction[] @relation("CheckoutPerformedBy")
   returnsPerformed     ReturnTransaction[]   @relation("ReturnPerformedBy")
   eodChecks            ReturnLine[]          @relation("EodCheckedBy")
@@ -679,14 +678,21 @@ model ShipmentLine {
 /// APPEND-ONLY. The application's database role holds INSERT and SELECT on this
 /// table and nothing else — enforced by grant in a migration, not by convention.
 ///
-/// actorEmail and subjectPersonSid are deliberate SNAPSHOTS rather than foreign
-/// keys: an entry must stay readable after the row it referred to is gone.
+/// actorUserId, actorEmail and subjectPersonSid are deliberate SNAPSHOTS rather
+/// than foreign keys: an entry must stay readable after the row it referred to
+/// is gone.
+///
+/// A foreign key here would also be self-defeating. `onDelete: SetNull` makes
+/// deleting a user an UPDATE on this table, which the append-only trigger
+/// refuses — so a real FK would make users undeletable with a baffling error.
 model AuditLog {
   id BigInt   @id @default(autoincrement())
   at DateTime @default(now())
 
+  /// Deliberately NOT a foreign key — see the note above. Kept as a plain
+  /// column so the row survives the user being deleted, and so deletion never
+  /// implies an UPDATE on this append-only table.
   actorUserId String?
-  actor       User?   @relation("AuditActor", fields: [actorUserId], references: [id], onDelete: SetNull)
   actorEmail  String?
 
   action  AuditAction

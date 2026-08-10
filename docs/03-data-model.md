@@ -353,7 +353,7 @@ the arithmetic still works.
 |---|---|---|
 | `id` | bigserial | Monotonic, so ordering never depends on clock skew |
 | `at` | timestamptz | |
-| `actorUserId` | cuid? | Null for scheduled jobs |
+| `actorUserId` | text? | Null for scheduled jobs. **Not a foreign key** — see below |
 | `actorEmail` | text? | **Snapshot** — survives the user being deleted |
 | `action` | `AuditAction` | See [13](13-audit-and-privacy.md) for the taxonomy |
 | `entityType` | text? | e.g. `CheckoutTransaction` |
