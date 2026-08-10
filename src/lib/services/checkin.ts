@@ -1,0 +1,594 @@
+import { z } from "zod";
+
+import type { ReturnCondition } from "@/generated/prisma/client";
+import type { AuditInput } from "@/lib/audit";
+import { db } from "@/lib/db";
+import { fromDbDate } from "@/lib/dates";
+import type { IsoDate } from "@/lib/dates";
+import { ServiceError, notFoundOrOutOfScope } from "@/lib/errors";
+import { compareLocation } from "@/lib/location";
+import { requireCapability, requireSubjectInScope } from "@/lib/service";
+import { auditedTransaction, lockItems } from "@/lib/tx";
+
+/**
+ * Check-in (docs/07-flow-check-in.md, docs/04-quantity-semantics.md).
+ *
+ * The subtlest code in the app. Four rules it must never break:
+ *
+ *  1. THE CAP IS PER PERSON AND ITEM — `stillOwed`, never the item total. In v1
+ *     the client capped correctly and the server checked the item-wide total,
+ *     so a holder could return more than their own share.
+ *
+ *  2. A RETURN RECORDS WHICH CHECK-OUT IT REPAYS. `ReturnAllocation` rows are
+ *     written here, at the moment of return. v1 had no equivalent and re-guessed
+ *     at read time; every guess was a bug waiting to happen.
+ *
+ *  3. FIFO ALLOCATES THE SETTLED AMOUNT TO THE EARLIEST DUE DATE, so the
+ *     remainder sits on LATER dates. Backwards, and people stay flagged overdue
+ *     after handing things back.
+ *
+ *  4. ONE RETURN LINE PER (ITEM, CONDITION). Not three counters on a row — a
+ *     failed EoD check must reverse exactly one line, with no proportional
+ *     arithmetic.
+ */
+
+/** Transactions whose lines still count as lent out. */
+const OPEN_STATUSES = ["AWAITING_HANDOVER", "COMPLETED"] as const;
+
+export interface OutstandingItem {
+  itemId: string;
+  code: string;
+  name: string;
+  rack: number | null;
+  rowLetter: string | null;
+  box: number | null;
+  /** What they genuinely still have to hand back — the check-in cap. */
+  stillOwed: number;
+  /** Handed in, not yet EoD-verified. Display only. */
+  awaitingEod: number;
+  /** Earliest unmet deadline across their open lines. */
+  dueDate: IsoDate | null;
+}
+
+/**
+ * What this person still has out (FR-30).
+ *
+ * Returns `stillOwed`, never gross and never the item total. `awaitingEod` is
+ * carried alongside so the screen can explain a reduced number — otherwise it
+ * looks like data loss and someone starts hunting a bug that is not there.
+ */
+export async function getOutstanding(personId: string): Promise<OutstandingItem[]> {
+  await requireCapability("desk.checkin");
+
+  const rows = await db.$queryRaw<
+    Array<{
+      itemId: string;
+      code: string;
+      name: string;
+      rack: number | null;
+      rowLetter: string | null;
+      box: number | null;
+      stillOwed: bigint;
+      awaitingEod: bigint;
+      dueDate: Date | null;
+    }>
+  >`
+    SELECT
+      i.id                                                          AS "itemId",
+      i.code                                                        AS "code",
+      i.name                                                        AS "name",
+      i.rack                                                        AS "rack",
+      i."rowLetter"                                                 AS "rowLetter",
+      i.box                                                         AS "box",
+      SUM(cl.qty - cl."verifiedReturnedQty" - cl."pendingReturnedQty")::bigint
+                                                                    AS "stillOwed",
+      SUM(cl."pendingReturnedQty")::bigint                          AS "awaitingEod",
+      MIN(cl."expectedReturnDate") FILTER (
+        WHERE cl.qty - cl."verifiedReturnedQty" - cl."pendingReturnedQty" > 0
+      )                                                             AS "dueDate"
+    FROM "CheckoutLine" cl
+    JOIN "CheckoutTransaction" ct ON ct.id = cl."transactionId"
+    JOIN "Item" i ON i.id = cl."itemId"
+    WHERE cl."personId" = ${personId}
+      AND ct.status = ANY(${OPEN_STATUSES}::"CheckoutStatus"[])
+    GROUP BY i.id, i.code, i.name, i.rack, i."rowLetter", i.box
+    HAVING SUM(cl.qty - cl."verifiedReturnedQty" - cl."pendingReturnedQty") > 0
+        OR SUM(cl."pendingReturnedQty") > 0
+  `;
+
+  const items = rows.map((row) => ({
+    itemId: row.itemId,
+    code: row.code,
+    name: row.name,
+    rack: row.rack,
+    rowLetter: row.rowLetter,
+    box: row.box,
+    stillOwed: Number(row.stillOwed),
+    awaitingEod: Number(row.awaitingEod),
+    dueDate: row.dueDate ? fromDbDate(row.dueDate) : null,
+  }));
+
+  // Most urgent first — the desk works through what is overdue.
+  items.sort((a, b) => (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999"));
+  return items;
+}
+
+export const checkinLineSchema = z.object({
+  itemId: z.string().min(1),
+  qtyGood: z.coerce.number().int().min(0).default(0),
+  qtyDamaged: z.coerce.number().int().min(0).default(0),
+  qtyLost: z.coerce.number().int().min(0).default(0),
+  note: z.string().trim().max(500).optional(),
+});
+
+export const submitCheckinSchema = z.object({
+  requestId: z.uuid(),
+  /** Whose loan is being settled. */
+  personId: z.string().min(1),
+  /** Who physically handed the items in, when that is someone else (FR-39). */
+  returnedByPersonId: z.string().min(1).nullable().optional(),
+  lines: z.array(checkinLineSchema).min(1, "Nothing selected"),
+});
+
+export type SubmitCheckinInput = z.infer<typeof submitCheckinSchema>;
+
+export interface DropOffLine {
+  itemId: string;
+  code: string;
+  name: string;
+  qty: number;
+  condition: ReturnCondition;
+  rack: number | null;
+  rowLetter: string | null;
+  box: number | null;
+}
+
+export interface DropOffList {
+  transactionId: string;
+  status: "AWAITING_DROPOFF" | "COMPLETED" | "CANCELLED";
+  personSid: string;
+  personName: string;
+  returnedByName: string | null;
+  lines: DropOffLine[];
+}
+
+interface OpenLine {
+  id: string;
+  qty: number;
+  verifiedReturnedQty: number;
+  pendingReturnedQty: number;
+}
+
+/**
+ * Allocates `qty` across a person's open check-out lines for one item, FIFO.
+ *
+ * The caller supplies lines ALREADY ordered by earliest expected return date.
+ * Mutates the running totals in `remaining` so several conditions of the same
+ * item allocate against one shared pool rather than each seeing a full tank.
+ */
+function allocateFifo(
+  lines: OpenLine[],
+  remaining: Map<string, number>,
+  qty: number,
+): Array<{ checkoutLineId: string; qty: number }> {
+  const allocations: Array<{ checkoutLineId: string; qty: number }> = [];
+  let left = qty;
+
+  for (const line of lines) {
+    if (left <= 0) break;
+    const available = remaining.get(line.id) ?? 0;
+    if (available <= 0) continue;
+
+    const take = Math.min(available, left);
+    allocations.push({ checkoutLineId: line.id, qty: take });
+    remaining.set(line.id, available - take);
+    left -= take;
+  }
+
+  if (left > 0) {
+    // Should be unreachable: the cap is checked before allocating.
+    throw new ServiceError(
+      "EXCEEDS_OUTSTANDING",
+      "That is more than this person still has out.",
+    );
+  }
+
+  return allocations;
+}
+
+export async function submitCheckin(
+  input: SubmitCheckinInput,
+): Promise<{ transactionId: string; alreadyExisted: boolean }> {
+  const actor = await requireCapability("desk.checkin");
+  const data = submitCheckinSchema.parse(input);
+
+  const existing = await db.returnTransaction.findUnique({
+    where: { requestId: data.requestId },
+    select: { id: true },
+  });
+  if (existing) return { transactionId: existing.id, alreadyExisted: true };
+
+  // Merge duplicate lines for one item, as check-out does.
+  const merged = new Map<string, { good: number; damaged: number; lost: number; note?: string }>();
+  for (const line of data.lines) {
+    const current = merged.get(line.itemId) ?? { good: 0, damaged: 0, lost: 0 };
+    merged.set(line.itemId, {
+      good: current.good + line.qtyGood,
+      damaged: current.damaged + line.qtyDamaged,
+      lost: current.lost + line.qtyLost,
+      note: line.note || current.note,
+    });
+  }
+
+  for (const [, line] of merged) {
+    if (line.good + line.damaged + line.lost <= 0) {
+      throw new ServiceError("VALIDATION_FAILED", "Every selected item needs a quantity.");
+    }
+  }
+
+  return auditedTransaction(actor, async (tx) => {
+    const person = await tx.person.findUnique({
+      where: { id: data.personId },
+      select: { id: true, sid: true, firstName: true, surname: true, gender: true },
+    });
+    if (!person) throw notFoundOrOutOfScope();
+    // Scoping follows the LOAN OWNER, not whoever is standing at the desk.
+    requireSubjectInScope(actor, person.gender);
+
+    let returnedBy: { id: string; sid: string; firstName: string; surname: string } | null = null;
+    if (data.returnedByPersonId && data.returnedByPersonId !== person.id) {
+      const found = await tx.person.findUnique({
+        where: { id: data.returnedByPersonId },
+        select: { id: true, sid: true, firstName: true, surname: true, gender: true },
+      });
+      if (!found) throw notFoundOrOutOfScope();
+      requireSubjectInScope(actor, found.gender);
+      returnedBy = found;
+    }
+
+    const itemIds = [...merged.keys()];
+    await lockItems(tx, itemIds);
+
+    const items = await tx.item.findMany({
+      where: { id: { in: itemIds } },
+      select: { id: true, code: true, name: true },
+    });
+    const itemsById = new Map(items.map((item) => [item.id, item]));
+
+    const transaction = await tx.returnTransaction.create({
+      data: {
+        requestId: data.requestId,
+        personId: person.id,
+        returnedByPersonId: returnedBy?.id ?? null,
+        performedByUserId: actor.id,
+        status: "AWAITING_DROPOFF",
+      },
+      select: { id: true },
+    });
+
+    let settledTotal = 0;
+    const summaryParts: string[] = [];
+
+    for (const [itemId, quantities] of merged) {
+      const item = itemsById.get(itemId);
+      if (!item) throw new ServiceError("NOT_FOUND", "One of those items no longer exists.");
+
+      const settled = quantities.good + quantities.damaged + quantities.lost;
+
+      // FIFO order: earliest deadline first, then oldest line. Allocating the
+      // SETTLED amount to the earliest date leaves the remainder on later ones.
+      const openLines = await tx.checkoutLine.findMany({
+        where: {
+          personId: person.id,
+          itemId,
+          transaction: { status: { in: [...OPEN_STATUSES] } },
+        },
+        select: { id: true, qty: true, verifiedReturnedQty: true, pendingReturnedQty: true },
+        orderBy: [{ expectedReturnDate: "asc" }, { createdAt: "asc" }],
+      });
+
+      const remaining = new Map(
+        openLines.map((line) => [
+          line.id,
+          line.qty - line.verifiedReturnedQty - line.pendingReturnedQty,
+        ]),
+      );
+      const stillOwed = [...remaining.values()].reduce((sum, value) => sum + value, 0);
+
+      // THE CAP: per person and item, never the item total.
+      if (settled > stillOwed) {
+        throw new ServiceError(
+          "EXCEEDS_OUTSTANDING",
+          `${item.code} ${item.name}: they still owe ${stillOwed}, but ${settled} was entered.`,
+        );
+      }
+
+      const conditions: Array<{ condition: ReturnCondition; qty: number }> = [
+        { condition: "GOOD", qty: quantities.good },
+        { condition: "DAMAGED", qty: quantities.damaged },
+        { condition: "LOST", qty: quantities.lost },
+      ];
+
+      for (const { condition, qty } of conditions) {
+        if (qty <= 0) continue;
+
+        // DAMAGED and LOST are created already VERIFIED — there is no shelf
+        // count to confirm (A-06). Only GOOD waits for the EoD check.
+        const autoVerified = condition !== "GOOD";
+
+        const returnLine = await tx.returnLine.create({
+          data: {
+            returnTransactionId: transaction.id,
+            itemId,
+            condition,
+            qty,
+            eodStatus: autoVerified ? "VERIFIED" : "AWAITING_EOD",
+            ...(autoVerified
+              ? { eodCheckedByUserId: actor.id, eodCheckedAt: new Date() }
+              : {}),
+            note: quantities.note ?? null,
+          },
+          select: { id: true },
+        });
+
+        const allocations = allocateFifo(openLines, remaining, qty);
+
+        for (const allocation of allocations) {
+          await tx.returnAllocation.create({
+            data: {
+              returnLineId: returnLine.id,
+              checkoutLineId: allocation.checkoutLineId,
+              qty: allocation.qty,
+            },
+          });
+
+          await tx.checkoutLine.update({
+            where: { id: allocation.checkoutLineId },
+            data: autoVerified
+              ? { verifiedReturnedQty: { increment: allocation.qty } }
+              : { pendingReturnedQty: { increment: allocation.qty } },
+          });
+        }
+      }
+
+      if (quantities.damaged > 0 || quantities.lost > 0) {
+        await tx.item.update({
+          where: { id: itemId },
+          data: {
+            ...(quantities.damaged > 0 && {
+              damagedQty: { increment: quantities.damaged },
+            }),
+            ...(quantities.lost > 0 && { lostQty: { increment: quantities.lost } }),
+          },
+        });
+      }
+
+      settledTotal += settled;
+      summaryParts.push(
+        `${item.code}×${settled}${
+          quantities.damaged || quantities.lost
+            ? ` (${[
+                quantities.damaged ? `${quantities.damaged} damaged` : null,
+                quantities.lost ? `${quantities.lost} lost` : null,
+              ]
+                .filter(Boolean)
+                .join(", ")})`
+            : ""
+        }`,
+      );
+    }
+
+    const audit: AuditInput[] = [
+      {
+        action: "RETURN_SUBMITTED",
+        entityType: "ReturnTransaction",
+        entityId: transaction.id,
+        subjectPersonSid: person.sid,
+        requestId: data.requestId,
+        summary: `Returned ${settledTotal} unit(s) for SID ${person.sid}: ${summaryParts.join(", ")}`,
+        data: { items: summaryParts },
+      },
+    ];
+
+    if (returnedBy) {
+      audit.push({
+        action: "RETURN_ON_BEHALF",
+        entityType: "ReturnTransaction",
+        entityId: transaction.id,
+        subjectPersonSid: person.sid,
+        requestId: data.requestId,
+        summary: `SID ${returnedBy.sid} returned on behalf of SID ${person.sid}`,
+        data: { loanOwnerSid: person.sid, returnedBySid: returnedBy.sid },
+      });
+    }
+
+    return {
+      result: { transactionId: transaction.id, alreadyExisted: false },
+      audit,
+    };
+  });
+}
+
+/** Where each returned item goes back to, in walking order (FR-35). */
+export async function getDropOffList(
+  transactionId: string,
+): Promise<DropOffList | null> {
+  const actor = await requireCapability("desk.checkin");
+
+  const transaction = await db.returnTransaction.findUnique({
+    where: { id: transactionId },
+    select: {
+      id: true,
+      status: true,
+      person: { select: { sid: true, firstName: true, surname: true, gender: true } },
+      returnedBy: { select: { firstName: true, surname: true } },
+      lines: {
+        select: {
+          itemId: true,
+          qty: true,
+          condition: true,
+          item: { select: { code: true, name: true, rack: true, rowLetter: true, box: true } },
+        },
+      },
+    },
+  });
+
+  if (!transaction) return null;
+  requireSubjectInScope(actor, transaction.person.gender);
+
+  const lines: DropOffLine[] = transaction.lines.map((line) => ({
+    itemId: line.itemId,
+    code: line.item.code,
+    name: line.item.name,
+    qty: line.qty,
+    condition: line.condition,
+    rack: line.item.rack,
+    rowLetter: line.item.rowLetter,
+    box: line.item.box,
+  }));
+
+  lines.sort(compareLocation);
+
+  return {
+    transactionId: transaction.id,
+    status: transaction.status,
+    personSid: transaction.person.sid,
+    personName: `${transaction.person.firstName} ${transaction.person.surname}`.trim(),
+    returnedByName: transaction.returnedBy
+      ? `${transaction.returnedBy.firstName} ${transaction.returnedBy.surname}`.trim()
+      : null,
+    lines,
+  };
+}
+
+export async function completeCheckin(transactionId: string): Promise<void> {
+  const actor = await requireCapability("desk.checkin");
+
+  await auditedTransaction(actor, async (tx) => {
+    const transaction = await tx.returnTransaction.findUnique({
+      where: { id: transactionId },
+      select: { id: true, status: true, person: { select: { sid: true, gender: true } } },
+    });
+    if (!transaction) throw notFoundOrOutOfScope();
+    requireSubjectInScope(actor, transaction.person.gender);
+
+    if (transaction.status !== "AWAITING_DROPOFF") {
+      throw new ServiceError(
+        "INVALID_STATE",
+        `This return is already ${transaction.status.toLowerCase().replace("_", " ")}.`,
+      );
+    }
+
+    await tx.returnTransaction.update({
+      where: { id: transactionId },
+      data: { status: "COMPLETED", completedAt: new Date() },
+    });
+
+    return {
+      result: undefined,
+      audit: {
+        action: "RETURN_COMPLETED",
+        entityType: "ReturnTransaction",
+        entityId: transactionId,
+        subjectPersonSid: transaction.person.sid,
+        summary: `Return shelved for SID ${transaction.person.sid}`,
+      },
+    };
+  });
+}
+
+/**
+ * Abandons a submitted return: reverses the allocations and REOPENS the loan.
+ *
+ * Reversal sets `reversedAt` and never deletes — a deleted row cannot be
+ * audited, and "this was recorded then unwound" is exactly what someone needs
+ * to explain later.
+ */
+export async function cancelCheckin(
+  transactionId: string,
+  reason: string,
+): Promise<void> {
+  const actor = await requireCapability("desk.checkin");
+
+  await auditedTransaction(actor, async (tx) => {
+    const transaction = await tx.returnTransaction.findUnique({
+      where: { id: transactionId },
+      select: {
+        id: true,
+        status: true,
+        person: { select: { sid: true, gender: true } },
+        lines: {
+          select: {
+            id: true,
+            itemId: true,
+            qty: true,
+            condition: true,
+            eodStatus: true,
+            allocations: {
+              where: { reversedAt: null },
+              select: { id: true, checkoutLineId: true, qty: true },
+            },
+          },
+        },
+      },
+    });
+    if (!transaction) throw notFoundOrOutOfScope();
+    requireSubjectInScope(actor, transaction.person.gender);
+
+    if (transaction.status !== "AWAITING_DROPOFF") {
+      throw new ServiceError(
+        "INVALID_STATE",
+        "Only a return that has not been shelved can be cancelled.",
+      );
+    }
+
+    await lockItems(tx, transaction.lines.map((line) => line.itemId));
+
+    for (const line of transaction.lines) {
+      const wasVerified = line.eodStatus === "VERIFIED";
+
+      for (const allocation of line.allocations) {
+        await tx.returnAllocation.update({
+          where: { id: allocation.id },
+          data: { reversedAt: new Date(), reversedByUserId: actor.id },
+        });
+        await tx.checkoutLine.update({
+          where: { id: allocation.checkoutLineId },
+          data: wasVerified
+            ? { verifiedReturnedQty: { decrement: allocation.qty } }
+            : { pendingReturnedQty: { decrement: allocation.qty } },
+        });
+      }
+
+      // Undo the damaged/lost counters this return added.
+      if (line.condition === "DAMAGED") {
+        await tx.item.update({
+          where: { id: line.itemId },
+          data: { damagedQty: { decrement: line.qty } },
+        });
+      } else if (line.condition === "LOST") {
+        await tx.item.update({
+          where: { id: line.itemId },
+          data: { lostQty: { decrement: line.qty } },
+        });
+      }
+    }
+
+    await tx.returnTransaction.update({
+      where: { id: transactionId },
+      data: { status: "CANCELLED", cancelReason: reason.trim() || null },
+    });
+
+    return {
+      result: undefined,
+      audit: {
+        action: "RETURN_CANCELLED",
+        entityType: "ReturnTransaction",
+        entityId: transactionId,
+        subjectPersonSid: transaction.person.sid,
+        summary: `Cancelled return for SID ${transaction.person.sid} — loan reopened${reason ? `: ${reason}` : ""}`,
+        data: { reason },
+      },
+    };
+  });
+}
