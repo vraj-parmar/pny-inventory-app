@@ -176,7 +176,11 @@ export function EodLine({ line }: { line: EodQueueLine }) {
               type="button"
               onClick={fail}
               disabled={pending}
-              className="min-h-12 flex-1 rounded-[--radius-control] border border-warn bg-warn px-4 text-base font-semibold text-white disabled:opacity-60"
+              // Deliberately bg-warn-soft + text-warn rather than a solid fill with
+              // white text. Dark-on-light cannot become invisible if a utility
+              // fails to generate, and this button is the one destructive action
+              // on the screen — it must never be the thing that disappears.
+              className="min-h-12 flex-1 rounded-[--radius-control] border-2 border-warn bg-warn-soft px-4 text-base font-semibold text-warn disabled:opacity-60"
             >
               {pending ? "Recording…" : `Fail — reopen ${line.qty} on SID ${line.personSid}`}
             </button>
