@@ -15,7 +15,7 @@ export default async function AdminPage() {
     db.person.count({ where: { isActive: true } }),
     db.item.count({ where: { isActive: true } }),
     // A count, never the numbers themselves.
-    db.personContact.count({ where: { phoneE164: { not: null } } }),
+    db.personContact.count({ where: { phone: { not: null } } }),
   ]);
 
   const cards = [

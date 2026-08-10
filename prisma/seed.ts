@@ -130,16 +130,12 @@ async function seedSamples(): Promise<void> {
       },
     });
 
-    // A contact row always exists; phoneE164 is null when unknown. The desk
-    // reads a `hasPhone` boolean from this, never the number itself.
+    // A contact row always exists; `phone` is null when unknown. The desk reads
+    // a `hasPhone` boolean from this, never the number itself.
     await db.personContact.upsert({
       where: { personId: record.id },
       update: {},
-      create: {
-        personId: record.id,
-        phoneE164: person.phone ?? null,
-        phoneCountry: person.phone ? null : null,
-      },
+      create: { personId: record.id, phone: person.phone ?? null },
     });
   }
   console.log(`  ${SAMPLE_PEOPLE.length} sample people`);

@@ -23,42 +23,26 @@ column order does not matter. Extra columns are ignored.
 | `FirstName` | ✓ | text | |
 | `Surname` | ✓ | text | |
 | `Gender` | ✓ | `Gents` \| `Ladies` | **Drives access scoping** (FR-05) |
-| `Phone` | | text | **Must start with a country code** (`+44…`, `0033…`). See below |
+| `Phone` | | text | Stored exactly as given. Not validated |
 | `Email` | | text | Optional, unused by current flows |
 
 **Gender is required, not optional.** A person with no gender cannot be served by a
 scoped volunteer at all (A-01) — they are invisible to everyone except `BOTH`-scoped
 users, which is a confusing failure at a busy desk.
 
-### Phone numbers — a country code is COMPULSORY
+### Phone numbers
 
-Every number must start with a country code. `+33 6 12 34 56 78` and
-`0033 6 12 34 56 78` are both fine; `06 12 34 56 78` is not and will be skipped.
+Stored **exactly as supplied**. The app does no parsing, validation or
+normalisation, on import or when a number is edited in the app — numbers are
+assumed correct at source.
 
-| Written as | Result |
-|---|---|
-| `+44 7400 123456` | Imported |
-| `0044 7400 123456` | Imported |
-| `07400 123456` | **Skipped**, with the row number in the preview |
+An earlier version validated and normalised to E.164 and it was not worth the
+friction: it dropped numbers over formatting, and cross-country guessing
+produced confidently wrong results. Whatever is in the file is what the desk
+sees when it reveals a number.
 
-This is deliberate. The directory spans four countries, and there is no safe way
-to resolve a bare national number:
-
-- Assuming one country silently drops every number from the other three.
-- Trying each country in turn produces confidently **wrong** numbers. Measured
-  during the build: a German `0151 23456789` parses as a valid *Indian* number,
-  because India's numbering plan matches almost any ten-digit string.
-
-A missing number is recoverable — the desk prompts for one on first collection.
-A plausible-looking wrong number is not, because nobody knows to check it until
-they cannot reach someone about an overdue costume.
-
-**A bad number never blocks a person.** They still import; only the number is
-skipped. Skipped numbers are listed with their row numbers so you can fix them
-and re-import — the import is idempotent, so re-running costs nothing.
-
-Adding country codes in Excel: if the column has lost its leading `+`, a formula
-like `="+44"&RIGHT(A2,LEN(A2)-1)` restores it for a column of UK numbers.
+Include a country code where you can (`+44 …`) so numbers are dialable from
+France, but nothing enforces it.
 
 ### Item catalogue (FR-111)
 

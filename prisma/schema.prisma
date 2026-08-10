@@ -322,16 +322,18 @@ model Person {
 }
 
 /// Contact details, quarantined from Person by design (docs/13-audit-and-privacy.md).
-/// The ONLY read path for phoneE164 is the audited person.revealPhone operation.
+/// The ONLY read path for `phone` is the audited person.revealPhone operation.
 /// Everything else reads a `hasPhone` boolean computed in the database.
 model PersonContact {
   personId String @id
   person   Person @relation(fields: [personId], references: [id], onDelete: Cascade)
 
-  /// E.164, e.g. +33612345678
-  phoneE164    String?
-  phoneCountry String?
-  email        String?
+  /// Stored EXACTLY as supplied — no parsing, validation or normalisation.
+  /// Deliberately not named phoneE164: nothing guarantees that format, and a
+  /// name promising normalisation that does not happen is worse than no name.
+  /// Numbers are assumed correct at source, both on import and when edited.
+  phone String?
+  email String?
 
   updatedByUserId String?
   updatedBy       User?    @relation("ContactUpdatedBy", fields: [updatedByUserId], references: [id], onDelete: SetNull)

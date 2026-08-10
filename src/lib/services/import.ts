@@ -49,7 +49,7 @@ async function loadExistingPeople(sids: string[]): Promise<Map<string, ExistingP
         firstName: true,
         surname: true,
         gender: true,
-        contact: { select: { phoneE164: true } },
+        contact: { select: { phone: true } },
       },
     });
     for (const person of people) {
@@ -59,7 +59,7 @@ async function loadExistingPeople(sids: string[]): Promise<Map<string, ExistingP
         firstName: person.firstName,
         surname: person.surname,
         gender: person.gender,
-        phoneE164: person.contact?.phoneE164 ?? null,
+        phone: person.contact?.phone ?? null,
       });
     }
   }
@@ -163,15 +163,8 @@ export async function applyDirectoryImport(
               if (!personId || !row.phone) return Promise.resolve();
               return tx.personContact.upsert({
                 where: { personId },
-                create: {
-                  personId,
-                  phoneE164: row.phone.e164,
-                  phoneCountry: row.phone.country,
-                },
-                update: {
-                  phoneE164: row.phone.e164,
-                  phoneCountry: row.phone.country,
-                },
+                create: { personId, phone: row.phone },
+                update: { phone: row.phone },
               });
             }),
           );

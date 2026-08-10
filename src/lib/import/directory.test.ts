@@ -30,7 +30,7 @@ const existing = (people: Partial<ExistingPerson>[]): Map<string, ExistingPerson
         firstName: p.firstName ?? "First",
         surname: p.surname ?? "Last",
         gender: p.gender ?? "GENTS",
-        phoneE164: p.phoneE164 ?? null,
+        phone: p.phone ?? null,
       },
     ]),
   );
@@ -62,7 +62,7 @@ describe("planDirectoryImport", () => {
     );
     expect(plan.counts).toMatchObject({ create: 1, update: 0, unchanged: 0, error: 0 });
     expect(plan.rows[0]).toMatchObject({ sid: "1001", gender: "GENTS", action: "create" });
-    expect(plan.rows[0]?.phone?.e164).toBe("+33612345678");
+    expect(plan.rows[0]?.phone).toBe("+33612345678");
   });
 
   it("is idempotent — re-importing identical data changes nothing", () => {
@@ -71,7 +71,7 @@ describe("planDirectoryImport", () => {
     const plan = planDirectoryImport(
       sheet(csv),
       existing([
-        { sid: "1001", firstName: "Nikhil", surname: "Patel", gender: "GENTS", phoneE164: "+33612345678" },
+        { sid: "1001", firstName: "Nikhil", surname: "Patel", gender: "GENTS", phone: "+33612345678" },
       ]),
     );
     expect(plan.counts).toMatchObject({ create: 0, update: 0, unchanged: 1, error: 0 });
@@ -90,7 +90,7 @@ describe("planDirectoryImport", () => {
     // Previews are shown on screen and summarised into the audit log.
     const plan = planDirectoryImport(
       sheet(`${HEADER}\n1001,Nikhil,Patel,Gents,+33698765432`),
-      existing([{ sid: "1001", firstName: "Nikhil", surname: "Patel", phoneE164: "+33612345678" }]),
+      existing([{ sid: "1001", firstName: "Nikhil", surname: "Patel", phone: "+33612345678" }]),
     );
     expect(plan.rows[0]?.changes).toContain("phone updated");
     expect(JSON.stringify(plan.rows[0]?.changes)).not.toContain("698765432");
@@ -140,7 +140,7 @@ describe("planDirectoryImport", () => {
       new Map(),
     );
     expect(plan.counts.create).toBe(1);
-    expect(plan.rows[0]?.phone?.e164).toBe("+33612345678");
+    expect(plan.rows[0]?.phone).toBe("+33612345678");
   });
 
   it("ignores column order and extra columns", () => {
@@ -151,63 +151,38 @@ describe("planDirectoryImport", () => {
     expect(plan.rows[0]).toMatchObject({ sid: "2001", surname: "Trivedi", gender: "LADIES" });
   });
 
-  it("warns rather than fails on an unreadable phone", () => {
-    // A bad number must not stop someone being able to collect.
-    const plan = planDirectoryImport(
-      sheet(`${HEADER}\n1001,Nikhil,Patel,Gents,not-a-number`),
-      new Map(),
-    );
-    expect(plan.counts.create).toBe(1);
-    expect(plan.rows[0]?.phone).toBeNull();
-    expect(plan.rows[0]?.warnings[0]).toMatch(/Skipped|could not be read/);
-  });
-
-  it("REQUIRES a country code — a bare national number is skipped", () => {
-    // Assuming a country silently drops numbers from the other three; trying
-    // each in turn produces confidently wrong ones. So the file must say.
-    const plan = planDirectoryImport(
-      sheet(`${HEADER}\n1001,Nikhil,Patel,Gents,06 12 34 56 78`),
-      new Map(),
-    );
-    expect(plan.rows[0]?.phone).toBeNull();
-    expect(plan.rows[0]?.warnings[0]).toMatch(/no country code/);
-    // The person still imports — a missing number never blocks collecting.
-    expect(plan.counts.create).toBe(1);
-    expect(plan.counts.error).toBe(0);
-  });
-
-  it("accepts every country when a country code is present", () => {
+  it("stores the phone exactly as supplied, without validating it", () => {
+    // Numbers are assumed correct at source. The app does no parsing,
+    // normalisation or validation — deliberately, so a formatting quirk can
+    // never drop a contact detail or block an import.
     const plan = planDirectoryImport(
       sheet(
         [
           HEADER,
-          "1001,Jay,Amin,Gents,+44 7400 123456",
-          "1002,Priya,Shah,Ladies,+33 6 12 34 56 78",
-          "1003,Hetal,Patel,Ladies,+91 98250 12345",
-          "1004,Dev,Modi,Gents,+1 202 555 0143",
-          "1005,Anita,Rao,Ladies,+49 151 23456789",
+          "1001,A,B,Gents,+44 7400 123456",
+          "1002,C,D,Ladies,07400 123456",
+          "1003,E,F,Gents,06 12 34 56 78",
+          "1004,G,H,Ladies,ask reception",
         ].join("\n"),
       ),
       new Map(),
     );
-    expect(plan.counts.create).toBe(5);
-    expect(plan.rows.map((r) => r.phone?.e164)).toEqual([
-      "+447400123456",
-      "+33612345678",
-      "+919825012345",
-      "+12025550143",
-      "+4915123456789",
+    expect(plan.counts).toMatchObject({ create: 4, error: 0 });
+    expect(plan.rows.map((r) => r.phone)).toEqual([
+      "+44 7400 123456",
+      "07400 123456",
+      "06 12 34 56 78",
+      "ask reception",
     ]);
     expect(plan.rows.every((r) => r.warnings.length === 0)).toBe(true);
   });
 
-  it("accepts 00 as an international prefix", () => {
+  it("treats a blank phone as absent", () => {
     const plan = planDirectoryImport(
-      sheet(`${HEADER}
-1001,Jay,Amin,Gents,0033612345678`),
+      sheet(`${HEADER}\n1001,A,B,Gents,`),
       new Map(),
     );
-    expect(plan.rows[0]?.phone?.e164).toBe("+33612345678");
+    expect(plan.rows[0]?.phone).toBeNull();
   });
 
   it("warns when the file has no Phone column at all", () => {

@@ -65,8 +65,7 @@ Indexes: `sid` (unique), `(surname, firstName)` for name search, `gender`.
 | Column | Type | Notes |
 |---|---|---|
 | `personId` | cuid | **Unique** FK → `Person` |
-| `phoneE164` | text? | Stored in E.164, e.g. `+33612345678` (FR-13) |
-| `phoneCountry` | text? | ISO country of the selected dial code |
+| `phone` | text? | Stored **exactly as supplied** — not parsed or validated |
 | `email` | text? | Optional; not currently used by any flow |
 | `updatedAt` | timestamptz | |
 | `updatedByUserId` | cuid? | Who last corrected it (FR-15) |
@@ -77,7 +76,7 @@ problem: person queries physically cannot return a number because the column is 
 on the row. The only read path is the audited `revealPhone` operation — see
 [13-audit-and-privacy.md](13-audit-and-privacy.md).
 
-A row exists for every person, with `phoneE164` null when unknown. The desk uses
+A row exists for every person, with `phone` null when unknown. The desk uses
 "is there a row with a non-null phone" — a boolean — to decide between "prompt for a
 number" (FR-12) and "show number" (FR-14), without reading the number itself.
 

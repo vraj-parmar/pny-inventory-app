@@ -1,8 +1,6 @@
 import type { Gender } from "@/generated/prisma/client";
 import type { ParsedSheet } from "@/lib/import/sheet";
 import { cell, hasColumn } from "@/lib/import/sheet";
-import type { NormalisedPhone } from "@/lib/phone";
-import { normalisePhoneForImport } from "@/lib/phone";
 
 /**
  * Plans a directory import (docs/18-operations-runbook.md, FR-110/FR-112).
@@ -20,7 +18,7 @@ export interface DirectoryRowPlan {
   firstName: string;
   surname: string;
   gender: Gender;
-  phone: NormalisedPhone | null;
+  phone: string | null;
   action: RowAction;
   /** Human-readable field changes, for the preview. */
   changes: string[];
@@ -45,7 +43,7 @@ export interface ExistingPerson {
   firstName: string;
   surname: string;
   gender: Gender;
-  phoneE164: string | null;
+  phone: string | null;
 }
 
 const GENDER_ALIASES: Record<string, Gender> = {
@@ -147,22 +145,9 @@ export function planDirectoryImport(
     }
 
     const rowWarnings: string[] = [];
-    let phone: NormalisedPhone | null = null;
-
-    if (phoneRaw !== "") {
-      const parsed = normalisePhoneForImport(phoneRaw);
-      if (parsed.ok) {
-        phone = parsed.phone;
-      } else {
-        // A bad number never blocks a person: they can still collect, and the
-        // desk prompts for a number on first contact.
-        rowWarnings.push(
-          parsed.missingCountryCode
-            ? `Phone "${phoneRaw}" has no country code — add one (e.g. +44, +33, +91, +1). Skipped.`
-            : `Phone "${phoneRaw}" could not be read and will be skipped`,
-        );
-      }
-    }
+    // Stored exactly as supplied. Numbers are assumed correct at source — the
+    // app does no parsing, validation or normalisation.
+    const phone = phoneRaw === "" ? null : phoneRaw;
 
     const current = existing.get(sid);
     const changes: string[] = [];
@@ -171,9 +156,9 @@ export function planDirectoryImport(
       if (current.firstName !== firstName) changes.push(`first name → ${firstName}`);
       if (current.surname !== surname) changes.push(`surname → ${surname}`);
       if (current.gender !== gender) changes.push(`gender → ${gender}`);
-      if (phone && current.phoneE164 !== phone.e164) {
+      if (phone && current.phone !== phone) {
         // Never echo the number itself into a preview or audit payload.
-        changes.push(current.phoneE164 ? "phone updated" : "phone added");
+        changes.push(current.phone ? "phone updated" : "phone added");
       }
     }
 
