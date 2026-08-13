@@ -21,6 +21,8 @@ export interface SheetRow {
 export interface ParsedSheet {
   headers: string[];
   rows: SheetRow[];
+  /** Which tab this came from, so the preview can say so. */
+  sheetName?: string;
 }
 
 /**
@@ -49,12 +51,40 @@ export function hasColumn(sheet: ParsedSheet, ...aliases: string[]): boolean {
   return aliases.some((alias) => normalised.includes(normaliseHeader(alias)));
 }
 
-function toSheet(matrix: string[][]): ParsedSheet {
-  const headerRow = matrix[0];
+/**
+ * Finds the header row.
+ *
+ * Real exports put a title, a note, or a merged banner above the headers — the
+ * inventory sheet this was built against has its headers on row 3. Rather than
+ * demand the file be reshaped, score the first few rows against the columns we
+ * are actually looking for and take the best.
+ */
+function findHeaderRow(matrix: string[][], wanted: string[]): number {
+  const targets = new Set(wanted.map(normaliseHeader));
+  let best = 0;
+  let bestScore = -1;
+
+  for (let i = 0; i < Math.min(matrix.length, 15); i++) {
+    const row = matrix[i] ?? [];
+    const filled = row.filter((c) => c.trim() !== "").length;
+    if (filled < 2) continue;
+    const hits = row.filter((c) => targets.has(normaliseHeader(c))).length;
+    // Matching a wanted header is worth far more than merely being wide.
+    const score = hits * 10 + filled;
+    if (hits > 0 && score > bestScore) {
+      bestScore = score;
+      best = i;
+    }
+  }
+  return best;
+}
+
+function toSheet(matrix: string[][], headerIndex = 0): ParsedSheet {
+  const headerRow = matrix[headerIndex];
   if (!headerRow || headerRow.every((h) => h.trim() === "")) {
     throw new ServiceError(
       "VALIDATION_FAILED",
-      "The first row must contain column headers.",
+      "Could not find a row of column headers in that file.",
     );
   }
 
@@ -71,9 +101,9 @@ function toSheet(matrix: string[][]): ParsedSheet {
 
   const rows: SheetRow[] = [];
 
-  matrix.slice(1).forEach((raw, index) => {
-    // +2: one for the header row, one to make it 1-based like Excel.
-    const rowNumber = index + 2;
+  matrix.slice(headerIndex + 1).forEach((raw, index) => {
+    // Excel-true: header is at headerIndex (0-based), data starts after it.
+    const rowNumber = headerIndex + index + 2;
     if (raw.every((value) => value.trim() === "")) return;
 
     const cells: Record<string, string> = {};
@@ -110,27 +140,84 @@ function stringifyCell(value: unknown): string {
   return String(value).trim();
 }
 
-async function parseXlsx(buffer: ArrayBuffer): Promise<ParsedSheet> {
+/**
+ * Columns that identify each kind of import, used to pick the right worksheet
+ * and the right header row. These are IDENTIFIERS, not the full alias list —
+ * the planners still do their own column matching.
+ */
+export const SHEET_SIGNATURES = {
+  directory: ["SID", "SId", "member ID", "FirstName", "First Name", "Surname", "LastName"],
+  /**
+   * Deliberately weighted towards columns a CATALOGUE has and a transaction
+   * log does not. "Item ID" and "Qty" alone matched a Web Submissions tab just
+   * as well as the Inventory tab and it won on sheet order.
+   */
+  catalogue: [
+    "Item ID", "ItemCode", "Item Code", "Code",
+    "Item Name", "Name",
+    "Total Qty", "TotalQty",
+    "Category", "Description",
+    "Rack No.", "Rack", "Aisle", "Box No.", "Box", "Row",
+    "Transport Route", "Origin",
+  ],
+} as const;
+
+export type ImportKind = keyof typeof SHEET_SIGNATURES;
+
+async function parseXlsx(buffer: ArrayBuffer, kind: ImportKind): Promise<ParsedSheet> {
   // Imported lazily: exceljs is large and only ever needed on an import request.
   const ExcelJS = (await import("exceljs")).default;
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(buffer);
 
-  const worksheet = workbook.worksheets[0];
-  if (!worksheet) {
+  if (workbook.worksheets.length === 0) {
     throw new ServiceError("VALIDATION_FAILED", "The spreadsheet has no sheets.");
   }
 
-  const matrix: string[][] = [];
-  worksheet.eachRow({ includeEmpty: true }, (row) => {
-    const values = Array.isArray(row.values) ? row.values.slice(1) : [];
-    matrix.push(values.map(stringifyCell));
-  });
+  const wanted = [...SHEET_SIGNATURES[kind]];
 
-  return toSheet(matrix);
+  /**
+   * Pick the worksheet whose header row best matches what we are importing.
+   *
+   * Real workbooks are working documents: this one carries nine tabs including
+   * a dashboard, a read-me and two archived response logs. Demanding the right
+   * tab be extracted first is friction for no benefit when the headers
+   * themselves say which is which.
+   */
+  let chosen: { sheet: string[][]; name: string; headerIndex: number; score: number } | null = null;
+
+  for (const worksheet of workbook.worksheets) {
+    const matrix: string[][] = [];
+    worksheet.eachRow({ includeEmpty: true }, (row) => {
+      const values = Array.isArray(row.values) ? row.values.slice(1) : [];
+      matrix.push(values.map(stringifyCell));
+    });
+    if (matrix.length === 0) continue;
+
+    const headerIndex = findHeaderRow(matrix, wanted);
+    const targets = new Set(wanted.map(normaliseHeader));
+    const hits = (matrix[headerIndex] ?? []).filter((c) =>
+      targets.has(normaliseHeader(c)),
+    ).length;
+
+    if (hits > 0 && (!chosen || hits > chosen.score)) {
+      chosen = { sheet: matrix, name: worksheet.name, headerIndex, score: hits };
+    }
+  }
+
+  if (!chosen) {
+    const names = workbook.worksheets.map((w) => `"${w.name}"`).join(", ");
+    throw new ServiceError(
+      "VALIDATION_FAILED",
+      `No sheet in this workbook looks like a ${kind} — none had the expected column headers. Sheets found: ${names}.`,
+    );
+  }
+
+  const parsed = toSheet(chosen.sheet, chosen.headerIndex);
+  return { ...parsed, sheetName: chosen.name };
 }
 
-function parseCsvFile(text: string): ParsedSheet {
+function parseCsvFile(text: string, kind: ImportKind): ParsedSheet {
   const delimiter = detectDelimiter(text);
 
   if (delimiter !== ",") {
@@ -141,10 +228,11 @@ function parseCsvFile(text: string): ParsedSheet {
     );
   }
 
-  return toSheet(parseCsv(text, delimiter));
+  const matrix = parseCsv(text, delimiter);
+  return toSheet(matrix, findHeaderRow(matrix, [...SHEET_SIGNATURES[kind]]));
 }
 
-export async function parseUpload(file: File): Promise<ParsedSheet> {
+export async function parseUpload(file: File, kind: ImportKind): Promise<ParsedSheet> {
   if (file.size === 0) {
     throw new ServiceError("VALIDATION_FAILED", "That file is empty.");
   }
@@ -158,11 +246,11 @@ export async function parseUpload(file: File): Promise<ParsedSheet> {
   const name = file.name.toLowerCase();
 
   if (name.endsWith(".xlsx") || name.endsWith(".xlsm")) {
-    return parseXlsx(await file.arrayBuffer());
+    return parseXlsx(await file.arrayBuffer(), kind);
   }
 
   if (name.endsWith(".csv") || name.endsWith(".txt")) {
-    return parseCsvFile(await file.text());
+    return parseCsvFile(await file.text(), kind);
   }
 
   if (name.endsWith(".xls")) {

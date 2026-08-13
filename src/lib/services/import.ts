@@ -70,7 +70,7 @@ async function loadExistingPeople(sids: string[]): Promise<Map<string, ExistingP
 export async function previewDirectoryImport(file: File): Promise<DirectoryPlan> {
   await requireCapability("import.run");
 
-  const sheet = await parseUpload(file);
+  const sheet = await parseUpload(file, "directory");
   // Read every SID mentioned, so "create vs update" is decided against reality.
   const sids = sheet.rows
     .map((row) => row.cells["sid"] ?? row.cells["memberid"] ?? "")
@@ -92,7 +92,7 @@ export async function applyDirectoryImport(
 ): Promise<ApplyResult> {
   const actor = await requireCapability("import.run");
 
-  const sheet = await parseUpload(file);
+  const sheet = await parseUpload(file, "directory");
   const sids = sheet.rows
     .map((row) => row.cells["sid"] ?? row.cells["memberid"] ?? "")
     .filter((sid) => sid !== "");
@@ -285,7 +285,7 @@ function codesIn(sheetRows: Array<{ cells: Record<string, string> }>): string[] 
 export async function previewCatalogueImport(file: File): Promise<CataloguePlan> {
   await requireCapability("import.run");
 
-  const sheet = await parseUpload(file);
+  const sheet = await parseUpload(file, "catalogue");
   const [existing, maxSeq] = await Promise.all([
     loadExistingItems(codesIn(sheet.rows)),
     maxSeqByType(),
@@ -300,7 +300,7 @@ export async function applyCatalogueImport(
 ): Promise<ApplyResult> {
   const actor = await requireCapability("import.run");
 
-  const sheet = await parseUpload(file);
+  const sheet = await parseUpload(file, "catalogue");
   const [existing, maxSeq] = await Promise.all([
     loadExistingItems(codesIn(sheet.rows)),
     maxSeqByType(),

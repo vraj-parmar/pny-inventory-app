@@ -118,13 +118,26 @@ describe("planDirectoryImport", () => {
     expect(plan.errors[0]?.rowNumber).toBe(3);
   });
 
-  it("catches a duplicate SID and points at the earlier row", () => {
+  it("rejects a duplicate SID whose details CONFLICT", () => {
+    // Two different people wearing one SID is unresolvable downstream.
     const plan = planDirectoryImport(
       sheet(`${HEADER}\n1001,A,B,Gents,\n1001,C,D,Ladies,`),
       new Map(),
     );
     expect(plan.counts.error).toBe(1);
-    expect(plan.errors[0]?.message).toMatch(/also appears on row 2/);
+    expect(plan.errors[0]?.message).toMatch(/different details/);
+  });
+
+  it("SKIPS a duplicate SID whose details are identical", () => {
+    // Real exports repeat people: the supplied directory listed 74 SIDs two or
+    // three times, every one an exact repeat. Failing the whole import over
+    // that would be useless pedantry.
+    const plan = planDirectoryImport(
+      sheet(`${HEADER}\n1001,A,B,Gents,\n1001,A,B,Gents,\n1002,C,D,Ladies,`),
+      new Map(),
+    );
+    expect(plan.counts).toMatchObject({ create: 2, error: 0 });
+    expect(plan.warnings.some((w) => /duplicate row/.test(w))).toBe(true);
   });
 
   it("fails fast when a required column is missing", () => {

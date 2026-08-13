@@ -32,6 +32,12 @@ export interface CatalogueRowPlan {
   warnings: string[];
   /** True when we assigned the code rather than reading it from the file. */
   codeAssigned: boolean;
+  /** Transport route as written, e.g. "AMD - LDN". Blank when not shipping. */
+  route: string;
+  /** Departure date for the leg that ends in Paris, `YYYY-MM-DD`. */
+  departureDate: string;
+  /** Expected arrival in Paris, `YYYY-MM-DD`. */
+  arrivalDate: string;
 }
 
 export interface ExistingItem {
@@ -58,9 +64,17 @@ const COLUMNS = {
   description: ["Notes", "Details", "LongDescription"],
   totalQty: ["TotalQty", "Total Qty", "Quantity", "Qty", "Total"],
   origin: ["Origin", "From", "Source", "Location From"],
-  rack: ["Rack", "Aisle"],
+  rack: ["Rack", "Rack No.", "RackNo", "Aisle"],
   rowLetter: ["Row"],
   box: ["Box", "BoxNo", "Box No."],
+  photoUrl: ["PhotoUrl", "Photo", "Picture", "Image"],
+  route: ["Transport Route", "Route"],
+  departureDate: [
+    "Expected date of departure from London",
+    "Expected Departure",
+    "Departure Date",
+  ],
+  arrivalDate: ["expected date of arrival in paris", "Expected Arrival", "Arrival Date"],
 };
 
 const TYPE_ALIASES: Record<string, ItemType> = {
@@ -172,8 +186,9 @@ export function planCatalogueImport(
       type = parsed.type;
       seq = parsed.seq;
 
-      if (rawType !== "") {
-        const declared = parseItemType(rawType);
+      const declaredRaw = rawType || cell(row, ...COLUMNS.category);
+      if (declaredRaw !== "") {
+        const declared = parseItemType(declaredRaw);
         if (declared && declared !== type) {
           // A mismatch means one of the two is a typo, and guessing which would
           // put the item in the wrong half of the catalogue.
@@ -185,7 +200,9 @@ export function planCatalogueImport(
         }
       }
     } else {
-      type = parseItemType(rawType);
+      // Some exports put "Prop"/"Costume" in a column called Category rather
+      // than Type. Fall back to it before giving up.
+      type = parseItemType(rawType) || parseItemType(cell(row, ...COLUMNS.category));
       if (!type) {
         errors.push({
           rowNumber: row.rowNumber,
@@ -224,13 +241,23 @@ export function planCatalogueImport(
 
     const rowWarnings: string[] = [];
 
+    /**
+     * Origin, preferring an explicit column but falling back to the transport
+     * route's prefix — "AMD - LDN" and "RBV - LDN" both say where the goods
+     * started, which is exactly what Item.origin records.
+     */
+    const rawRoute = cell(row, ...COLUMNS.route);
     let origin: Location = "LONDON";
     if (rawOrigin !== "") {
       const parsed = parseOrigin(rawOrigin);
       if (parsed) origin = parsed;
       else rowWarnings.push(`Origin "${rawOrigin}" not recognised — defaulting to London`);
+    } else if (rawRoute !== "" && !/^none/i.test(rawRoute)) {
+      const parsed = parseOrigin(rawRoute.split(/[-–—]/)[0] ?? "");
+      if (parsed) origin = parsed;
+      else rowWarnings.push(`Route "${rawRoute}" gave no origin — defaulting to London`);
     } else {
-      rowWarnings.push("No origin given — defaulting to London");
+      rowWarnings.push("No origin or route given — defaulting to London");
     }
 
     const rack = parseOptionalInt(cell(row, ...COLUMNS.rack));
@@ -281,7 +308,12 @@ export function planCatalogueImport(
       type,
       seq,
       name,
-      category: cell(row, ...COLUMNS.category) || null,
+      // If Category just repeats the type ("Prop"/"Costume") it carries no
+      // information — storing it would give every item the same useless label.
+      category: (() => {
+        const raw = cell(row, ...COLUMNS.category);
+        return raw === "" || parseItemType(raw) !== null ? null : raw;
+      })(),
       description: cell(row, ...COLUMNS.description) || null,
       totalQty,
       origin,
@@ -292,6 +324,9 @@ export function planCatalogueImport(
       changes,
       warnings: rowWarnings,
       codeAssigned,
+      route: rawRoute,
+      departureDate: cell(row, ...COLUMNS.departureDate),
+      arrivalDate: cell(row, ...COLUMNS.arrivalDate),
     });
   }
 

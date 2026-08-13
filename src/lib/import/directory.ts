@@ -46,6 +46,38 @@ export interface ExistingPerson {
   phone: string | null;
 }
 
+/**
+ * Mandal → gender.
+ *
+ * The supplied directory has no gender column, but every one of its about 50,000
+ * rows carries a mandal, and mandals are gender-specific. Confirmed with the
+ * owner before relying on it, because getting this wrong silently flips who a
+ * scoped volunteer can serve.
+ *
+ *   SANYUKTA MAHILA / YUVATI / KISHORI  → ladies
+ *   SANYUKTA        / YUVAK  / KISHORE  → gents
+ *
+ * MAHILA is checked FIRST: "sanyukta mahila" contains "sanyukta", so testing
+ * the men's mandal first would misclassify every adult woman in the file.
+ */
+const MANDAL_GENDER: Array<[RegExp, Gender]> = [
+  [/mahila/, "LADIES"],
+  [/yuvati/, "LADIES"],
+  [/kishori/, "LADIES"],
+  [/sanyukta/, "GENTS"],
+  [/yuvak/, "GENTS"],
+  [/kishore/, "GENTS"],
+];
+
+export function genderFromMandal(input: string): Gender | null {
+  const value = input.trim().toLowerCase();
+  if (value === "") return null;
+  for (const [pattern, gender] of MANDAL_GENDER) {
+    if (pattern.test(value)) return gender;
+  }
+  return null;
+}
+
 const GENDER_ALIASES: Record<string, Gender> = {
   gents: "GENTS",
   gent: "GENTS",
@@ -71,6 +103,7 @@ const COLUMNS = {
   firstName: ["FirstName", "First Name", "Forename", "GivenName"],
   surname: ["Surname", "LastName", "Last Name", "FamilyName"],
   gender: ["Gender", "Sex"],
+  mandal: ["Mandal", "Mandal Name", "Group"],
   phone: ["Phone", "ContactTel", "Mobile", "Telephone", "PhoneNumber", "Contact"],
   email: ["Email", "EmailAddress", "E-mail"],
 };
@@ -82,15 +115,33 @@ export function planDirectoryImport(
   const rows: DirectoryRowPlan[] = [];
   const errors: RowError[] = [];
   const warnings: string[] = [];
-  const seenSids = new Map<string, number>();
+  const seenSids = new Map<string, { rowNumber: number; signature: string }>();
+  let duplicateRowsSkipped = 0;
 
-  for (const required of ["sid", "firstName", "surname", "gender"] as const) {
+  for (const required of ["sid", "firstName", "surname"] as const) {
     if (!hasColumn(sheet, ...COLUMNS[required])) {
       errors.push({
         rowNumber: 1,
         message: `Missing required column "${COLUMNS[required][0]}". Found: ${sheet.headers.join(", ")}`,
       });
     }
+  }
+
+  // Gender may be stated outright or derived from Mandal — one or the other.
+  if (!hasColumn(sheet, ...COLUMNS.gender) && !hasColumn(sheet, ...COLUMNS.mandal)) {
+    errors.push({
+      rowNumber: 1,
+      message: `Needs either a "Gender" column or a "Mandal" column — access scoping depends on it. Found: ${sheet.headers.join(", ")}`,
+    });
+  }
+
+  const hasGenderColumn = hasColumn(sheet, ...COLUMNS.gender);
+  const hasMandalColumn = hasColumn(sheet, ...COLUMNS.mandal);
+
+  if (!hasGenderColumn && hasMandalColumn) {
+    warnings.push(
+      "No Gender column — gender is being derived from Mandal (Mahila/Yuvati/Kishori = ladies, Sanyukta/Yuvak/Kishore = gents).",
+    );
   }
 
   if (!hasColumn(sheet, ...COLUMNS.phone)) {
@@ -115,31 +166,24 @@ export function planDirectoryImport(
       continue;
     }
 
-    const duplicateOf = seenSids.get(sid);
-    if (duplicateOf !== undefined) {
-      errors.push({
-        rowNumber: row.rowNumber,
-        message: `SID ${sid} also appears on row ${duplicateOf}. Each SID must appear once.`,
-      });
-      continue;
-    }
-    seenSids.set(sid, row.rowNumber);
-
     if (firstName === "" && surname === "") {
       errors.push({ rowNumber: row.rowNumber, message: `SID ${sid} has no name` });
       continue;
     }
 
-    const gender = parseGender(genderRaw);
+    const mandalRaw = cell(row, ...COLUMNS.mandal);
+    const gender = parseGender(genderRaw) ?? genderFromMandal(mandalRaw);
     if (!gender) {
       // Gender is required, not cosmetic: a person without one is invisible to
       // every gender-scoped volunteer (A-01).
       errors.push({
         rowNumber: row.rowNumber,
         message:
-          genderRaw === ""
-            ? `SID ${sid} has no Gender. It is required — access scoping depends on it.`
-            : `SID ${sid} has Gender "${genderRaw}", which is not recognised. Use Gents or Ladies.`,
+          genderRaw === "" && mandalRaw === ""
+            ? `SID ${sid} has neither Gender nor Mandal. One is required — access scoping depends on it.`
+            : genderRaw !== ""
+              ? `SID ${sid} has Gender "${genderRaw}", which is not recognised. Use Gents or Ladies.`
+              : `SID ${sid} has Mandal "${mandalRaw}", which does not map to a gender.`,
       });
       continue;
     }
@@ -148,6 +192,29 @@ export function planDirectoryImport(
     // Stored exactly as supplied. Numbers are assumed correct at source — the
     // app does no parsing, validation or normalisation.
     const phone = phoneRaw === "" ? null : phoneRaw;
+
+    /**
+     * A real directory export repeats people — the supplied one had 74 SIDs
+     * listed two or three times, every one an exact repeat.
+     *
+     * An identical repeat is noise: keep the first and move on. A repeat that
+     * DIFFERS is two different people wearing one SID, which nothing
+     * downstream can resolve, so that is still an error.
+     */
+    const signature = [firstName, surname, gender, phone ?? ""].join("|");
+    const seen = seenSids.get(sid);
+    if (seen) {
+      if (seen.signature === signature) {
+        duplicateRowsSkipped++;
+      } else {
+        errors.push({
+          rowNumber: row.rowNumber,
+          message: `SID ${sid} appears on row ${seen.rowNumber} with different details. Two people cannot share an SID.`,
+        });
+      }
+      continue;
+    }
+    seenSids.set(sid, { rowNumber: row.rowNumber, signature });
 
     const current = existing.get(sid);
     const changes: string[] = [];
@@ -173,6 +240,12 @@ export function planDirectoryImport(
       changes,
       warnings: rowWarnings,
     });
+  }
+
+  if (duplicateRowsSkipped > 0) {
+    warnings.push(
+      `${duplicateRowsSkipped} duplicate row${duplicateRowsSkipped === 1 ? "" : "s"} skipped — the same person listed more than once, with identical details.`,
+    );
   }
 
   return {
