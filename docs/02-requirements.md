@@ -107,10 +107,11 @@ event to run well · `COULD` valuable, first to be cut.
 
 | ID | Priority | Requirement | Spec |
 |---|---|---|---|
-| FR-90 | MUST | Every transaction is logged, whether completed or abandoned. | [13](13-audit-and-privacy.md) |
+| FR-90 | MUST | Every **completed** submission and every database change is logged. Abandoned forms are not — nothing was committed. | [13](13-audit-and-privacy.md) |
 | FR-91 | MUST | Phone numbers are not fetched by default; a reveal is a separate, logged request. | [13](13-audit-and-privacy.md) |
 | FR-92 | MUST | Transit confirmations are logged with who confirmed and what changed. | [11](11-flow-transit.md) |
 | FR-93 | MUST | Audit access is the highest access level and is invisible to everyone else. | [13](13-audit-and-privacy.md) |
+| FR-96 | MUST | Every permission breach is logged — denied capability, out-of-scope lookup, refused sign-in. A `BOTH`-scoped user serving either gender is not a breach. | [13](13-audit-and-privacy.md) |
 | FR-94 | MUST | Only the owner may grant audit access; no one else can, including other auditors. | [12](12-access-control.md) |
 | FR-95 | MUST | The audit area offers an overview, the full data, and search. | [13](13-audit-and-privacy.md) |
 

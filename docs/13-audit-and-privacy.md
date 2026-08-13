@@ -10,23 +10,49 @@ Satisfies FR-14, FR-90, FR-91, FR-93, FR-95, NFR-07, NFR-08.
 
 ## Part 1 — The audit log
 
+### What is logged, and what is not
+
+One rule decides it:
+
+> **Log it if it changed the database — plus phone reveals and permission
+> breaches.**
+
+| Logged | Why |
+|---|---|
+| Every completed submission — check-out, check-in, EoD decisions | They changed stock or a loan |
+| Every database change — items, users, groups, shipments, imports, stock adjustments, contact edits | They changed a record |
+| Every phone-number reveal | The one sensitive READ in the system (FR-91) |
+| Every permission breach — denied capability, out-of-scope lookup, refused sign-in | Somebody tried something they should not |
+
+| NOT logged | Why not |
+|---|---|
+| Started or abandoned forms | Nothing was committed, so there is nothing to explain |
+| Successful SID lookups | A read that changes nothing, done hundreds of times a day |
+| Not-found SIDs | A mistyped number, not a breach |
+
+An earlier draft logged intentions as well as outcomes — every form opened,
+every SID typed. That buries the entries that matter under thousands that do
+not, and an audit log nobody can read is an audit log nobody uses. A scoped
+volunteer reaching into the other gender's list is the signal; a volunteer
+mistyping an SID is not.
+
+**Gender scope only produces a breach when the user is actually scoped.** A
+`BOTH`-scoped volunteer serving either list is doing their job, and nothing is
+recorded.
+
 ### The guarantee
 
-> Every transaction is logged, completed or not, and every access to a phone number
-> is logged separately from the transaction that prompted it.
-
-Three properties make that a guarantee rather than an aspiration:
+Three properties make the logging above a guarantee rather than an aspiration:
 
 1. **Written in the same database transaction as the change it records.** If the
-   change commits, the audit row commits. If the audit write fails, the change rolls
-   back. An un-audited mutation is not representable (NFR-07).
-2. **Append-only at the database grant level.** The application role holds `INSERT`
-   and `SELECT` on `AuditLog` and nothing else. Not a convention a future migration
-   can quietly violate.
+   change commits, the audit row commits. If the audit write fails, the change
+   rolls back. An un-audited mutation is not representable (NFR-07).
+2. **Append-only at the database grant level.** The application role holds
+   `INSERT` and `SELECT` on `AuditLog` and nothing else. Not a convention a
+   future migration can quietly violate.
 3. **Actor and subject are snapshots, not foreign keys.** `actorEmail` and
-   `subjectPersonSid` are copied in as text. An entry stays readable after the user
-   or person it referred to is deleted — a dangling reference would make the log lie
-   by omission.
+   `subjectPersonSid` are copied in as text, so an entry stays readable after
+   the user or person it referred to is deleted.
 
 Ordering uses a `bigserial` id, so sequence never depends on clock skew between
 serverless instances.
@@ -36,43 +62,26 @@ serverless instances.
 | Group | Actions |
 |---|---|
 | **Auth** | `AUTH_SIGN_IN`, `AUTH_SIGN_IN_DENIED`, `AUTH_SIGN_OUT` |
-| **Person** | `PERSON_LOOKUP`, `PERSON_LOOKUP_NOT_FOUND`, `PERSON_LOOKUP_OUT_OF_SCOPE` |
+| **Permission breaches** | `ACCESS_DENIED`, `PERSON_LOOKUP_OUT_OF_SCOPE` |
 | **Contact** | `PHONE_REVEALED`, `PHONE_ADDED`, `PHONE_UPDATED` |
-| **Check-out** | `CHECKOUT_STARTED`, `CHECKOUT_ABANDONED`, `CHECKOUT_CONFIRMED`, `CHECKOUT_COMPLETED`, `CHECKOUT_CANCELLED` |
-| **Check-in** | `RETURN_STARTED`, `RETURN_ABANDONED`, `RETURN_SUBMITTED`, `RETURN_ON_BEHALF`, `RETURN_COMPLETED`, `RETURN_CANCELLED` |
+| **Check-out** | `CHECKOUT_CONFIRMED`, `CHECKOUT_COMPLETED`, `CHECKOUT_CANCELLED` |
+| **Check-in** | `RETURN_SUBMITTED`, `RETURN_ON_BEHALF`, `RETURN_COMPLETED`, `RETURN_CANCELLED` |
 | **EoD** | `EOD_VERIFIED`, `EOD_FAILED` |
 | **Items** | `ITEM_CREATED`, `ITEM_UPDATED`, `ITEM_LOCATION_SET`, `ITEM_STOCK_ADJUSTED` |
 | **Groups** | `GROUP_CREATED`, `GROUP_UPDATED`, `GROUP_ALLOCATION_CHANGED`, `GROUP_PACKED`, `GROUP_LEAD_CHANGED` |
 | **Transit** | `SHIPMENT_CREATED`, `SHIPMENT_UPDATED`, `SHIPMENT_DEPARTED`, `SHIPMENT_DEPARTURE_UNDONE`, `SHIPMENT_ARRIVED`, `SHIPMENT_ARRIVAL_UNDONE`, `SHIPMENT_RECEIVED`, `SHIPMENT_DISCREPANCY_RECORDED` |
 | **Users** | `USER_CREATED`, `USER_ROLE_CHANGED`, `USER_SCOPE_CHANGED`, `USER_DEACTIVATED`, `AUDITOR_GRANTED`, `AUDITOR_REVOKED` |
-| **Access** | `ACCESS_DENIED` |
-| **Data** | `IMPORT_RUN`, `EXPORT_GENERATED`, `BACKUP_SYNCED`, `RECONCILIATION_RUN`, `RECONCILIATION_MISMATCH`, `CONTACT_PURGED` |
-| **Audit** | `AUDIT_VIEWED`, `AUDIT_SEARCHED`, `AUDIT_EXPORTED` |
+| **Data** | `IMPORT_RUN`, `EXPORT_GENERATED`, `BACKUP_SYNCED`, `RECONCILIATION_RUN`, `RECONCILIATION_MISMATCH`, `CONTACT_PURGED`, `SETTING_UPDATED` |
 
-`RETURN_ON_BEHALF` is written **alongside** `RETURN_SUBMITTED`, not instead of it,
-whenever `returnedByPersonId` is set. It carries both SIDs — whose loan closed and
-who stood at the desk. A separate action rather than a payload flag, because "show me
-every return someone made for somebody else" is a question that will be asked, and it
-should be one filter rather than a JSON search.
+`RETURN_ON_BEHALF` is written **alongside** `RETURN_SUBMITTED` whenever the
+returner differs from the loan owner, carrying both SIDs. A separate action
+rather than a payload flag, because "show me every return someone made for
+somebody else" is a question that will be asked.
 
-**Auditors are audited.** Reading the log is itself a logged action. Access to the
-most sensitive view in the system is exactly the access most worth recording, and an
-auditor who could read invisibly would be the one gap in the guarantee.
-
-### Logging incomplete transactions (FR-90)
-
-"Completed or not" covers three distinct situations, and they are recorded
-differently on purpose:
-
-| Situation | Recorded as | Why |
-|---|---|---|
-| Volunteer opens the form and walks away before confirming | `CHECKOUT_STARTED` then `CHECKOUT_ABANDONED` — audit only, no transaction row | Nothing was committed, so there is nothing to reverse. A database row would imply stock moved |
-| Confirmed but the handover was never completed | A real row left in `AWAITING_HANDOVER`, plus `CHECKOUT_CONFIRMED` | Stock **was** committed. This is a live operational problem, not just a log line |
-| Confirmed then cancelled mid-collection | `CHECKOUT_CANCELLED`, stock released | A real event with a real reversal |
-
-`CHECKOUT_STARTED` fires when an SID is successfully resolved and the volunteer
-begins selecting items — not on page load, which would drown the log in noise.
-Abandonment is inferred from navigation away or a session timeout.
+**Retired.** `CHECKOUT_STARTED`, `CHECKOUT_ABANDONED`, `RETURN_STARTED`,
+`RETURN_ABANDONED`, `PERSON_LOOKUP` and `PERSON_LOOKUP_NOT_FOUND` remain in the
+database enum — PostgreSQL cannot drop enum values without recreating the type,
+which is not worth a migration — but nothing writes them.
 
 ### The audit interface (FR-95)
 

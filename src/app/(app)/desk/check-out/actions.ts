@@ -4,7 +4,6 @@ import { revalidatePath } from "next/cache";
 
 import { toResult } from "@/lib/errors";
 import {
-  beginCheckout,
   cancelCheckout,
   completeCheckout,
   confirmCheckout,
@@ -38,12 +37,7 @@ async function run<T>(fn: () => Promise<T>): Promise<Result<T>> {
 }
 
 export async function lookupSidAction(sid: string): Promise<Result<PersonSummary>> {
-  return run(async () => {
-    const person = await lookupBySid(sid);
-    // FR-90: the interaction began. Nothing is committed yet.
-    await beginCheckout(person.sid);
-    return person;
-  });
+  return run(() => lookupBySid(sid));
 }
 
 export async function revealPhoneAction(sid: string): Promise<Result<{ phone: string }>> {

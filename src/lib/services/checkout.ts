@@ -316,23 +316,6 @@ export async function cancelCheckout(
   });
 }
 
-/** Records that a desk interaction began, for FR-90. No write. */
-export async function beginCheckout(sid: string): Promise<void> {
-  const actor = await requireCapability("desk.checkout");
-  const { writeAudit, getRequestContext } = await import("@/lib/audit");
-  const { ip, userAgent } = await getRequestContext();
-
-  await writeAudit(db, {
-    action: "CHECKOUT_STARTED",
-    actorUserId: actor.id,
-    actorEmail: actor.email,
-    subjectPersonSid: sid,
-    summary: `Started a check-out for SID ${sid}`,
-    ip,
-    userAgent,
-  });
-}
-
 /** Today in the event timezone — computed on the SERVER, never the browser. */
 export function eventToday(): IsoDate {
   return today();

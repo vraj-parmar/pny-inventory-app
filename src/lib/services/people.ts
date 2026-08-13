@@ -111,41 +111,39 @@ export async function lookupBySid(sid: string): Promise<PersonSummary> {
     select: PERSON_SELECT,
   });
 
-  const { ip, userAgent } = await getRequestContext();
-
   if (!person) {
-    // Distinguish the two ONLY in the audit log, never in the response.
+    /**
+     * A miss is only worth recording when it is a PERMISSION BREACH — a scoped
+     * volunteer reaching for the other gender's list. A plain not-found is a
+     * mistyped SID, and logging every one of those buries the breaches that
+     * matter in noise.
+     *
+     * The distinction is drawn here and NEVER in the response: both outcomes
+     * return the same error, or the difference itself leaks membership.
+     */
     const existsOutOfScope =
       actor.genderScope !== "BOTH" &&
       (await db.person.count({ where: { sid: trimmed } })) > 0;
 
-    await writeAudit(db, {
-      action: existsOutOfScope ? "PERSON_LOOKUP_OUT_OF_SCOPE" : "PERSON_LOOKUP_NOT_FOUND",
-      outcome: existsOutOfScope ? "DENIED" : "FAILURE",
-      actorUserId: actor.id,
-      actorEmail: actor.email,
-      subjectPersonSid: trimmed,
-      summary: existsOutOfScope
-        ? `SID ${trimmed} looked up but is outside ${actor.genderScope} scope`
-        : `SID ${trimmed} not found in the directory`,
-      ip,
-      userAgent,
-    });
+    if (existsOutOfScope) {
+      const { ip, userAgent } = await getRequestContext();
+      await writeAudit(db, {
+        action: "PERSON_LOOKUP_OUT_OF_SCOPE",
+        outcome: "DENIED",
+        actorUserId: actor.id,
+        actorEmail: actor.email,
+        subjectPersonSid: trimmed,
+        summary: `SID ${trimmed} looked up but is outside ${actor.genderScope} scope`,
+        ip,
+        userAgent,
+      });
+    }
 
     throw notFoundOrOutOfScope();
   }
 
-  await writeAudit(db, {
-    action: "PERSON_LOOKUP",
-    actorUserId: actor.id,
-    actorEmail: actor.email,
-    subjectPersonSid: person.sid,
-    entityType: "Person",
-    entityId: person.id,
-    summary: `Looked up SID ${person.sid}`,
-    ip,
-    userAgent,
-  });
+  // A successful lookup is a READ that changes nothing. Not logged: the desk
+  // does this hundreds of times a day and it would drown the log.
 
   if (!person.isActive) {
     throw new ServiceError(
