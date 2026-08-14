@@ -119,22 +119,50 @@ function toSheet(matrix: string[][], headerIndex = 0): ParsedSheet {
 }
 
 /** Excel cells can be numbers, dates or formula results — coerce to text. */
-function stringifyCell(value: unknown): string {
+export function stringifyCell(value: unknown): string {
   if (value === null || value === undefined) return "";
   if (typeof value === "string") return value.trim();
   if (typeof value === "number" || typeof value === "boolean") return String(value);
   if (value instanceof Date) return value.toISOString().slice(0, 10);
 
   if (typeof value === "object") {
-    const candidate = value as { text?: unknown; result?: unknown; richText?: unknown };
+    const candidate = value as {
+      text?: unknown;
+      result?: unknown;
+      richText?: unknown;
+      hyperlink?: unknown;
+      error?: unknown;
+    };
     if (typeof candidate.text === "string") return candidate.text.trim();
-    if (candidate.result !== undefined) return stringifyCell(candidate.result);
     if (Array.isArray(candidate.richText)) {
+      /**
+       * Join the RAW parts, then trim once. Trimming each part first eats the
+       * spaces at the boundaries: "AMD" + " - LDN" became "AMD- LDN", which is
+       * a different transport route and would have split one container in two.
+       */
       return candidate.richText
-        .map((part) => stringifyCell((part as { text?: unknown }).text))
+        .map((part) => {
+          const text = (part as { text?: unknown }).text;
+          return typeof text === "string" ? text : "";
+        })
         .join("")
         .trim();
     }
+    if (candidate.result !== undefined && candidate.error === undefined) {
+      return stringifyCell(candidate.result);
+    }
+    if (typeof candidate.hyperlink === "string") return candidate.hyperlink.trim();
+
+    /**
+     * An object we cannot read is EMPTY, never its JS stringification.
+     *
+     * Google Sheets exports formulas as { formula, result }, and when the
+     * cached result is missing — an IMPORTRANGE that never evaluated, say —
+     * falling back to String(value) yields the literal text "[object Object]".
+     * That is not a blank cell, it is a plausible-looking value: it grouped 13
+     * items into a phantom "[object Object]" container before this was caught.
+     */
+    return "";
   }
 
   return String(value).trim();

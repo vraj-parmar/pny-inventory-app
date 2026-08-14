@@ -1,7 +1,8 @@
 import type { ItemType } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
+import { toDbDate } from "@/lib/dates";
 import type { CatalogueRowPlan, ExistingItem } from "@/lib/import/catalogue";
-import { planCatalogueImport } from "@/lib/import/catalogue";
+import { deriveShipments, planCatalogueImport } from "@/lib/import/catalogue";
 import type { DirectoryRowPlan, ExistingPerson, ImportPlan } from "@/lib/import/directory";
 import { planDirectoryImport } from "@/lib/import/directory";
 import { parseUpload } from "@/lib/import/sheet";
@@ -357,11 +358,64 @@ export async function applyCatalogueImport(
         }
       }
 
+      /**
+       * Containers. Items sharing a route and a departure date travel
+       * together, so each group becomes one Shipment with its manifest.
+       *
+       * Matched on `reference`, so re-importing an updated file keeps the same
+       * container rather than creating a second one. A container that has
+       * already been RECEIVED is left alone — receiving is terminal, and
+       * rewriting its manifest afterwards would silently alter tent stock.
+       */
+      const quantities = new Map(plan.rows.map((row) => [row.code, row.totalQty]));
+      const containers = deriveShipments(plan.rows, quantities);
+      let shipmentsCreated = 0;
+
+      for (const container of containers) {
+        const existingShipment = await tx.shipment.findFirst({
+          where: { reference: container.reference },
+          select: { id: true, status: true },
+        });
+        if (existingShipment?.status === "RECEIVED") continue;
+
+        const data = {
+          reference: container.reference,
+          mode: "CONTAINER" as const,
+          leg: container.leg,
+          origin: container.origin,
+          destination: "PARIS" as const,
+          plannedDepartureDate: container.departureDate
+            ? toDbDate(container.departureDate)
+            : null,
+          plannedArrivalDate: container.arrivalDate
+            ? toDbDate(container.arrivalDate)
+            : null,
+          ...(container.allDispatched ? { status: "DEPARTED" as const } : {}),
+        };
+
+        const shipment = existingShipment
+          ? await tx.shipment.update({ where: { id: existingShipment.id }, data, select: { id: true } })
+          : await tx.shipment.create({ data, select: { id: true } });
+        if (!existingShipment) shipmentsCreated++;
+
+        const items = await tx.item.findMany({
+          where: { code: { in: container.itemCodes } },
+          select: { id: true, code: true, totalQty: true },
+        });
+        for (const item of items) {
+          await tx.shipmentLine.upsert({
+            where: { shipmentId_itemId: { shipmentId: shipment.id, itemId: item.id } },
+            create: { shipmentId: shipment.id, itemId: item.id, expectedQty: item.totalQty },
+            update: { expectedQty: item.totalQty },
+          });
+        }
+      }
+
       const result: ApplyResult = {
         created: toCreate.length,
         updated: toUpdate.length,
         unchanged: plan.counts.unchanged,
-        skipped: 0,
+        skipped: shipmentsCreated,
       };
 
       return {

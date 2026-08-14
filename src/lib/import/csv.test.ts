@@ -101,3 +101,4 @@ describe("detectDelimiter", () => {
     expect(detectDelimiter("sid\n1001")).toBe(",");
   });
 });
+

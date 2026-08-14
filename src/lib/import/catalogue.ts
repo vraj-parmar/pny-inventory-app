@@ -38,6 +38,10 @@ export interface CatalogueRowPlan {
   departureDate: string;
   /** Expected arrival in Paris, `YYYY-MM-DD`. */
   arrivalDate: string;
+  /** Whether this item has already left on its container. */
+  dispatched: boolean;
+  /** Whether it has already reached Paris. */
+  arrivedParis: boolean;
 }
 
 export interface ExistingItem {
@@ -75,6 +79,8 @@ const COLUMNS = {
     "Departure Date",
   ],
   arrivalDate: ["expected date of arrival in paris", "Expected Arrival", "Arrival Date"],
+  dispatched: ["Dispatched from London", "Dispatched"],
+  arrivedParis: ["Arrived in paris", "Arrived"],
 };
 
 const TYPE_ALIASES: Record<string, ItemType> = {
@@ -327,6 +333,8 @@ export function planCatalogueImport(
       route: rawRoute,
       departureDate: cell(row, ...COLUMNS.departureDate),
       arrivalDate: cell(row, ...COLUMNS.arrivalDate),
+      dispatched: /^(true|yes|y|1)$/i.test(cell(row, ...COLUMNS.dispatched)),
+      arrivedParis: /^(true|yes|y|1)$/i.test(cell(row, ...COLUMNS.arrivedParis)),
     });
   }
 
@@ -341,4 +349,81 @@ export function planCatalogueImport(
     },
     warnings,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Containers
+// ---------------------------------------------------------------------------
+
+/**
+ * A "container" in the team's language is every item sharing a transport route
+ * AND a departure date — they travel together, so they are tracked together.
+ * That is exactly a Shipment, so no schema change was needed.
+ *
+ * The departure-date column means "departs for Paris" whatever the origin: the
+ * team keeps one date column rather than one per leg, and treats USA stock as
+ * simply arriving via London. So EVERY container ends in Paris, and the route
+ * only says where the goods started.
+ */
+export interface DerivedShipment {
+  key: string;
+  reference: string;
+  route: string;
+  leg: "LONDON_TO_PARIS" | "ARRIVE_PARIS";
+  origin: Location;
+  departureDate: string;
+  arrivalDate: string;
+  itemCodes: string[];
+  units: number;
+  allDispatched: boolean;
+  allArrived: boolean;
+}
+
+/** "AMD - LDN 2" is the same container as "AMD - LDN" — confirmed a typo. */
+function normaliseRoute(route: string): string {
+  return route.trim().replace(/\s+\d+$/, "");
+}
+
+export function deriveShipments(
+  rows: CatalogueRowPlan[],
+  quantities: Map<string, number>,
+): DerivedShipment[] {
+  const groups = new Map<string, DerivedShipment>();
+
+  for (const row of rows) {
+    const route = normaliseRoute(row.route);
+    // No route, or "None - need to source": not travelling yet.
+    if (route === "" || /^none/i.test(route)) continue;
+
+    const key = `${route}|${row.departureDate}`;
+    const endsInLondon = /ldn|london/i.test(route.split(/[-–—]/).slice(1).join("-"));
+
+    let group = groups.get(key);
+    if (!group) {
+      group = {
+        key,
+        reference: `${route} · departs ${row.departureDate || "date TBC"}`,
+        route,
+        // Staged in London means the tracked leg is London → Paris. Direct
+        // means it simply arrives in Paris.
+        leg: endsInLondon ? "LONDON_TO_PARIS" : "ARRIVE_PARIS",
+        origin: endsInLondon ? "LONDON" : row.origin,
+        departureDate: row.departureDate,
+        arrivalDate: row.arrivalDate,
+        itemCodes: [],
+        units: 0,
+        allDispatched: true,
+        allArrived: true,
+      };
+      groups.set(key, group);
+    }
+
+    group.itemCodes.push(row.code);
+    group.units += quantities.get(row.code) ?? row.totalQty;
+    if (!row.dispatched) group.allDispatched = false;
+    if (!row.arrivedParis) group.allArrived = false;
+    if (!group.arrivalDate && row.arrivalDate) group.arrivalDate = row.arrivalDate;
+  }
+
+  return [...groups.values()].sort((a, b) => a.reference.localeCompare(b.reference));
 }
