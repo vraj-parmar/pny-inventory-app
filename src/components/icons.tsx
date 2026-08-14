@@ -84,6 +84,13 @@ const PATHS: Record<IconName, React.ReactNode> = {
       <path d="M5.5 19.5a6.5 6.5 0 0 1 13 0" />
     </>
   ),
+  exports: (
+    <>
+      <path d="M12 3.5v11" />
+      <path d="M8 10.5 12 14.5l4-4" />
+      <path d="M4.5 15.5v3a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3" />
+    </>
+  ),
   audit: (
     <>
       <path d="M6 3.5h8.5L19 8v12.5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-16a1 1 0 0 1 1-1Z" />

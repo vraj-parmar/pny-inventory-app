@@ -77,8 +77,14 @@ The Sheet uses SIDs and item codes — the identifiers a human can act on.
 
 ## Exports (FR-114)
 
-All XLSX via SheetJS, generated server-side, every one audited
+All XLSX via **exceljs**, generated server-side, every one audited
 (`EXPORT_GENERATED`), every one respecting the caller's gender scope.
+
+> Originally specified as SheetJS. Changed because exceljs is already a
+> dependency for reading import files, and the npm-published `xlsx` package is
+> not the maintained build — the current one is distributed from the vendor's
+> own CDN, and the npm copy has carried advisories. One spreadsheet library that
+> both reads and writes beats two, one of which is stale.
 
 | Export | Capability | Contents | Phones |
 |---|---|---|:---:|

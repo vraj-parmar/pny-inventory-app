@@ -23,6 +23,7 @@ export type IconName =
   | "groups"
   | "admin"
   | "users"
+  | "exports"
   | "audit";
 
 export interface NavItem {
@@ -47,6 +48,9 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { href: "/groups", label: "Groups", shortLabel: "Groups", capability: "group.manage", icon: "groups" },
   { href: "/admin", label: "Admin", shortLabel: "Admin", capability: "item.manage", icon: "admin" },
   { href: "/admin/users", label: "Users", shortLabel: "Users", capability: "user.manage", icon: "users" },
+  // item.view is the lowest bar any export needs, so every role that can export
+  // something sees the tab; the page itself lists only what they can produce.
+  { href: "/exports", label: "Exports", shortLabel: "Export", capability: "item.view", icon: "exports" },
   // Not just capability-gated: the route itself 404s for non-auditors (FR-93).
   { href: "/audit", label: "Audit", shortLabel: "Audit", capability: "audit.view", icon: "audit" },
 ];

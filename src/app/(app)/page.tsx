@@ -1,5 +1,6 @@
 import { StatGrid, StatTile } from "@/components/stat-tile";
 import { hasCapability } from "@/lib/capabilities";
+import { getLastBackup } from "@/lib/services/backup";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/service";
 
@@ -33,6 +34,9 @@ export default async function DashboardPage() {
     hasCapability(user, "audit.view") ? db.auditLog.count() : Promise.resolve(null),
   ]);
 
+  // A backup nobody can see the freshness of is a backup nobody trusts.
+  const backup = hasCapability(user, "backup.runNow") ? await getLastBackup() : null;
+
   return (
     <div className="mx-auto max-w-5xl px-4 py-6 md:px-6 md:py-8">
       <header className="mb-6">
@@ -65,6 +69,8 @@ export default async function DashboardPage() {
           <StatTile label="Audit entries" value={auditEntries} href="/audit" />
         )}
       </StatGrid>
+
+      {hasCapability(user, "backup.runNow") && <BackupStatus backup={backup} />}
 
       <section className="mt-8 rounded-[--radius-card] border border-line bg-surface p-5">
         <h2 className="text-sm font-semibold text-ink">Build progress</h2>
@@ -107,5 +113,63 @@ function Progress({
       <span className={done ? "text-ink-soft" : "text-ink-faint"}>{children}</span>
       <span className="sr-only">{done ? "(done)" : "(not started)"}</span>
     </li>
+  );
+}
+
+/**
+ * Freshness of the Sheet mirror.
+ *
+ * "Never run" is called out as loudly as a failure: the two look identical from
+ * the desk, and both mean there is nothing to fall back to.
+ */
+function BackupStatus({
+  backup,
+}: {
+  backup: Awaited<ReturnType<typeof getLastBackup>>;
+}) {
+  if (!backup) {
+    return (
+      <section className="mt-6 rounded-[--radius-card] border border-warn/30 bg-warn-soft p-4">
+        <h2 className="text-sm font-semibold text-warn">Backup has never run</h2>
+        <p className="mt-1 text-sm text-ink-soft">
+          The Sheet mirror is not configured yet, so there is nothing to fall
+          back to if the app is unavailable during the event.
+        </p>
+      </section>
+    );
+  }
+
+  const failing = backup.consecutiveFailures > 0;
+  const ageMinutes = Math.floor((Date.now() - backup.at.getTime()) / 60_000);
+  // Two missed runs at a 15-minute cadence: late enough to mean something.
+  const stale = ageMinutes > 40;
+
+  return (
+    <section
+      className={`mt-6 rounded-[--radius-card] border p-4 ${
+        failing
+          ? "border-danger/30 bg-danger-soft"
+          : stale
+            ? "border-warn/30 bg-warn-soft"
+            : "border-line bg-surface"
+      }`}
+    >
+      <h2
+        className={`text-sm font-semibold ${
+          failing ? "text-danger" : stale ? "text-warn" : "text-ink"
+        }`}
+      >
+        {failing
+          ? `Backup failing — ${backup.consecutiveFailures} run(s) in a row`
+          : stale
+            ? "Backup is behind"
+            : "Backup healthy"}
+      </h2>
+      <p className="mt-1 text-sm text-ink-soft">
+        Last run{" "}
+        {ageMinutes < 1 ? "just now" : `${ageMinutes.toLocaleString()} minute(s) ago`} ·{" "}
+        {backup.summary}
+      </p>
+    </section>
   );
 }

@@ -1,0 +1,208 @@
+import { createSign } from "node:crypto";
+
+/**
+ * A minimal Google Sheets client.
+ *
+ * Deliberately not `googleapis`: that package is tens of megabytes and pulls in
+ * every Google API, for a job that is two HTTP calls — mint a JWT, exchange it
+ * for a token, write some values. On a serverless function the bundle size is
+ * cold-start latency on the busiest day of the event.
+ *
+ * The service account key is read from `GOOGLE_SERVICE_ACCOUNT_JSON` and never
+ * logged, in whole or in part.
+ */
+
+const TOKEN_URL = "https://oauth2.googleapis.com/token";
+const SHEETS_API = "https://sheets.googleapis.com/v4/spreadsheets";
+const SCOPE = "https://www.googleapis.com/auth/spreadsheets";
+
+interface ServiceAccount {
+  client_email: string;
+  private_key: string;
+}
+
+export class SheetsError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "SheetsError";
+  }
+}
+
+function base64url(input: Buffer | string): string {
+  return Buffer.from(input)
+    .toString("base64")
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
+}
+
+function loadServiceAccount(): ServiceAccount {
+  const raw = process.env["GOOGLE_SERVICE_ACCOUNT_JSON"];
+  if (!raw || raw.trim() === "") {
+    throw new SheetsError(
+      "GOOGLE_SERVICE_ACCOUNT_JSON is not set, so the backup cannot run.",
+    );
+  }
+
+  let parsed: unknown;
+  try {
+    // Accepts both the raw JSON and a base64 copy of it, because pasting
+    // multi-line JSON into an environment variable UI mangles the newlines
+    // often enough to be worth handling.
+    const text = raw.trim().startsWith("{")
+      ? raw
+      : Buffer.from(raw, "base64").toString("utf8");
+    parsed = JSON.parse(text);
+  } catch {
+    throw new SheetsError(
+      "GOOGLE_SERVICE_ACCOUNT_JSON is not valid JSON (or base64-encoded JSON).",
+    );
+  }
+
+  const account = parsed as Partial<ServiceAccount>;
+  if (!account.client_email || !account.private_key) {
+    throw new SheetsError(
+      "The service account JSON is missing client_email or private_key.",
+    );
+  }
+
+  return {
+    client_email: account.client_email,
+    // Escaped newlines survive a round trip through most env var UIs; real ones
+    // often do not.
+    private_key: account.private_key.replace(/\\n/g, "\n"),
+  };
+}
+
+/** Mints a short-lived access token via the JWT bearer flow. */
+async function getAccessToken(): Promise<string> {
+  const account = loadServiceAccount();
+  const now = Math.floor(Date.now() / 1000);
+
+  const header = base64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
+  const claims = base64url(
+    JSON.stringify({
+      iss: account.client_email,
+      scope: SCOPE,
+      aud: TOKEN_URL,
+      iat: now,
+      exp: now + 3600,
+    }),
+  );
+
+  const signer = createSign("RSA-SHA256");
+  signer.update(`${header}.${claims}`);
+  const signature = base64url(signer.sign(account.private_key));
+
+  const response = await fetch(TOKEN_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+      assertion: `${header}.${claims}.${signature}`,
+    }),
+  });
+
+  if (!response.ok) {
+    // The response body can echo the assertion; report status only.
+    throw new SheetsError(
+      `Google rejected the service account credentials (HTTP ${response.status}). Check the key is current and the Sheets API is enabled.`,
+    );
+  }
+
+  const body = (await response.json()) as { access_token?: string };
+  if (!body.access_token) {
+    throw new SheetsError("Google returned no access token.");
+  }
+  return body.access_token;
+}
+
+export type CellValue = string | number | null;
+
+export interface SheetTab {
+  name: string;
+  columns: string[];
+  rows: CellValue[][];
+}
+
+async function call(
+  token: string,
+  path: string,
+  init: RequestInit = {},
+): Promise<unknown> {
+  const response = await fetch(`${SHEETS_API}/${path}`, {
+    ...init,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+      ...(init.headers ?? {}),
+    },
+  });
+
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new SheetsError(
+      `Sheets API ${response.status}: ${detail.slice(0, 300)}`,
+    );
+  }
+
+  return response.json();
+}
+
+/**
+ * Rewrites each tab wholesale (A-13).
+ *
+ * FULL REWRITE, never incremental: an incremental mirror drifts, and a backup
+ * that has quietly diverged is worse than no backup because it is believed.
+ * Tabs missing from the spreadsheet are created.
+ *
+ * One-way only. Nothing here ever reads a cell back — edits made in the Sheet
+ * are not a data source (docs/17-backup-and-exports.md).
+ */
+export async function writeTabs(
+  spreadsheetId: string,
+  tabs: SheetTab[],
+): Promise<void> {
+  const token = await getAccessToken();
+
+  const meta = (await call(token, spreadsheetId)) as {
+    sheets?: Array<{ properties?: { title?: string; sheetId?: number } }>;
+  };
+  const existing = new Set(
+    (meta.sheets ?? []).map((sheet) => sheet.properties?.title).filter(Boolean),
+  );
+
+  const missing = tabs.filter((tab) => !existing.has(tab.name));
+  if (missing.length > 0) {
+    await call(token, `${spreadsheetId}:batchUpdate`, {
+      method: "POST",
+      body: JSON.stringify({
+        requests: missing.map((tab) => ({
+          addSheet: { properties: { title: tab.name } },
+        })),
+      }),
+    });
+  }
+
+  // Clear before writing: a shorter result set must not leave yesterday's rows
+  // stranded below the new ones, looking current.
+  await call(token, `${spreadsheetId}/values:batchClear`, {
+    method: "POST",
+    body: JSON.stringify({ ranges: tabs.map((tab) => `${tab.name}!A:ZZ`) }),
+  });
+
+  await call(
+    token,
+    `${spreadsheetId}/values:batchUpdate`,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        valueInputOption: "RAW",
+        data: tabs.map((tab) => ({
+          range: `${tab.name}!A1`,
+          values: [tab.columns, ...tab.rows],
+        })),
+      }),
+    },
+  );
+}
