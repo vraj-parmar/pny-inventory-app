@@ -62,6 +62,27 @@ contact export.
 Also excluded: the audit log (owner-only, exported separately) and any internal ids.
 The Sheet uses SIDs and item codes — the identifiers a human can act on.
 
+### Formatting
+
+The mirror is not a data dump — it is the screen a volunteer uses when the app
+is gone. Every tab is written with a frozen, styled header row, a filter across
+the header, auto-sized columns, and red highlighting on any row with days
+overdue above zero. Formatting is re-applied on every run, because a full
+rewrite clears it and because someone will eventually tidy a column by hand.
+
+The `People` tab is rewritten only when the directory has actually changed
+(row count plus latest edit). It is ~49,000 rows; reproducing an identical tab
+every fifteen minutes is the one thing likely to push a run past its function
+timeout.
+
+### The Excel twin
+
+`backup` is also available as a one-click XLSX from **Exports** — the same tabs,
+built from the same definitions, in a single workbook. The Sheet protects
+against the app being unavailable; the workbook additionally protects against
+*Google* being unavailable, which the Sheet by definition cannot. Take one
+before the event and keep it offline.
+
 ### Rules
 
 - **One-way.** Edits made in the Sheet are never read back (A-13). A two-way sync

@@ -39,6 +39,28 @@ function isoDate(value: Date | null): string {
   return value ? value.toISOString().slice(0, 10) : "";
 }
 
+/**
+ * The tab set, built once and used by BOTH the Sheet mirror and the downloadable
+ * Excel copy.
+ *
+ * Shared deliberately: two builders would drift, and the day you compare the
+ * Sheet against the workbook to work out what happened is precisely the day
+ * they must agree.
+ */
+export async function buildBackupTabs(
+  options: { includePeople?: boolean } = {},
+): Promise<SheetTab[]> {
+  return Promise.all([
+    outstandingTab(),
+    itemsTab(),
+    todayTab(),
+    awaitingCheckTab(),
+    groupsTab(),
+    damageLossTab(),
+    ...(options.includePeople === false ? [] : [peopleTab()]),
+  ]);
+}
+
 export interface BackupResult {
   tabs: Array<{ name: string; rows: number }>;
   durationMs: number;
@@ -390,15 +412,7 @@ export async function runBackup(): Promise<BackupResult> {
     const changed = people.changed;
     signature = people.signature;
 
-    const tabs = await Promise.all([
-      outstandingTab(),
-      itemsTab(),
-      todayTab(),
-      awaitingCheckTab(),
-      groupsTab(),
-      damageLossTab(),
-      ...(changed ? [peopleTab()] : []),
-    ]);
+    const tabs = await buildBackupTabs({ includePeople: changed });
 
     const durationMs = Date.now() - started;
 

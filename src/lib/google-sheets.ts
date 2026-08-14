@@ -205,4 +205,164 @@ export async function writeTabs(
       }),
     },
   );
+
+  await formatTabs(token, spreadsheetId, tabs);
+}
+
+/**
+ * Makes the mirror readable by a volunteer under pressure.
+ *
+ * This is not decoration. The Sheet is the fallback when the app is down on the
+ * busiest day: someone will be scrolling it on a phone, looking for one SID,
+ * with a queue in front of them. A frozen header, a filter and a visible
+ * "overdue" colour are the difference between usable and technically-correct.
+ *
+ * Re-applied on every run because a full rewrite clears cell formatting, and
+ * because someone will inevitably tidy a column and break it.
+ */
+async function formatTabs(
+  token: string,
+  spreadsheetId: string,
+  tabs: SheetTab[],
+): Promise<void> {
+  const meta = (await call(token, spreadsheetId)) as {
+    sheets?: Array<{
+      properties?: { title?: string; sheetId?: number };
+      conditionalFormats?: unknown[];
+    }>;
+  };
+
+  const byTitle = new Map(
+    (meta.sheets ?? []).map((sheet) => [
+      sheet.properties?.title,
+      {
+        id: sheet.properties?.sheetId,
+        conditionalCount: (sheet.conditionalFormats ?? []).length,
+      },
+    ]),
+  );
+
+  const requests: unknown[] = [];
+
+  for (const tab of tabs) {
+    const sheet = byTitle.get(tab.name);
+    if (!sheet || sheet.id === undefined) continue;
+    const sheetId = sheet.id;
+
+    /**
+     * Existing conditional rules are removed FIRST, highest index down.
+     * Otherwise every run stacks another copy of the same rule and the file
+     * grows until Sheets refuses to open it.
+     */
+    for (let i = sheet.conditionalCount - 1; i >= 0; i--) {
+      requests.push({ deleteConditionalFormatRule: { sheetId, index: i } });
+    }
+
+    requests.push({
+      updateSheetProperties: {
+        properties: { sheetId, gridProperties: { frozenRowCount: 1 } },
+        fields: "gridProperties.frozenRowCount",
+      },
+    });
+
+    requests.push({
+      repeatCell: {
+        range: { sheetId, startRowIndex: 0, endRowIndex: 1 },
+        cell: {
+          userEnteredFormat: {
+            backgroundColor: { red: 0.16, green: 0.21, blue: 0.29 },
+            textFormat: {
+              bold: true,
+              foregroundColor: { red: 1, green: 1, blue: 1 },
+            },
+            verticalAlignment: "MIDDLE",
+          },
+        },
+        fields: "userEnteredFormat(backgroundColor,textFormat,verticalAlignment)",
+      },
+    });
+
+    requests.push({
+      autoResizeDimensions: {
+        dimensions: {
+          sheetId,
+          dimension: "COLUMNS",
+          startIndex: 0,
+          endIndex: tab.columns.length,
+        },
+      },
+    });
+
+    // A filter over the header makes the Sheet searchable without formulas,
+    // which is the only tool a volunteer has here.
+    requests.push({ clearBasicFilter: { sheetId } });
+    if (tab.rows.length > 0) {
+      requests.push({
+        setBasicFilter: {
+          filter: {
+            range: {
+              sheetId,
+              startRowIndex: 0,
+              endRowIndex: tab.rows.length + 1,
+              startColumnIndex: 0,
+              endColumnIndex: tab.columns.length,
+            },
+          },
+        },
+      });
+    }
+
+    // Overdue rows in red. The one thing someone is looking for on this tab.
+    const overdueColumn = tab.columns.indexOf("Days overdue");
+    if (overdueColumn >= 0 && tab.rows.length > 0) {
+      requests.push({
+        addConditionalFormatRule: {
+          index: 0,
+          rule: {
+            ranges: [
+              {
+                sheetId,
+                startRowIndex: 1,
+                endRowIndex: tab.rows.length + 1,
+                startColumnIndex: 0,
+                endColumnIndex: tab.columns.length,
+              },
+            ],
+            booleanRule: {
+              condition: {
+                type: "CUSTOM_FORMULA",
+                values: [
+                  {
+                    userEnteredValue: `=$${columnLetter(overdueColumn)}2>0`,
+                  },
+                ],
+              },
+              format: {
+                backgroundColor: { red: 0.99, green: 0.91, blue: 0.91 },
+                textFormat: { foregroundColor: { red: 0.7, green: 0.11, blue: 0.11 } },
+              },
+            },
+          },
+        },
+      });
+    }
+  }
+
+  if (requests.length === 0) return;
+
+  await call(token, `${spreadsheetId}:batchUpdate`, {
+    method: "POST",
+    body: JSON.stringify({ requests }),
+  });
+}
+
+/** 0 -> A, 25 -> Z, 26 -> AA. */
+function columnLetter(index: number): string {
+  let result = "";
+  let n = index;
+  while (n >= 0) {
+    result = String.fromCharCode((n % 26) + 65) + result;
+    n = Math.floor(n / 26) - 1;
+  }
+  return result;
 }

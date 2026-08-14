@@ -168,6 +168,7 @@ describe("phone numbers", () => {
       "transactions",
       "groups",
       "audit",
+      "backup",
     ] as const) {
       const result = await generateExport(kind);
       const { text } = await readBack(result.buffer);
@@ -222,5 +223,58 @@ describe("the file itself", () => {
     const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.load(buffer as unknown as ArrayBuffer);
     expect(workbook.worksheets[0]?.views?.[0]).toMatchObject({ state: "frozen" });
+  });
+});
+
+describe("the backup workbook", () => {
+  it("carries every mirror tab, so the offline copy is not a lesser one", async () => {
+    as(OWNER);
+    const { buffer } = await generateExport("backup");
+
+    const ExcelJS = (await import("exceljs")).default;
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(buffer as unknown as ArrayBuffer);
+
+    const names = workbook.worksheets.map((sheet) => sheet.name);
+
+    // Google being unavailable is a real failure mode too, and the one the
+    // Sheet cannot protect against — so this file must stand alone.
+    expect(names).toEqual(
+      expect.arrayContaining([
+        "Outstanding",
+        "Items",
+        "Today",
+        "AwaitingCheck",
+        "Groups",
+        "DamageLoss",
+        "People",
+      ]),
+    );
+  });
+
+  it("freezes the header and adds a filter on populated tabs", async () => {
+    as(OWNER);
+    const { buffer } = await generateExport("backup");
+
+    const ExcelJS = (await import("exceljs")).default;
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(buffer as unknown as ArrayBuffer);
+
+    for (const sheet of workbook.worksheets) {
+      expect(sheet.views?.[0]?.state, `${sheet.name} header must stay put`).toBe(
+        "frozen",
+      );
+      // Someone is looking for one row among thousands, in a tent.
+      if (sheet.rowCount > 1) {
+        expect(sheet.autoFilter, `${sheet.name} needs a filter`).toBeTruthy();
+      }
+    }
+  });
+
+  it("is refused to a volunteer", async () => {
+    as(VOLUNTEER);
+    await expect(generateExport("backup")).rejects.toMatchObject({
+      code: "FORBIDDEN",
+    });
   });
 });

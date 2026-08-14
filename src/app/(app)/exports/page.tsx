@@ -24,12 +24,15 @@ const DATE_RANGED: ReadonlySet<ExportKind> = new Set([
   "audit",
 ]);
 
+/** Rendered first — it is the one to take before the event, not during. */
+const HIGHLIGHTED: ReadonlySet<ExportKind> = new Set(["backup"]);
+
 export default async function ExportsPage() {
   const user = await requireUser();
 
   const available = EXPORT_KINDS.filter((kind) =>
     hasCapability(user, EXPORTS[kind].capability),
-  );
+  ).sort((a, b) => Number(HIGHLIGHTED.has(b)) - Number(HIGHLIGHTED.has(a)));
 
   if (available.length === 0) redirect("/");
 

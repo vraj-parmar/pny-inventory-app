@@ -32,6 +32,7 @@ export const EXPORT_KINDS = [
   "groups",
   "contact",
   "audit",
+  "backup",
 ] as const;
 
 export type ExportKind = (typeof EXPORT_KINDS)[number];
@@ -87,6 +88,12 @@ export const EXPORTS: Record<ExportKind, ExportSpec> = {
     capability: "audit.view",
     description: "Audit entries, most recent first.",
   },
+  backup: {
+    label: "Full backup workbook",
+    capability: "backup.runNow",
+    description:
+      "Every tab from the backup Sheet in one Excel file — outstanding, items, people, today, awaiting checks, groups, damage. Take one before the event and keep it offline.",
+  },
 };
 
 export interface ExportFilters {
@@ -109,10 +116,30 @@ async function toWorkbook(sheets: Sheet[]): Promise<Buffer> {
   for (const sheet of sheets) {
     const worksheet = workbook.addWorksheet(sheet.name);
     worksheet.addRow(sheet.columns);
-    worksheet.getRow(1).font = { bold: true };
-    // Freeze the header: these files get scrolled, and a column you cannot name
-    // is a column somebody guesses at.
+
+    /**
+     * Header styling, a frozen row and a filter on every sheet.
+     *
+     * These files get opened by someone looking for one row among thousands,
+     * often on a laptop in a tent. A filter and a header that stays put are the
+     * difference between usable and technically-correct.
+     */
+    const header = worksheet.getRow(1);
+    header.font = { bold: true, color: { argb: "FFFFFFFF" } };
+    header.fill = {
+      type: "pattern",
+      pattern: "solid",
+      fgColor: { argb: "FF2A3648" },
+    };
+    header.alignment = { vertical: "middle" };
     worksheet.views = [{ state: "frozen", ySplit: 1 }];
+
+    if (sheet.rows.length > 0) {
+      worksheet.autoFilter = {
+        from: { row: 1, column: 1 },
+        to: { row: 1, column: sheet.columns.length },
+      };
+    }
 
     for (const row of sheet.rows) worksheet.addRow(row);
 
@@ -214,6 +241,21 @@ async function build(
       return [await contactSheet(genders)];
     case "audit":
       return [await auditSheet(filters)];
+    case "backup": {
+      /**
+       * The offline twin of the Sheet mirror, built from the SAME tab
+       * definitions — so the workbook and the Sheet cannot disagree about what
+       * "the backup" contains. Google being unavailable is a real failure mode
+       * too, and it is the one the Sheet cannot protect against.
+       */
+      const { buildBackupTabs } = await import("@/lib/services/backup");
+      const tabs = await buildBackupTabs();
+      return tabs.map((tab) => ({
+        name: tab.name,
+        columns: tab.columns,
+        rows: tab.rows,
+      }));
+    }
   }
 }
 
