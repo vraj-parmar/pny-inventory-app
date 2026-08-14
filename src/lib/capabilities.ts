@@ -219,3 +219,31 @@ export function visibleGenders(scope: GenderScope): Gender[] {
 export function capabilitiesFor(user: CapabilityHolder): Set<Capability> {
   return new Set(CAPABILITIES.filter((c) => hasCapability(user, c)));
 }
+
+/**
+ * Which roles this user may hand out (docs/12-access-control.md).
+ *
+ * An admin may only assign roles strictly BELOW their own, so admins cannot
+ * mint peers. Lives here rather than in the users service because it is pure
+ * policy — no database, no session — and that keeps it testable without
+ * dragging Auth.js into a unit test.
+ */
+export function assignableRoles(actor: { role: Role }): Role[] {
+  if (actor.role === "OWNER") {
+    return ["OWNER", "ADMIN", "LOGISTICS", "EOD_CHECKER", "VOLUNTEER"];
+  }
+  if (actor.role === "ADMIN") {
+    return ["LOGISTICS", "EOD_CHECKER", "VOLUNTEER"];
+  }
+  return [];
+}
+
+/**
+ * Which scopes this user may hand out — never wider than their own.
+ *
+ * A gents-scoped admin creating a BOTH user would be a privilege escalation
+ * laundered through a second account.
+ */
+export function assignableScopes(actor: { genderScope: GenderScope }): GenderScope[] {
+  return actor.genderScope === "BOTH" ? ["BOTH", "GENTS", "LADIES"] : [actor.genderScope];
+}
