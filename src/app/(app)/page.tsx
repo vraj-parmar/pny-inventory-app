@@ -1,6 +1,7 @@
 import { StatGrid, StatTile } from "@/components/stat-tile";
 import { hasCapability } from "@/lib/capabilities";
 import { getLastBackup } from "@/lib/services/backup";
+import { countCriticalMismatches } from "@/lib/services/reconciliation";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/service";
 
@@ -37,6 +38,15 @@ export default async function DashboardPage() {
   // A backup nobody can see the freshness of is a backup nobody trusts.
   const backup = hasCapability(user, "backup.runNow") ? await getLastBackup() : null;
 
+  /**
+   * Negative availability means stock has been lent that does not exist. It is
+   * the one reconciliation result an operator can act on immediately, so it
+   * surfaces here rather than waiting for somebody to remember to run the job.
+   */
+  const criticalMismatches = hasCapability(user, "reconciliation.run")
+    ? await countCriticalMismatches()
+    : null;
+
   return (
     <div className="mx-auto max-w-5xl px-4 py-6 md:px-6 md:py-8">
       <header className="mb-6">
@@ -67,6 +77,15 @@ export default async function DashboardPage() {
         )}
         {auditEntries !== null && (
           <StatTile label="Audit entries" value={auditEntries} href="/audit" />
+        )}
+        {criticalMismatches !== null && criticalMismatches > 0 && (
+          <StatTile
+            label="Items over-lent"
+            value={criticalMismatches}
+            hint="Negative availability — run reconciliation"
+            tone="danger"
+            href="/admin/reconciliation"
+          />
         )}
       </StatGrid>
 

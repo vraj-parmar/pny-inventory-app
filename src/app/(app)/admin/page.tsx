@@ -38,6 +38,12 @@ export default async function AdminPage() {
       capability: "item.view" as const,
     },
     {
+      href: "/admin/reconciliation",
+      title: "Reconciliation",
+      detail: "Check the stored quantities against the allocation ledger.",
+      capability: "reconciliation.run" as const,
+    },
+    {
       href: "/admin/users",
       title: "Volunteers",
       detail: "Who can sign in, their role and gender scope.",
