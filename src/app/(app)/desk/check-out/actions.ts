@@ -10,6 +10,7 @@ import {
 } from "@/lib/services/checkout";
 import type { PickList } from "@/lib/services/checkout";
 import { getPickList } from "@/lib/services/checkout";
+import { findGroupForLead } from "@/lib/services/groups";
 import { listItems } from "@/lib/services/items";
 import type { PersonSummary } from "@/lib/services/people";
 import { lookupBySid, revealPhone, setPhone } from "@/lib/services/people";
@@ -86,6 +87,8 @@ export async function searchItemsAction(query: string): Promise<Result<PickableI
 export async function confirmCheckoutAction(input: {
   requestId: string;
   personId: string;
+  /** Present when this collection is a group's, so the loan is identifiable. */
+  groupId?: string | null;
   lines: Array<{ itemId: string; qty: number; expectedReturnDate: string }>;
 }): Promise<Result<PickList>> {
   return run(async () => {
@@ -119,5 +122,92 @@ export async function cancelCheckoutAction(
     revalidatePath("/inventory");
     revalidatePath("/");
     return null;
+  });
+}
+
+export interface GroupPrefillLine {
+  item: PickableItem;
+  /** What was agreed weeks ago. */
+  plannedQty: number;
+  /** Prefilled quantity — the plan, capped at what is on the shelf now. */
+  qty: number;
+  /** Units this group already holds, so a second collection cannot double up. */
+  alreadyOut: number;
+}
+
+export interface GroupPrefill {
+  id: string;
+  name: string;
+  isPacked: boolean;
+  lines: GroupPrefillLine[];
+  /** Lines whose plan could not be met from current stock. */
+  reduced: Array<{ code: string; plannedQty: number; available: number }>;
+}
+
+/**
+ * Does this SID lead a group? (FR-72)
+ *
+ * Called straight after the SID lookup on the ORDINARY check-out path — there
+ * is deliberately no "PNY mode" for a volunteer to remember to switch into.
+ * Returns null for the overwhelmingly common case and the desk carries on.
+ *
+ * The prefilled quantity is the plan CAPPED AT CURRENT AVAILABILITY. The plan
+ * reserved nothing, so it can legitimately exceed the shelf by the time the day
+ * arrives; prefilling the full amount would put a doomed quantity in the basket
+ * and light up a submit button that cannot succeed. The cap is surfaced in
+ * `reduced` so the shortfall is stated rather than silently applied.
+ */
+export async function findGroupAction(sid: string): Promise<Result<GroupPrefill | null>> {
+  return run(async () => {
+    const group = await findGroupForLead(sid);
+    if (!group) return null;
+
+    const catalogue = await listItems({ sort: "code" });
+    const byId = new Map(catalogue.map((item) => [item.id, item]));
+
+    const lines: GroupPrefillLine[] = [];
+    const reduced: GroupPrefill["reduced"] = [];
+
+    for (const allocation of group.allocations) {
+      const item = byId.get(allocation.itemId);
+      // An item removed from the catalogue since planning is simply not offered.
+      if (!item || !item.isActive) continue;
+
+      const available = item.quantities.available;
+      const qty = Math.min(allocation.plannedQty, available);
+
+      if (qty < allocation.plannedQty) {
+        reduced.push({
+          code: item.code,
+          plannedQty: allocation.plannedQty,
+          available,
+        });
+      }
+
+      lines.push({
+        item: {
+          id: item.id,
+          code: item.code,
+          name: item.name,
+          category: item.category,
+          available,
+          onLoan: item.quantities.onLoan,
+          rack: item.rack,
+          rowLetter: item.rowLetter,
+          box: item.box,
+        },
+        plannedQty: allocation.plannedQty,
+        qty,
+        alreadyOut: allocation.alreadyOut,
+      });
+    }
+
+    return {
+      id: group.id,
+      name: group.name,
+      isPacked: group.isPacked,
+      lines,
+      reduced,
+    };
   });
 }

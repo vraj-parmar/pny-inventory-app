@@ -2,8 +2,10 @@
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 
+import type { GroupPrefill } from "@/app/(app)/desk/check-out/actions";
 import {
   confirmCheckoutAction,
+  findGroupAction,
   lookupSidAction,
 } from "@/app/(app)/desk/check-out/actions";
 import type { BasketLine } from "@/components/desk/item-step";
@@ -30,6 +32,8 @@ export function CheckOutFlow({ today }: { today: string }) {
   const [basket, setBasket] = useState<BasketLine[]>([]);
   const [returnDate, setReturnDate] = useState(today);
   const [pickList, setPickList] = useState<PickListData | null>(null);
+  /** Set when the SID turns out to lead a group. Null is the common case. */
+  const [group, setGroup] = useState<GroupPrefill | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -51,6 +55,7 @@ export function CheckOutFlow({ today }: { today: string }) {
     setBasket([]);
     setReturnDate(today);
     setPickList(null);
+    setGroup(null);
     setError(null);
     setRequestId(crypto.randomUUID());
   };
@@ -65,6 +70,21 @@ export function CheckOutFlow({ today }: { today: string }) {
         return;
       }
       setPerson(result.data);
+
+      /**
+       * Group detection happens HERE, on the ordinary path — entering a lead's
+       * SID diverts automatically, so there is no PNY mode to remember (FR-72).
+       * A failure to look it up is not fatal: the desk falls through to an
+       * ordinary check-out rather than stopping.
+       */
+      const found = await findGroupAction(sid);
+      if (found.ok && found.data && found.data.lines.length > 0) {
+        setGroup(found.data);
+        setBasket(found.data.lines.map((line) => ({ item: line.item, qty: line.qty })));
+      } else {
+        setGroup(null);
+      }
+
       setStep("person");
     });
 
@@ -75,6 +95,7 @@ export function CheckOutFlow({ today }: { today: string }) {
       const result = await confirmCheckoutAction({
         requestId,
         personId: person.id,
+        groupId: group?.id ?? null,
         lines: basket.map((line) => ({
           itemId: line.item.id,
           qty: line.qty,
@@ -150,6 +171,8 @@ export function CheckOutFlow({ today }: { today: string }) {
           </button>
         </form>
       )}
+
+      {group && step !== "sid" && <GroupNotice group={group} />}
 
       {step === "person" && person && (
         <PersonStep
@@ -262,6 +285,83 @@ export function CheckOutFlow({ today }: { today: string }) {
             </button>
           </div>
         </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * What the volunteer needs to know when an SID turned out to lead a group.
+ *
+ * Three separate facts, deliberately not merged into one line: the plan is
+ * already in the basket, some of it may have been capped by real stock, and the
+ * group may already be holding things from an earlier collection. Each changes
+ * what the volunteer says to the person in front of them.
+ */
+function GroupNotice({ group }: { group: GroupPrefill }) {
+  const alreadyOut = group.lines.filter((line) => line.alreadyOut > 0);
+
+  return (
+    <div className="mb-5 space-y-3">
+      <section className="rounded-[--radius-card] border border-brand/30 bg-brand-soft p-4">
+        <p className="text-sm font-semibold text-brand">
+          Group collection · {group.name}
+        </p>
+        <p className="mt-1 text-sm text-ink">
+          Their planned list is already in the basket. Read it back and adjust
+          anything that has changed — edits here affect this collection only, not
+          the stored plan.
+        </p>
+        {group.isPacked && (
+          <p className="mt-1 text-sm text-ink-soft">This group is marked packed.</p>
+        )}
+      </section>
+
+      {group.reduced.length > 0 && (
+        <section
+          role="alert"
+          className="rounded-[--radius-card] border border-warn/30 bg-warn-soft p-4"
+        >
+          <p className="text-sm font-semibold text-warn">
+            {group.reduced.length} line{group.reduced.length === 1 ? "" : "s"}{" "}
+            reduced to what is on the shelf
+          </p>
+          <p className="mt-1 text-sm text-ink-soft">
+            A plan reserves no stock, so the shelf can fall short by the day.
+          </p>
+          <ul className="mt-2 space-y-1">
+            {group.reduced.map((line) => (
+              <li key={line.code} className="text-sm text-ink">
+                <span className="tabular font-mono font-semibold">{line.code}</span>{" "}
+                — planned {line.plannedQty}, {line.available} available
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {alreadyOut.length > 0 && (
+        <section
+          role="alert"
+          className="rounded-[--radius-card] border border-warn/30 bg-warn-soft p-4"
+        >
+          <p className="text-sm font-semibold text-warn">
+            This group already has items out
+          </p>
+          <p className="mt-1 text-sm text-ink-soft">
+            From an earlier collection. Check before handing over again.
+          </p>
+          <ul className="mt-2 space-y-1">
+            {alreadyOut.map((line) => (
+              <li key={line.item.id} className="text-sm text-ink">
+                <span className="tabular font-mono font-semibold">
+                  {line.item.code}
+                </span>{" "}
+                — {line.alreadyOut} still out
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
     </div>
   );
