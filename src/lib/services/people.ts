@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { Prisma } from "@/generated/prisma/client";
 import type { Gender } from "@/generated/prisma/client";
 import { getRequestContext, writeAudit } from "@/lib/audit";
 import { visibleGenders } from "@/lib/capabilities";
@@ -278,4 +279,127 @@ export async function setPhone(
       },
     };
   });
+}
+
+/**
+ * Outstanding item counts for a whole page of people, in one query.
+ *
+ * The per-person version above is fine for a single lookup and ruinous for a
+ * list — twenty-five round trips to Neon for one screen. Same definition,
+ * batched: distinct items with units still on loan.
+ */
+async function countOutstandingForMany(
+  personIds: string[],
+): Promise<Map<string, number>> {
+  if (personIds.length === 0) return new Map();
+
+  const rows = await db.$queryRaw<Array<{ personId: string; count: bigint }>>`
+    SELECT cl."personId" AS "personId", COUNT(DISTINCT cl."itemId")::bigint AS count
+    FROM "CheckoutLine" cl
+    JOIN "CheckoutTransaction" ct ON ct.id = cl."transactionId"
+    WHERE cl."personId" IN (${Prisma.join(personIds)})
+      AND ct.status IN ('AWAITING_HANDOVER', 'COMPLETED')
+      AND cl.qty - cl."verifiedReturnedQty" - cl."pendingReturnedQty" > 0
+    GROUP BY cl."personId"
+  `;
+
+  return new Map(rows.map((row) => [row.personId, Number(row.count)]));
+}
+
+export const DIRECTORY_PAGE_SIZE = 25;
+
+export interface DirectoryPage {
+  people: PersonSummary[];
+  /** Total matching rows, for "showing 25 of 1,204". */
+  total: number;
+  page: number;
+  pageSize: number;
+  /** Genders this caller can see at all — the UI explains the filter with it. */
+  visible: Gender[];
+}
+
+/**
+ * Browsing the directory (FR-12).
+ *
+ * The same scoping rule as every other read: the gender filter goes into the
+ * QUERY, so an out-of-scope person is never loaded, counted, or paged over. A
+ * scoped volunteer filtering to the other gender gets an empty page — exactly
+ * what they would see if nobody matched, which is the point.
+ *
+ * Inactive people are INCLUDED and flagged. This is the admin view; someone
+ * looking for a person who has vanished from the desk needs to find them here
+ * and see why.
+ */
+export async function browseDirectory(input: {
+  query?: string;
+  gender?: Gender | "ALL";
+  page?: number;
+}): Promise<DirectoryPage> {
+  const actor = await requireCapability("person.lookup");
+
+  const visible = visibleGenders(actor.genderScope);
+  const requested = input.gender ?? "ALL";
+  const genders = requested === "ALL" ? visible : visible.filter((g) => g === requested);
+
+  const query = (input.query ?? "").trim();
+
+  const where = {
+    gender: { in: genders },
+    ...(query === "" ? {} : { OR: nameOrSidFilter(query) }),
+  };
+
+  /**
+   * Count FIRST, then clamp the page.
+   *
+   * These two could run in parallel, but then a page number past the end reads
+   * a valid count against an empty slice and reports "showing 51-5 of 5". The
+   * range in the heading has to be arithmetic nobody can produce by editing the
+   * URL, and one extra round trip is a fair price.
+   */
+  const total = await db.person.count({ where });
+  const lastPage = Math.max(1, Math.ceil(total / DIRECTORY_PAGE_SIZE));
+  const page = Math.min(Math.max(1, Math.trunc(input.page ?? 1)), lastPage);
+
+  const people = await db.person.findMany({
+    where,
+    select: PERSON_SELECT,
+    orderBy: [{ surname: "asc" }, { firstName: "asc" }, { sid: "asc" }],
+    skip: (page - 1) * DIRECTORY_PAGE_SIZE,
+    take: DIRECTORY_PAGE_SIZE,
+  });
+
+  const counts = await countOutstandingForMany(people.map((person) => person.id));
+
+  return {
+    people: people.map((person) => toSummary(person, counts.get(person.id) ?? 0)),
+    total,
+    page,
+    pageSize: DIRECTORY_PAGE_SIZE,
+    visible,
+  };
+}
+
+/**
+ * Matches an SID, a name, or a full name.
+ *
+ * "Nikhil Patel" must find the person even though no single column holds it —
+ * and so must "Patel Nikhil", because half the desk will type it that way.
+ */
+function nameOrSidFilter(query: string) {
+  const mode = "insensitive" as const;
+  const tokens = query.split(/\s+/).filter(Boolean);
+  const [first, second] = tokens;
+
+  if (tokens.length >= 2 && first && second) {
+    return [
+      { AND: [{ firstName: { contains: first, mode } }, { surname: { contains: second, mode } }] },
+      { AND: [{ firstName: { contains: second, mode } }, { surname: { contains: first, mode } }] },
+    ];
+  }
+
+  return [
+    { sid: { contains: query, mode } },
+    { firstName: { contains: query, mode } },
+    { surname: { contains: query, mode } },
+  ];
 }

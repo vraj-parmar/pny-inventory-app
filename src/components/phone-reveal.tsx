@@ -2,7 +2,8 @@
 
 import { useState, useTransition } from "react";
 
-import { revealPhoneAction } from "@/app/(app)/returns/actions";
+import type { RevealContext } from "@/lib/actions/phone";
+import { revealPhoneAction } from "@/lib/actions/phone";
 
 /**
  * The ONLY component permitted to display a phone number
@@ -15,7 +16,16 @@ import { revealPhoneAction } from "@/app/(app)/returns/actions";
  * people means twenty deliberate, logged actions — a screen that hands over
  * every number at once is a contact-list export wearing a different hat.
  */
-export function PhoneReveal({ sid, hasPhone }: { sid: string; hasPhone: boolean }) {
+export function PhoneReveal({
+  sid,
+  hasPhone,
+  context,
+}: {
+  sid: string;
+  hasPhone: boolean;
+  /** Why this screen is asking. Recorded in the audit row. */
+  context: RevealContext;
+}) {
   const [phone, setPhone] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -45,7 +55,7 @@ export function PhoneReveal({ sid, hasPhone }: { sid: string; hasPhone: boolean 
         onClick={() =>
           startTransition(async () => {
             setError(null);
-            const result = await revealPhoneAction(sid);
+            const result = await revealPhoneAction(sid, context);
             if (result.ok) setPhone(result.data.phone);
             else setError(result.message);
           })

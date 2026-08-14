@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { PhoneReveal } from "@/components/returns/phone-reveal";
+import { PhoneReveal } from "@/components/phone-reveal";
 import { EmptyState } from "@/components/states";
 import { hasCapability } from "@/lib/capabilities";
 import { describeDueDate } from "@/lib/dates";
@@ -239,7 +239,7 @@ function Section({
                   {describeDueDate(row.dueDate, today)}
                 </span>
                 <span className="flex flex-wrap items-center gap-2">
-                  <PhoneReveal sid={row.sid} hasPhone={row.hasPhone} />
+                  <PhoneReveal sid={row.sid} hasPhone={row.hasPhone} context="overdue" />
                   <Link
                     href="/desk/check-in"
                     className="min-h-9 rounded-[--radius-control] bg-brand px-3 text-xs font-medium leading-9 text-white"
