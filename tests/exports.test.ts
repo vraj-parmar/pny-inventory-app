@@ -241,15 +241,25 @@ describe("the backup workbook", () => {
     // Sheet cannot protect against — so this file must stand alone.
     expect(names).toEqual(
       expect.arrayContaining([
-        "Outstanding",
-        "Items",
+        "START HERE",
+        "WHO HAS WHAT",
+        "ON THE SHELF",
+        "WHO IS WHO",
         "Today",
-        "AwaitingCheck",
+        "Awaiting check",
         "Groups",
-        "DamageLoss",
-        "People",
+        "Damage & loss",
       ]),
     );
+
+    // The first three are the ones somebody actually opens, so order is part
+    // of the design rather than an accident of how they were built.
+    expect(names.slice(0, 4)).toEqual([
+      "START HERE",
+      "WHO HAS WHAT",
+      "ON THE SHELF",
+      "WHO IS WHO",
+    ]);
   });
 
   it("freezes the header and adds a filter on populated tabs", async () => {
@@ -264,8 +274,9 @@ describe("the backup workbook", () => {
       expect(sheet.views?.[0]?.state, `${sheet.name} header must stay put`).toBe(
         "frozen",
       );
-      // Someone is looking for one row among thousands, in a tent.
-      if (sheet.rowCount > 1) {
+      // Someone is looking for one row among thousands, in a tent. The cover
+      // tab is prose, not a table, so a filter there would be noise.
+      if (sheet.rowCount > 1 && sheet.name !== "START HERE") {
         expect(sheet.autoFilter, `${sheet.name} needs a filter`).toBeTruthy();
       }
     }
@@ -276,5 +287,32 @@ describe("the backup workbook", () => {
     await expect(generateExport("backup")).rejects.toMatchObject({
       code: "FORBIDDEN",
     });
+  });
+});
+
+describe("the cover tab", () => {
+  it("says how stale it is and that writing in it achieves nothing", async () => {
+    as(OWNER);
+    const { buffer } = await generateExport("backup");
+
+    const ExcelJS = (await import("exceljs")).default;
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(buffer as unknown as ArrayBuffer);
+
+    const cover = workbook.getWorksheet("START HERE");
+    let text = "";
+    cover?.eachRow((row) => {
+      text += (row.values as unknown[])
+        .map((v) => (v == null ? "" : String(v)))
+        .join(" ");
+    });
+
+    // Somebody opens this because something has gone wrong — the worst moment
+    // to be working out how it is meant to be used.
+    expect(text).toContain("Last synced");
+    expect(text).toContain("ON PAPER");
+    expect(text.toLowerCase()).toContain("never read back");
+    // The single most likely misunderstanding, stated outright.
+    expect(text).toContain("No phone numbers");
   });
 });

@@ -105,6 +105,8 @@ interface Sheet {
   name: string;
   columns: string[];
   rows: Array<Array<string | number | null>>;
+  /** Instructions rather than records — no filter, wide wrapped column. */
+  prose?: boolean;
 }
 
 /** Builds the workbook. Imported lazily — exceljs is large. */
@@ -134,7 +136,7 @@ async function toWorkbook(sheets: Sheet[]): Promise<Buffer> {
     header.alignment = { vertical: "middle" };
     worksheet.views = [{ state: "frozen", ySplit: 1 }];
 
-    if (sheet.rows.length > 0) {
+    if (sheet.rows.length > 0 && !sheet.prose) {
       worksheet.autoFilter = {
         from: { row: 1, column: 1 },
         to: { row: 1, column: sheet.columns.length },
@@ -143,13 +145,19 @@ async function toWorkbook(sheets: Sheet[]): Promise<Buffer> {
 
     for (const row of sheet.rows) worksheet.addRow(row);
 
-    sheet.columns.forEach((column, index) => {
-      const width = Math.max(
-        column.length + 2,
-        ...sheet.rows.map((row) => String(row[index] ?? "").length + 2),
-      );
-      worksheet.getColumn(index + 1).width = Math.min(Math.max(width, 10), 50);
-    });
+    if (sheet.prose) {
+      worksheet.getColumn(1).width = 26;
+      worksheet.getColumn(2).width = 96;
+      worksheet.getColumn(2).alignment = { wrapText: true, vertical: "top" };
+    } else {
+      sheet.columns.forEach((column, index) => {
+        const width = Math.max(
+          column.length + 2,
+          ...sheet.rows.map((row) => String(row[index] ?? "").length + 2),
+        );
+        worksheet.getColumn(index + 1).width = Math.min(Math.max(width, 10), 50);
+      });
+    }
   }
 
   const buffer = await workbook.xlsx.writeBuffer();
@@ -254,6 +262,7 @@ async function build(
         name: tab.name,
         columns: tab.columns,
         rows: tab.rows,
+        ...(tab.prose ? { prose: true } : {}),
       }));
     }
   }

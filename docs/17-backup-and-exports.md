@@ -37,18 +37,27 @@ time — a backup nobody can see the freshness of is a backup nobody trusts.
 
 ### Tabs
 
-Chosen so the desk can run from them, not to mirror the schema.
+Named for the question someone is asking, not for the query behind them, and
+ordered so the three that matter are the first three. "Outstanding" is what a
+developer calls it; **WHO HAS WHAT** is what a volunteer is trying to find out
+at 9am with a queue in front of them.
 
 | Tab | Contents | Why it is there |
 |---|---|---|
-| `Outstanding` | SID, name, item code, name, **still owed**, due date, days overdue | **The critical one.** Who has what, right now |
-| `Items` | Code, name, type, category, total, available, on loan, damaged, lost, location | Find an item and know if it can go out |
-| `People` | SID, first name, surname, gender | Confirm identity at the desk |
-| `Today` | Today's check-outs and check-ins with quantities and volunteer | Reconcile the day |
-| `AwaitingCheck` | Return lines pending EoD, with location | Continue EoD checks |
-| `Groups` | Group, lead SID, item, planned and packed quantities | PNY day fallback |
-| `DamageLoss` | Item, quantity, condition, date, note | Running record |
-| `Meta` | Last sync time, row counts per tab | Prove freshness at a glance |
+| `START HERE` | How to use the file, how stale it is, what not to do | Someone opens this because something has gone wrong — the worst moment to work out how it is meant to be used |
+| `WHO HAS WHAT` | SID, name, item, **still owed**, due date, days overdue, location | **The critical one.** Overdue rows are red |
+| `ON THE SHELF` | Location first, then code, item, should-be-on-shelf, on loan, total | Read while walking the racks, so it leads with where things are |
+| `WHO IS WHO` | SID, full name, first, surname, gents/ladies | Confirm identity at the desk. Full directory |
+| `Today` | Today's movements in plain words — "Took out" / "Brought back" | Reconcile the day |
+| `Awaiting check` | Return lines pending EoD, in walking order | Continue EoD checks |
+| `Groups` | Group, lead, item, planned vs packed | PNY day fallback |
+| `Damage & loss` | Item, quantity, damaged or lost, who, note | Running record |
+| `Meta` | Sync times, duration, row counts per tab | Prove freshness at a glance |
+
+`START HERE` is prose, not a grid: no filter, a narrow label column and a wide
+wrapped column of sentences. It states outright that the file is a copy, that
+anything typed into it is ignored, and that new transactions go on paper — the
+single most likely misunderstanding.
 
 ### What the mirror deliberately excludes
 

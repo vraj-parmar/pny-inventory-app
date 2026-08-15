@@ -48,17 +48,31 @@ function isoDate(value: Date | null): string {
  * they must agree.
  */
 export async function buildBackupTabs(
-  options: { includePeople?: boolean } = {},
+  options: { includePeople?: boolean; syncedAt?: Date } = {},
 ): Promise<SheetTab[]> {
-  return Promise.all([
-    outstandingTab(),
-    itemsTab(),
-    todayTab(),
-    awaitingCheckTab(),
-    groupsTab(),
-    damageLossTab(),
-    ...(options.includePeople === false ? [] : [peopleTab()]),
-  ]);
+  const [whoHasWhat, onTheShelf, whoIsWho, today, awaiting, groups, damage] =
+    await Promise.all([
+      whoHasWhatTab(),
+      onTheShelfTab(),
+      options.includePeople === false ? null : whoIsWhoTab(),
+      todayTab(),
+      awaitingCheckTab(),
+      groupsTab(),
+      damageLossTab(),
+    ]);
+
+  // Order matters: this is the order the tabs appear in, and the first three
+  // are the ones somebody actually opens.
+  return [
+    startTab(options.syncedAt ?? new Date()),
+    whoHasWhat,
+    onTheShelf,
+    ...(whoIsWho ? [whoIsWho] : []),
+    today,
+    awaiting,
+    groups,
+    damage,
+  ];
 }
 
 export interface BackupResult {
@@ -99,7 +113,69 @@ async function peopleChanged(): Promise<{ changed: boolean; signature: string }>
   return { changed: stored !== signature, signature };
 }
 
-async function outstandingTab(): Promise<SheetTab> {
+/**
+ * TAB NAMES ARE INSTRUCTIONS, NOT LABELS.
+ *
+ * "Outstanding" is what a developer calls the query. "WHO HAS WHAT" is what a
+ * volunteer is trying to find out at 9am with a queue in front of them, and it
+ * is the difference between opening the right tab first time and opening three.
+ * The order below is the order they appear in.
+ */
+export const TAB = {
+  start: "START HERE",
+  whoHasWhat: "WHO HAS WHAT",
+  onTheShelf: "ON THE SHELF",
+  whoIsWho: "WHO IS WHO",
+  today: "Today",
+  awaiting: "Awaiting check",
+  groups: "Groups",
+  damage: "Damage & loss",
+  meta: "Meta",
+} as const;
+
+/**
+ * The cover tab.
+ *
+ * Someone opens this file because something has gone wrong, which is the worst
+ * moment to work out how it is meant to be used. So the file explains itself,
+ * leads with how stale it is, and says plainly that writing in it achieves
+ * nothing — the single most likely mistake.
+ */
+function startTab(syncedAt: Date): SheetTab {
+  const stamp = syncedAt.toLocaleString("en-GB", {
+    timeZone: "Europe/Paris",
+    dateStyle: "full",
+    timeStyle: "short",
+  });
+
+  return {
+    name: TAB.start,
+    prose: true,
+    columns: ["PNY Inventory — backup copy", ""],
+    rows: [
+      ["Last synced", `${stamp} (Paris time)`],
+      ["Refreshes", "Every 15 minutes while the app is running"],
+      ["", ""],
+      ["IF THE APP IS DOWN", ""],
+      ["1", `Find who has what on the "${TAB.whoHasWhat}" tab. Use the filter on the SID column.`],
+      ["2", `Check what should be on the shelf on "${TAB.onTheShelf}". It is in walking order: rack, then row, then box.`],
+      ["3", `Confirm who someone is on "${TAB.whoIsWho}".`],
+      ["4", "Record new check-outs and returns ON PAPER. Do not type them here."],
+      ["5", "When the app is back, re-enter the paper records, then run Reconciliation from the Admin screen."],
+      ["", ""],
+      ["THINGS TO KNOW", ""],
+      ["This is a copy", "Anything you type in this file is ignored. It is overwritten on the next sync and never read back into the app."],
+      ["No phone numbers", "Deliberately. Use the app's Show number button, which records who looked; or ask the owner for the contact export."],
+      ["Quantities", 'Every figure is "still owed" — what someone genuinely has left to hand back. It is never the gross amount they ever took.'],
+      ["Red rows", "Overdue. The due date has passed and the items are still out."],
+      ["", ""],
+      ["IF THIS FILE IS ALSO UNAVAILABLE", ""],
+      ["Excel copy", "Admin → Exports → Full backup workbook. Take one before the event and keep it offline."],
+    ],
+  };
+}
+
+async function whoHasWhatTab(): Promise<SheetTab> {
   const today = todayInParis();
   const cutoff = new Date(`${today}T00:00:00`);
 
@@ -108,6 +184,7 @@ async function outstandingTab(): Promise<SheetTab> {
       sid: string;
       firstName: string;
       surname: string;
+      gender: string;
       code: string;
       name: string;
       stillOwed: number;
@@ -117,7 +194,7 @@ async function outstandingTab(): Promise<SheetTab> {
       box: number | null;
     }>
   >`
-    SELECT p.sid, p."firstName", p.surname, i.code, i.name,
+    SELECT p.sid, p."firstName", p.surname, p.gender::text AS gender, i.code, i.name,
            SUM(cl.qty - cl."verifiedReturnedQty" - cl."pendingReturnedQty")::int AS "stillOwed",
            MIN(cl."expectedReturnDate") AS "dueDate",
            i.rack, i."rowLetter", i.box
@@ -127,57 +204,62 @@ async function outstandingTab(): Promise<SheetTab> {
     JOIN "Item" i ON i.id = cl."itemId"
     WHERE ct.status IN ('AWAITING_HANDOVER', 'COMPLETED')
       AND cl.qty - cl."verifiedReturnedQty" - cl."pendingReturnedQty" > 0
-    GROUP BY p.sid, p."firstName", p.surname, i.code, i.name, i.rack, i."rowLetter", i.box
+    GROUP BY p.sid, p."firstName", p.surname, p.gender, i.code, i.name, i.rack, i."rowLetter", i.box
     ORDER BY MIN(cl."expectedReturnDate") ASC, p.sid ASC
   `;
 
   return {
-    name: "Outstanding",
+    name: TAB.whoHasWhat,
     columns: [
-      "SID", "First name", "Surname", "Item code", "Item name",
-      "Still owed", "Due date", "Days overdue", "Location",
+      "SID", "Name", "Gents/Ladies", "Item code", "Item",
+      "Still owed", "Due back", "Days overdue", "Where it lives",
     ],
-    rows: rows.map((row) => [
-      row.sid,
-      row.firstName,
-      row.surname,
-      row.code,
-      row.name,
-      // Still owed, never gross — the number the desk must act on.
-      row.stillOwed,
-      isoDate(row.dueDate),
-      Math.max(0, Math.floor((cutoff.getTime() - row.dueDate.getTime()) / 86_400_000)),
-      composeLocation(row.rack, row.rowLetter, row.box),
-    ]),
+    rows: rows.map((row) => {
+      const daysOverdue = Math.max(
+        0,
+        Math.floor((cutoff.getTime() - row.dueDate.getTime()) / 86_400_000),
+      );
+      return [
+        row.sid,
+        `${row.firstName} ${row.surname}`.trim(),
+        row.gender === "GENTS" ? "Gents" : "Ladies",
+        row.code,
+        row.name,
+        row.stillOwed,
+        isoDate(row.dueDate),
+        daysOverdue,
+        composeLocation(row.rack, row.rowLetter, row.box),
+      ];
+    }),
   };
 }
 
-async function itemsTab(): Promise<SheetTab> {
+async function onTheShelfTab(): Promise<SheetTab> {
   const { listItems } = await import("@/lib/services/items");
   const items = await listItems({ sort: "location" });
 
   return {
-    name: "Items",
+    name: TAB.onTheShelf,
     columns: [
-      "Code", "Name", "Type", "Category", "Total", "Available",
-      "On loan", "Damaged", "Lost", "Location",
+      "Where it lives", "Item code", "Item", "Type",
+      "Should be on shelf", "Out on loan", "Total", "Damaged", "Lost",
     ],
     rows: items.map((item) => [
+      // Location FIRST: this tab is read while walking the racks.
+      composeLocation(item.rack, item.rowLetter, item.box) || "Not placed yet",
       item.code,
       item.name,
-      item.type,
-      item.category ?? "",
-      item.totalQty,
+      item.type === "PROP" ? "Prop" : "Costume",
       item.quantities.available,
       item.quantities.onLoan,
+      item.totalQty,
       item.damagedQty,
       item.lostQty,
-      composeLocation(item.rack, item.rowLetter, item.box),
     ]),
   };
 }
 
-async function peopleTab(): Promise<SheetTab> {
+async function whoIsWhoTab(): Promise<SheetTab> {
   const people = await db.person.findMany({
     where: { isActive: true },
     // No contact relation selected at all — the number is absent from the
@@ -187,13 +269,15 @@ async function peopleTab(): Promise<SheetTab> {
   });
 
   return {
-    name: "People",
-    columns: ["SID", "First name", "Surname", "Gender"],
+    name: TAB.whoIsWho,
+    columns: ["SID", "Name", "First name", "Surname", "Gents/Ladies"],
     rows: people.map((person) => [
       person.sid,
+      // Full name first so a filter on one column finds "Nikhil Patel".
+      `${person.firstName} ${person.surname}`.trim(),
       person.firstName,
       person.surname,
-      person.gender,
+      person.gender === "GENTS" ? "Gents" : "Ladies",
     ]),
   };
 }
@@ -231,10 +315,17 @@ async function todayTab(): Promise<SheetTab> {
     }),
   ]);
 
+  const time = (value: Date) =>
+    value.toLocaleTimeString("en-GB", {
+      timeZone: "Europe/Paris",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+
   const rows: CellValue[][] = [
     ...checkouts.map((line): CellValue[] => [
-      line.transaction.createdAt.toISOString(),
-      "CHECK-OUT",
+      time(line.transaction.createdAt),
+      "Took out",
       line.person.sid,
       `${line.person.firstName} ${line.person.surname}`.trim(),
       line.item.code,
@@ -244,14 +335,14 @@ async function todayTab(): Promise<SheetTab> {
       line.transaction.performedBy?.name ?? line.transaction.performedBy?.email ?? "",
     ]),
     ...returns.map((line): CellValue[] => [
-      line.returnTransaction.createdAt.toISOString(),
-      "CHECK-IN",
+      time(line.returnTransaction.createdAt),
+      "Brought back",
       line.returnTransaction.person.sid,
       `${line.returnTransaction.person.firstName} ${line.returnTransaction.person.surname}`.trim(),
       line.item.code,
       line.item.name,
       line.qty,
-      line.condition,
+      line.condition === "GOOD" ? "" : line.condition === "DAMAGED" ? "Damaged" : "Lost",
       line.returnTransaction.performedBy?.name ??
         line.returnTransaction.performedBy?.email ??
         "",
@@ -259,9 +350,9 @@ async function todayTab(): Promise<SheetTab> {
   ].sort((a, b) => String(b[0]).localeCompare(String(a[0])));
 
   return {
-    name: "Today",
+    name: TAB.today,
     columns: [
-      "Time", "Type", "SID", "Name", "Item code", "Item name",
+      "Time", "What happened", "SID", "Name", "Item code", "Item",
       "Quantity", "Condition", "Volunteer",
     ],
     rows,
@@ -284,20 +375,24 @@ async function awaitingCheckTab(): Promise<SheetTab> {
   });
 
   return {
-    name: "AwaitingCheck",
+    name: TAB.awaiting,
     columns: [
-      "Item code", "Item name", "Quantity", "Condition",
-      "Returned by SID", "Name", "Handed in", "Location",
+      "Where it lives", "Item code", "Item", "Quantity",
+      "Condition", "Handed in by SID", "Name", "Handed in at",
     ],
     rows: lines.map((line) => [
+      composeLocation(line.item.rack, line.item.rowLetter, line.item.box) || "Not placed yet",
       line.item.code,
       line.item.name,
       line.qty,
-      line.condition,
+      line.condition === "GOOD" ? "Good" : line.condition === "DAMAGED" ? "Damaged" : "Lost",
       line.returnTransaction.person.sid,
       `${line.returnTransaction.person.firstName} ${line.returnTransaction.person.surname}`.trim(),
-      line.createdAt.toISOString(),
-      composeLocation(line.item.rack, line.item.rowLetter, line.item.box),
+      line.createdAt.toLocaleString("en-GB", {
+        timeZone: "Europe/Paris",
+        dateStyle: "short",
+        timeStyle: "short",
+      }),
     ]),
   };
 }
@@ -327,24 +422,24 @@ async function groupsTab(): Promise<SheetTab> {
     for (const allocation of group.allocations) {
       rows.push([
         group.name,
-        group.gender,
         group.leadPerson.sid,
         `${group.leadPerson.firstName} ${group.leadPerson.surname}`.trim(),
+        group.gender === "GENTS" ? "Gents" : "Ladies",
         allocation.item.code,
         allocation.item.name,
         allocation.plannedQty,
         allocation.packedQty ?? "",
-        group.isPacked ? "Yes" : "No",
+        group.isPacked ? "Packed" : "Not packed",
         composeLocation(allocation.item.rack, allocation.item.rowLetter, allocation.item.box),
       ]);
     }
   }
 
   return {
-    name: "Groups",
+    name: TAB.groups,
     columns: [
-      "Group", "Gender", "Lead SID", "Lead name", "Item code", "Item name",
-      "Planned", "Packed", "Group packed", "Location",
+      "Group", "Lead SID", "Lead name", "Gents/Ladies", "Item code", "Item",
+      "Planned", "Packed", "Group status", "Where it lives",
     ],
     rows,
   };
@@ -359,21 +454,27 @@ async function damageLossTab(): Promise<SheetTab> {
       note: true,
       createdAt: true,
       item: { select: { code: true, name: true } },
-      returnTransaction: { select: { person: { select: { sid: true } } } },
+      returnTransaction: {
+        select: { person: { select: { sid: true, firstName: true, surname: true } } },
+      },
     },
     orderBy: { createdAt: "desc" },
   });
 
   return {
-    name: "DamageLoss",
-    columns: ["Date", "Item code", "Item name", "Quantity", "Condition", "SID", "Note"],
+    name: TAB.damage,
+    columns: [
+      "Date", "Item code", "Item", "Quantity", "Damaged or lost",
+      "SID", "Name", "Note",
+    ],
     rows: lines.map((line) => [
       isoDate(line.createdAt),
       line.item.code,
       line.item.name,
       line.qty,
-      line.condition,
+      line.condition === "DAMAGED" ? "Damaged" : "Lost",
       line.returnTransaction.person.sid,
+      `${line.returnTransaction.person.firstName} ${line.returnTransaction.person.surname}`.trim(),
       line.note ?? "",
     ]),
   };
@@ -412,19 +513,37 @@ export async function runBackup(): Promise<BackupResult> {
     const changed = people.changed;
     signature = people.signature;
 
-    const tabs = await buildBackupTabs({ includePeople: changed });
+    const syncedAt = new Date();
+    const tabs = await buildBackupTabs({ includePeople: changed, syncedAt });
 
     const durationMs = Date.now() - started;
 
     const meta: SheetTab = {
-      name: "Meta",
-      columns: ["Key", "Value"],
+      name: TAB.meta,
+      columns: ["Detail", "Value"],
       rows: [
-        ["Last sync (UTC)", new Date().toISOString()],
+        [
+          "Last sync (Paris)",
+          syncedAt.toLocaleString("en-GB", {
+            timeZone: "Europe/Paris",
+            dateStyle: "full",
+            timeStyle: "medium",
+          }),
+        ],
+        ["Last sync (UTC)", syncedAt.toISOString()],
         ["Event date", todayInParis()],
-        ["Duration (ms)", durationMs],
-        ["People tab", changed ? "rewritten" : "unchanged since last sync"],
-        ...tabs.map((tab): CellValue[] => [`${tab.name} rows`, tab.rows.length]),
+        ["Took", `${durationMs} ms`],
+        [
+          `"${TAB.whoIsWho}" tab`,
+          changed
+            ? "Rewritten — the directory changed"
+            : "Unchanged since the last sync, so it was left alone",
+        ],
+        ["", ""],
+        ["ROWS PER TAB", ""],
+        ...tabs
+          .filter((tab) => tab.name !== TAB.start)
+          .map((tab): CellValue[] => [tab.name, tab.rows.length]),
       ],
     };
 

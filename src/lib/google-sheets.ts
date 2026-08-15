@@ -119,10 +119,27 @@ async function getAccessToken(): Promise<string> {
 
 export type CellValue = string | number | null;
 
+/**
+ * Quotes a tab name for use in an A1 range.
+ *
+ * Tab names now contain spaces ("WHO HAS WHAT"), and an unquoted range with a
+ * space in it is not a parse error — Sheets accepts it and writes somewhere
+ * else. Single quotes inside a name are escaped by doubling.
+ */
+function range(tabName: string, suffix: string): string {
+  return `'${tabName.replace(/'/g, "''")}'!${suffix}`;
+}
+
 export interface SheetTab {
   name: string;
   columns: string[];
   rows: CellValue[][];
+  /**
+   * A tab of instructions rather than a grid of records. Gets no filter, and
+   * a wide wrapped second column — a filter over prose is noise, and prose in
+   * an auto-sized column is a single unreadable line.
+   */
+  prose?: boolean;
 }
 
 async function call(
@@ -188,7 +205,7 @@ export async function writeTabs(
   // stranded below the new ones, looking current.
   await call(token, `${spreadsheetId}/values:batchClear`, {
     method: "POST",
-    body: JSON.stringify({ ranges: tabs.map((tab) => `${tab.name}!A:ZZ`) }),
+    body: JSON.stringify({ ranges: tabs.map((tab) => range(tab.name, "A:ZZ")) }),
   });
 
   await call(
@@ -199,7 +216,7 @@ export async function writeTabs(
       body: JSON.stringify({
         valueInputOption: "RAW",
         data: tabs.map((tab) => ({
-          range: `${tab.name}!A1`,
+          range: range(tab.name, "A1"),
           values: [tab.columns, ...tab.rows],
         })),
       }),
@@ -244,10 +261,22 @@ async function formatTabs(
 
   const requests: unknown[] = [];
 
-  for (const tab of tabs) {
+  for (const [position, tab] of tabs.entries()) {
     const sheet = byTitle.get(tab.name);
     if (!sheet || sheet.id === undefined) continue;
     const sheetId = sheet.id;
+
+    /**
+     * Tab ORDER is part of the design — "START HERE" is useless as the ninth
+     * tab. New sheets are appended by Google, so the order is asserted on every
+     * run rather than assumed from creation order.
+     */
+    requests.push({
+      updateSheetProperties: {
+        properties: { sheetId, index: position },
+        fields: "index",
+      },
+    });
 
     /**
      * Existing conditional rules are removed FIRST, highest index down.
@@ -282,21 +311,46 @@ async function formatTabs(
       },
     });
 
-    requests.push({
-      autoResizeDimensions: {
-        dimensions: {
-          sheetId,
-          dimension: "COLUMNS",
-          startIndex: 0,
-          endIndex: tab.columns.length,
+    if (tab.prose) {
+      // A narrow label column and a wide wrapped column of sentences.
+      requests.push({
+        updateDimensionProperties: {
+          range: { sheetId, dimension: "COLUMNS", startIndex: 0, endIndex: 1 },
+          properties: { pixelSize: 190 },
+          fields: "pixelSize",
         },
-      },
-    });
+      });
+      requests.push({
+        updateDimensionProperties: {
+          range: { sheetId, dimension: "COLUMNS", startIndex: 1, endIndex: 2 },
+          properties: { pixelSize: 640 },
+          fields: "pixelSize",
+        },
+      });
+      requests.push({
+        repeatCell: {
+          range: { sheetId, startRowIndex: 1 },
+          cell: { userEnteredFormat: { wrapStrategy: "WRAP", verticalAlignment: "TOP" } },
+          fields: "userEnteredFormat(wrapStrategy,verticalAlignment)",
+        },
+      });
+    } else {
+      requests.push({
+        autoResizeDimensions: {
+          dimensions: {
+            sheetId,
+            dimension: "COLUMNS",
+            startIndex: 0,
+            endIndex: tab.columns.length,
+          },
+        },
+      });
+    }
 
     // A filter over the header makes the Sheet searchable without formulas,
     // which is the only tool a volunteer has here.
     requests.push({ clearBasicFilter: { sheetId } });
-    if (tab.rows.length > 0) {
+    if (tab.rows.length > 0 && !tab.prose) {
       requests.push({
         setBasicFilter: {
           filter: {
