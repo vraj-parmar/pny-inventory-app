@@ -179,6 +179,15 @@ async function call(
 export async function writeTabs(
   spreadsheetId: string,
   tabs: SheetTab[],
+  /**
+   * Every tab the mirror owns, including any not rewritten on this run.
+   *
+   * Without it, a run that skips an unchanged tab sees its own tab as a stray
+   * and probes it for emptiness — harmless today only because the emptiness
+   * check refuses to delete it. That is one bug away from a backup deleting
+   * its own directory, so the set is passed explicitly.
+   */
+  managedNames: readonly string[] = tabs.map((tab) => tab.name),
 ): Promise<void> {
   const token = await getAccessToken();
 
@@ -201,6 +210,46 @@ export async function writeTabs(
     });
   }
 
+  /**
+   * Google creates every new spreadsheet with an empty "Sheet1". Left alone it
+   * sits at the end of a backup file looking like something that might matter.
+   *
+   * Only EMPTY unknown sheets are removed — an empty sheet holds no
+   * information, so deleting it destroys nothing. A tab somebody deliberately
+   * added and typed in is left exactly where it is: this file is a mirror, not
+   * an owner of other people's work.
+   */
+  const wanted = new Set([...managedNames, ...tabs.map((tab) => tab.name)]);
+  const strays = (meta.sheets ?? []).filter(
+    (sheet) =>
+      sheet.properties?.title &&
+      !wanted.has(sheet.properties.title) &&
+      sheet.properties.sheetId !== undefined,
+  );
+
+  const removable: number[] = [];
+  for (const stray of strays) {
+    const title = stray.properties?.title;
+    if (!title) continue;
+    const contents = (await call(
+      token,
+      `${spreadsheetId}/values/${encodeURIComponent(range(title, "A1:B2"))}`,
+    )) as { values?: unknown[][] };
+    if (!contents.values || contents.values.length === 0) {
+      const id = stray.properties?.sheetId;
+      if (id !== undefined) removable.push(id);
+    }
+  }
+
+  if (removable.length > 0) {
+    await call(token, `${spreadsheetId}:batchUpdate`, {
+      method: "POST",
+      body: JSON.stringify({
+        requests: removable.map((sheetId) => ({ deleteSheet: { sheetId } })),
+      }),
+    });
+  }
+
   // Clear before writing: a shorter result set must not leave yesterday's rows
   // stranded below the new ones, looking current.
   await call(token, `${spreadsheetId}/values:batchClear`, {
@@ -208,22 +257,32 @@ export async function writeTabs(
     body: JSON.stringify({ ranges: tabs.map((tab) => range(tab.name, "A:ZZ")) }),
   });
 
-  await call(
-    token,
-    `${spreadsheetId}/values:batchUpdate`,
-    {
-      method: "POST",
-      body: JSON.stringify({
-        valueInputOption: "RAW",
-        data: tabs.map((tab) => ({
-          range: range(tab.name, "A1"),
-          values: [tab.columns, ...tab.rows],
-        })),
-      }),
-    },
-  );
+  /**
+   * Written in chunks of whole tabs, and long tabs split further.
+   *
+   * The directory is ~49,000 rows on its own. One request carrying every tab
+   * would be several megabytes of JSON against a 10MB API limit — the kind of
+   * thing that works in dev with ten people and fails on the first production
+   * sync, which is precisely when nobody is watching.
+   */
+  const CHUNK_ROWS = 5000;
 
-  await formatTabs(token, spreadsheetId, tabs);
+  for (const tab of tabs) {
+    const all = [tab.columns, ...tab.rows];
+
+    for (let offset = 0; offset < all.length; offset += CHUNK_ROWS) {
+      const slice = all.slice(offset, offset + CHUNK_ROWS);
+      await call(token, `${spreadsheetId}/values:batchUpdate`, {
+        method: "POST",
+        body: JSON.stringify({
+          valueInputOption: "RAW",
+          data: [{ range: range(tab.name, `A${offset + 1}`), values: slice }],
+        }),
+      });
+    }
+  }
+
+  await formatTabs(token, spreadsheetId, tabs, managedNames);
 }
 
 /**
@@ -241,6 +300,8 @@ async function formatTabs(
   token: string,
   spreadsheetId: string,
   tabs: SheetTab[],
+  /** Ordered. Drives tab position for EVERY managed tab, written or not. */
+  managedNames: readonly string[],
 ): Promise<void> {
   const meta = (await call(token, spreadsheetId)) as {
     sheets?: Array<{
@@ -261,22 +322,27 @@ async function formatTabs(
 
   const requests: unknown[] = [];
 
-  for (const [position, tab] of tabs.entries()) {
-    const sheet = byTitle.get(tab.name);
+  /**
+   * Tab ORDER is asserted for every MANAGED tab, not just the ones rewritten
+   * on this run — a tab skipped because its data was unchanged still has to
+   * stay where it belongs. Skipping this is how "WHO IS WHO" ended up as the
+   * last tab after the first sync that left it alone.
+   */
+  for (const [position, name] of managedNames.entries()) {
+    const sheet = byTitle.get(name);
     if (!sheet || sheet.id === undefined) continue;
-    const sheetId = sheet.id;
-
-    /**
-     * Tab ORDER is part of the design — "START HERE" is useless as the ninth
-     * tab. New sheets are appended by Google, so the order is asserted on every
-     * run rather than assumed from creation order.
-     */
     requests.push({
       updateSheetProperties: {
-        properties: { sheetId, index: position },
+        properties: { sheetId: sheet.id, index: position },
         fields: "index",
       },
     });
+  }
+
+  for (const tab of tabs) {
+    const sheet = byTitle.get(tab.name);
+    if (!sheet || sheet.id === undefined) continue;
+    const sheetId = sheet.id;
 
     /**
      * Existing conditional rules are removed FIRST, highest index down.

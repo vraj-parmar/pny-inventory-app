@@ -108,6 +108,45 @@ afterAll(async () => {
   });
   await db.item.deleteMany({ where: { id: { in: created.items } } });
   await db.person.deleteMany({ where: { id: { in: created.people } } });
+
+  /**
+   * Sweep anything this user still owns before deleting them.
+   *
+   * TEST_USER_ID is a fixed string, so a run that DIED half way through leaves
+   * transactions pointing at it and every future run then fails on the foreign
+   * key — a landmine that outlives the run that laid it. Deleting by owner
+   * rather than by the ids this run happened to track makes the cleanup
+   * self-healing.
+   */
+  const strayCheckouts = await db.checkoutTransaction.findMany({
+    where: { performedByUserId: TEST_USER_ID },
+    select: { id: true },
+  });
+  const strayReturns = await db.returnTransaction.findMany({
+    where: { performedByUserId: TEST_USER_ID },
+    select: { id: true },
+  });
+  const strayReturnLines = await db.returnLine.findMany({
+    where: { returnTransactionId: { in: strayReturns.map((r) => r.id) } },
+    select: { id: true },
+  });
+
+  await db.returnAllocation.deleteMany({
+    where: { returnLineId: { in: strayReturnLines.map((l) => l.id) } },
+  });
+  await db.returnLine.deleteMany({
+    where: { id: { in: strayReturnLines.map((l) => l.id) } },
+  });
+  await db.returnTransaction.deleteMany({
+    where: { id: { in: strayReturns.map((r) => r.id) } },
+  });
+  await db.checkoutLine.deleteMany({
+    where: { transactionId: { in: strayCheckouts.map((t) => t.id) } },
+  });
+  await db.checkoutTransaction.deleteMany({
+    where: { id: { in: strayCheckouts.map((t) => t.id) } },
+  });
+
   await db.user.deleteMany({ where: { id: TEST_USER_ID } });
   await db.$disconnect();
 });

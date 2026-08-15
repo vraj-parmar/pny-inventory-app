@@ -67,6 +67,24 @@ function createPrismaClient(): PrismaClient {
 
   return new PrismaClient({
     adapter,
+    /**
+     * Prisma's defaults here are `maxWait: 2s, timeout: 5s`, which are tuned
+     * for a database on the same machine, not a pooled one across a network.
+     *
+     * `maxWait` is time spent waiting for a free connection BEFORE the
+     * transaction starts. Two seconds is easily exceeded when Neon's compute is
+     * cold or the pooler is busy, and the failure surfaces as "Unable to start
+     * a transaction in the given time" — which reads like a deadlock and is
+     * really just queueing. That produced flaky failures under sustained load.
+     *
+     * `timeout` bounds the transaction once running, so a genuinely stuck
+     * row-lock still fails rather than holding a connection open forever. It is
+     * raised, not removed.
+     */
+    transactionOptions: {
+      maxWait: 15_000,
+      timeout: 20_000,
+    },
     log:
       process.env.NODE_ENV === "development"
         ? ["warn", "error"]

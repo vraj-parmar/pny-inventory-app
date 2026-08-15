@@ -134,6 +134,25 @@ export const TAB = {
 } as const;
 
 /**
+ * The canonical left-to-right order, asserted on every sync.
+ *
+ * Listed explicitly rather than derived from `TAB`'s key order, so changing the
+ * order is a deliberate edit to this line and not a side effect of moving a
+ * property around.
+ */
+export const MANAGED_TAB_ORDER: readonly string[] = [
+  TAB.start,
+  TAB.whoHasWhat,
+  TAB.onTheShelf,
+  TAB.whoIsWho,
+  TAB.today,
+  TAB.awaiting,
+  TAB.groups,
+  TAB.damage,
+  TAB.meta,
+];
+
+/**
  * The cover tab.
  *
  * Someone opens this file because something has gone wrong, which is the worst
@@ -235,8 +254,39 @@ async function whoHasWhatTab(): Promise<SheetTab> {
 }
 
 async function onTheShelfTab(): Promise<SheetTab> {
-  const { listItems } = await import("@/lib/services/items");
-  const items = await listItems({ sort: "location" });
+  /**
+   * Queries the database DIRECTLY rather than going through `listItems`.
+   *
+   * The mirror runs from a cron with no session, so anything that calls
+   * `requireCapability` throws "You are not signed in" — which is correct
+   * behaviour from the service and the wrong layer to be asking. A scheduled
+   * system job is not a user and must not borrow one's permissions.
+   */
+  const { quantitiesForItems } = await import("@/lib/quantities");
+
+  const items = await db.item.findMany({
+    where: { isActive: true },
+    select: {
+      id: true,
+      code: true,
+      name: true,
+      type: true,
+      totalQty: true,
+      damagedQty: true,
+      lostQty: true,
+      rack: true,
+      rowLetter: true,
+      box: true,
+    },
+    orderBy: [
+      { rack: { sort: "asc", nulls: "last" } },
+      { rowLetter: { sort: "asc", nulls: "last" } },
+      { box: { sort: "asc", nulls: "last" } },
+      { code: "asc" },
+    ],
+  });
+
+  const quantities = await quantitiesForItems(db, items);
 
   return {
     name: TAB.onTheShelf,
@@ -244,18 +294,21 @@ async function onTheShelfTab(): Promise<SheetTab> {
       "Where it lives", "Item code", "Item", "Type",
       "Should be on shelf", "Out on loan", "Total", "Damaged", "Lost",
     ],
-    rows: items.map((item) => [
-      // Location FIRST: this tab is read while walking the racks.
-      composeLocation(item.rack, item.rowLetter, item.box) || "Not placed yet",
-      item.code,
-      item.name,
-      item.type === "PROP" ? "Prop" : "Costume",
-      item.quantities.available,
-      item.quantities.onLoan,
-      item.totalQty,
-      item.damagedQty,
-      item.lostQty,
-    ]),
+    rows: items.map((item) => {
+      const q = quantities.get(item.id);
+      return [
+        // Location FIRST: this tab is read while walking the racks.
+        composeLocation(item.rack, item.rowLetter, item.box) || "Not placed yet",
+        item.code,
+        item.name,
+        item.type === "PROP" ? "Prop" : "Costume",
+        q?.available ?? 0,
+        q?.onLoan ?? 0,
+        item.totalQty,
+        item.damagedQty,
+        item.lostQty,
+      ];
+    }),
   };
 }
 
@@ -547,7 +600,8 @@ export async function runBackup(): Promise<BackupResult> {
       ],
     };
 
-    await writeTabs(spreadsheetId, [...tabs, meta]);
+    // Every tab the mirror owns, so a skipped one is never mistaken for a stray.
+    await writeTabs(spreadsheetId, [...tabs, meta], MANAGED_TAB_ORDER);
 
     const result: BackupResult = {
       tabs: tabs.map((tab) => ({ name: tab.name, rows: tab.rows.length })),
