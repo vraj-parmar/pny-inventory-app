@@ -1,0 +1,59 @@
+name: Backup mirror
+
+# The 15-minute Sheet mirror (FR-113).
+#
+# WHY THIS IS NOT A VERCEL CRON: Hobby accounts allow only DAILY cron jobs, and
+# a `*/15 * * * *` entry in vercel.json does not degrade gracefully — it is
+# rejected at build time, so it blocks every deployment of the whole project.
+# That cost us a day of "why is nothing deploying".
+#
+# So the frequent sync runs from here, and vercel.json keeps a daily cron as a
+# backstop in case this workflow is ever disabled. Both hit the same endpoint,
+# which is idempotent: a full rewrite of every tab.
+#
+# If the project moves to a Vercel Pro plan, delete this file and put the
+# */15 schedule back in vercel.json.
+
+on:
+  schedule:
+    # Every 15 minutes. GitHub runs scheduled workflows on a best-effort basis
+    # and can be late under load, which is why the Sheet states its own sync
+    # time on the START HERE tab rather than implying freshness.
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  # A late run must not overlap the next one — both rewrite every tab.
+  group: backup-mirror
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Trigger the mirror
+        env:
+          URL: ${{ secrets.BACKUP_CRON_URL }}
+          SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$URL" ] || [ -z "$SECRET" ]; then
+            echo "BACKUP_CRON_URL or CRON_SECRET is not set in repository secrets."
+            exit 1
+          fi
+
+          # --fail-with-body so a non-2xx fails the job AND shows why.
+          response=$(curl --silent --show-error --fail-with-body \
+            --max-time 300 \
+            --request POST \
+            --header "Authorization: Bearer $SECRET" \
+            "$URL")
+
+          echo "$response"
+
+          # The endpoint answers 200 with {"ok":false} only if something in the
+          # app went wrong after auth; treat that as a failure too.
+          case "$response" in
+            *'"ok":true'*) echo "Sync OK" ;;
+            *) echo "Sync reported a failure"; exit 1 ;;
+          esac
