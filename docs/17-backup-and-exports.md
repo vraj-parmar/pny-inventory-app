@@ -71,6 +71,44 @@ contact export.
 Also excluded: the audit log (owner-only, exported separately) and any internal ids.
 The Sheet uses SIDs and item codes — the identifiers a human can act on.
 
+### The desk tabs (degraded mode)
+
+Three tabs the mirror **creates once and then never touches**:
+
+| Tab | What it is for |
+|---|---|
+| `DESK ENTRY` | One row per movement: SID, item code, quantity, OUT or IN, condition. Name and item name fill themselves in and warn on an unknown SID or code |
+| `LIVE STOCK` | Shelf count at the last sync, minus what has gone out, plus what has come back |
+| `CHECK A PERSON` | Type an SID, see what they still hold |
+
+This is how the desk keeps working when the app does not, replacing "write it
+on paper". Everything else in the file is rewritten wholesale every sync, so a
+formula or a typed row on a mirror tab survives only until the next run — these
+sit outside that and read the mirror's tabs as reference data.
+
+**Create once, never overwrite** is the contract. The cost is that editing a
+formula here does not reach a spreadsheet that already has the tab: delete the
+tab and the next sync rebuilds it.
+
+Three things learned by typing into it rather than by reading the formulas:
+
+- **SIDs must be plain text.** Typed into an "automatic" cell, `99338` becomes a
+  number and matches nothing, because the app's SIDs are text — leading zeros
+  are significant. Input cells are forced to TEXT and lookup keys wrapped in
+  `TO_TEXT`.
+- **The auto-filling columns need protecting.** Tabbing across a row types
+  straight over the formula and kills the lookup for every row below. They are
+  warning-protected, never locked — a hard lock would stop the desk dead when
+  somebody genuinely needs to override.
+- **Row offsets fail silently.** A table whose self-references are off by one
+  still renders; it just reports the row below's numbers. It told us somebody
+  who had taken three items owed none.
+
+What it deliberately cannot do, stated on `START HERE` so it is read before it
+matters: no cap on returning more than was taken, no protection against two
+desks lending the same last unit, and no end-of-day verification — returns count
+back onto the shelf immediately, which the app would not do until verified.
+
 ### Formatting
 
 The mirror is not a data dump — it is the screen a volunteer uses when the app
