@@ -219,11 +219,17 @@ export function deskTabs(): FormulaTab[] {
 
   const personRows: CellValue[][] = [];
   for (let i = 0; i < 300; i++) {
-    const row = i + 6;
+    /**
+     * Placed at sheet row 5 onwards: the header is row 1, then name, blank and
+     * the table's own header. Getting this offset wrong is silent — the row
+     * still renders, it just computes using the row BELOW it, so every number
+     * is somebody else's. It read zero for a person who had taken three.
+     */
+    const row = i + 5;
     const code = `$A${row}`;
     personRows.push([
-      `=IFERROR('${TAB.onTheShelf}'!B${row - 4},"")`,
-      `=IFERROR('${TAB.onTheShelf}'!C${row - 4},"")`,
+      `=IFERROR('${TAB.onTheShelf}'!B${row - 3},"")`,
+      `=IFERROR('${TAB.onTheShelf}'!C${row - 3},"")`,
       `=IF(${code}="","",SUMIFS('${TAB.whoHasWhat}'!$F:$F,'${TAB.whoHasWhat}'!$A:$A,TO_TEXT($B$1),'${TAB.whoHasWhat}'!$D:$D,${code}))`,
       `=IF(${code}="","",SUMIFS('${TAB.deskEntry}'!$F:$F,'${TAB.deskEntry}'!$B:$B,TO_TEXT($B$1),'${TAB.deskEntry}'!$D:$D,${code},'${TAB.deskEntry}'!$G:$G,"OUT"))`,
       `=IF(${code}="","",SUMIFS('${TAB.deskEntry}'!$F:$F,'${TAB.deskEntry}'!$B:$B,TO_TEXT($B$1),'${TAB.deskEntry}'!$D:$D,${code},'${TAB.deskEntry}'!$G:$G,"IN"))`,
