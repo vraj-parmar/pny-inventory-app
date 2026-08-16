@@ -1,5 +1,5 @@
-import type { CellValue, SheetTab } from "@/lib/google-sheets";
-import { SheetsError, writeTabs } from "@/lib/google-sheets";
+import type { CellValue, FormulaTab, SheetTab } from "@/lib/google-sheets";
+import { SheetsError, ensureFormulaTabs, writeTabs } from "@/lib/google-sheets";
 import { writeAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { today as todayInParis } from "@/lib/dates";
@@ -131,6 +131,17 @@ export const TAB = {
   groups: "Groups",
   damage: "Damage & loss",
   meta: "Meta",
+
+  /**
+   * THE DESK TABS. Created once, then never touched by a sync.
+   *
+   * These are where a volunteer works when the app is unavailable. Everything
+   * else in this file is read-only reference data; this is the part somebody
+   * types into, so it must survive the mirror rather than be rebuilt by it.
+   */
+  deskEntry: "DESK ENTRY",
+  liveStock: "LIVE STOCK",
+  checkPerson: "CHECK A PERSON",
 } as const;
 
 /**
@@ -142,6 +153,11 @@ export const TAB = {
  */
 export const MANAGED_TAB_ORDER: readonly string[] = [
   TAB.start,
+  // The desk tabs sit second, third and fourth: when the app is down these are
+  // what people need, and a tab nobody can find is a tab nobody uses.
+  TAB.deskEntry,
+  TAB.liveStock,
+  TAB.checkPerson,
   TAB.whoHasWhat,
   TAB.onTheShelf,
   TAB.whoIsWho,
@@ -151,6 +167,132 @@ export const MANAGED_TAB_ORDER: readonly string[] = [
   TAB.damage,
   TAB.meta,
 ];
+
+/** How many formula rows to lay down. 500 movements is a very busy day. */
+const DESK_ROWS = 500;
+
+/**
+ * The desk tabs (created once, never overwritten).
+ *
+ * Formulas are written per row rather than as clever ARRAYFORMULA one-liners.
+ * There are 85 items and a few hundred movements, so the cost is nothing, and a
+ * volunteer — or whoever is debugging at 9am — can read a single cell and see
+ * exactly what it does. That readability is worth more here than elegance.
+ */
+export function deskTabs(): FormulaTab[] {
+  const entryRows: CellValue[][] = [];
+  for (let i = 0; i < DESK_ROWS; i++) {
+    const row = i + 2;
+    entryRows.push([
+      "",
+      "",
+      // Names and item descriptions fill themselves in, and say so loudly when
+      // the SID or code is not recognised — the app hard-blocks an unknown SID,
+      // so the fallback must at least warn.
+      `=IF($B${row}="","",IFERROR(VLOOKUP($B${row},'${TAB.whoIsWho}'!$A:$B,2,FALSE),"⚠ SID not in directory"))`,
+      "",
+      `=IF($D${row}="","",IFERROR(VLOOKUP($D${row},'${TAB.onTheShelf}'!$B:$C,2,FALSE),"⚠ item code not found"))`,
+      "",
+      "",
+      "",
+      "",
+      "",
+    ]);
+  }
+
+  const stockRows: CellValue[][] = [];
+  for (let i = 0; i < 300; i++) {
+    const row = i + 2;
+    const code = `$A${row}`;
+    const sumif = (extra: string) =>
+      `SUMIFS('${TAB.deskEntry}'!$F:$F,'${TAB.deskEntry}'!$D:$D,${code}${extra})`;
+    stockRows.push([
+      `=IFERROR('${TAB.onTheShelf}'!B${row},"")`,
+      `=IFERROR('${TAB.onTheShelf}'!C${row},"")`,
+      `=IF(${code}="","",IFERROR('${TAB.onTheShelf}'!E${row},""))`,
+      `=IF(${code}="","",${sumif(`,'${TAB.deskEntry}'!$G:$G,"OUT"`)})`,
+      `=IF(${code}="","",${sumif(`,'${TAB.deskEntry}'!$G:$G,"IN",'${TAB.deskEntry}'!$H:$H,"Good"`)})`,
+      `=IF(${code}="","",${sumif(`,'${TAB.deskEntry}'!$G:$G,"IN",'${TAB.deskEntry}'!$H:$H,"Damaged"`)}+${sumif(`,'${TAB.deskEntry}'!$G:$G,"IN",'${TAB.deskEntry}'!$H:$H,"Lost"`)})`,
+      `=IF(${code}="","",C${row}-D${row}+E${row})`,
+    ]);
+  }
+
+  const personRows: CellValue[][] = [];
+  for (let i = 0; i < 300; i++) {
+    const row = i + 6;
+    const code = `$A${row}`;
+    personRows.push([
+      `=IFERROR('${TAB.onTheShelf}'!B${row - 4},"")`,
+      `=IFERROR('${TAB.onTheShelf}'!C${row - 4},"")`,
+      `=IF(${code}="","",SUMIFS('${TAB.whoHasWhat}'!$F:$F,'${TAB.whoHasWhat}'!$A:$A,$B$1,'${TAB.whoHasWhat}'!$D:$D,${code}))`,
+      `=IF(${code}="","",SUMIFS('${TAB.deskEntry}'!$F:$F,'${TAB.deskEntry}'!$B:$B,$B$1,'${TAB.deskEntry}'!$D:$D,${code},'${TAB.deskEntry}'!$G:$G,"OUT"))`,
+      `=IF(${code}="","",SUMIFS('${TAB.deskEntry}'!$F:$F,'${TAB.deskEntry}'!$B:$B,$B$1,'${TAB.deskEntry}'!$D:$D,${code},'${TAB.deskEntry}'!$G:$G,"IN"))`,
+      `=IF(${code}="","",C${row}+D${row}-E${row})`,
+    ]);
+  }
+
+  return [
+    {
+      name: TAB.deskEntry,
+      columns: [
+        "When", "SID", "Name (fills itself in)", "Item code",
+        "Item (fills itself in)", "Quantity", "Out or In", "Condition",
+        "Volunteer", "Entered into the app?",
+      ],
+      rows: entryRows,
+      validations: [
+        { columnIndex: 6, values: ["OUT", "IN"] },
+        { columnIndex: 7, values: ["Good", "Damaged", "Lost"] },
+        { columnIndex: 9, values: ["No", "Yes"] },
+      ],
+      widths: [
+        { columnIndex: 2, pixels: 190 },
+        { columnIndex: 4, pixels: 240 },
+        { columnIndex: 9, pixels: 165 },
+      ],
+    },
+    {
+      name: TAB.liveStock,
+      columns: [
+        "Item code", "Item", "On shelf at last sync", "Taken out since",
+        "Brought back since", "Damaged or lost since", "ON SHELF NOW",
+      ],
+      rows: stockRows,
+      widths: [
+        { columnIndex: 1, pixels: 240 },
+        { columnIndex: 2, pixels: 150 },
+        { columnIndex: 6, pixels: 130 },
+      ],
+    },
+    {
+      name: TAB.checkPerson,
+      columns: ["Type an SID here →", "", "", "", "", ""],
+      rows: [
+        // B1 is the input; B2 resolves the name so the volunteer can read it
+        // back before handing anything over.
+        [
+          "Their name",
+          `=IF($B$1="","",IFERROR(VLOOKUP($B$1,'${TAB.whoIsWho}'!$A:$B,2,FALSE),"⚠ SID not in directory"))`,
+          "", "", "", "",
+        ],
+        ["", "", "", "", "", ""],
+        [
+          "Item code", "Item", "Owed at last sync", "Taken since",
+          "Brought back since", "STILL OWES NOW",
+        ],
+        ...personRows,
+      ],
+      widths: [
+        { columnIndex: 0, pixels: 150 },
+        { columnIndex: 1, pixels: 240 },
+        { columnIndex: 5, pixels: 130 },
+      ],
+      // B1 is where the SID is typed; row 4 is the table's own header.
+      inputCells: [{ row: 0, column: 1 }],
+      boldRows: [3],
+    },
+  ];
+}
 
 /**
  * The cover tab.
@@ -176,17 +318,15 @@ function startTab(syncedAt: Date): SheetTab {
       ["Refreshes", "Every 15 minutes while the app is running"],
       ["", ""],
       ["IF THE APP IS DOWN", ""],
-      ["1", `Find who has what on the "${TAB.whoHasWhat}" tab. Use the filter on the SID column.`],
-      ["2", `Check what should be on the shelf on "${TAB.onTheShelf}". It is in walking order: rack, then row, then box.`],
-      ["3", `Confirm who someone is on "${TAB.whoIsWho}".`],
-      ["4", "Record new check-outs and returns ON PAPER. Do not type them here."],
-      ["5", "When the app is back, re-enter the paper records, then run Reconciliation from the Admin screen."],
+      ["1", `Type what happens on the "${TAB.deskEntry}" tab — one row per item going out or coming back. Names and item names fill themselves in.`],
+      ["2", `"${TAB.liveStock}" then shows what is left on the shelf, updating as you type.`],
+      ["3", `To check what somebody already has, put their SID in the yellow box on "${TAB.checkPerson}".`],
+      ["4", `Only the ${TAB.deskEntry} tab is yours to type in. Every other tab is overwritten automatically and anything typed there is lost.`],
+      ["5", "When the app is back, type the rows into it, tick \"Entered into the app?\" as you go, then run Reconciliation from the Admin screen."],
       ["", ""],
-      ["THINGS TO KNOW", ""],
-      ["This is a copy", "Anything you type in this file is ignored. It is overwritten on the next sync and never read back into the app."],
-      ["No phone numbers", "Deliberately. Use the app's Show number button, which records who looked; or ask the owner for the contact export."],
-      ["Quantities", 'Every figure is "still owed" — what someone genuinely has left to hand back. It is never the gross amount they ever took.'],
-      ["Red rows", "Overdue. The due date has passed and the items are still out."],
+      ["WHAT THIS CANNOT DO", ""],
+      ["No double-checking", "The app stops someone returning more than they took, and stops two desks lending the same last item. A spreadsheet cannot. Check the numbers look sensible before handing anything over."],
+      ["End-of-day checks", "Skipped while running this way. Returns count as back on the shelf immediately, which the app would not do until the count is verified."],
       ["", ""],
       ["IF THIS FILE IS ALSO UNAVAILABLE", ""],
       ["Excel copy", "Admin → Exports → Full backup workbook. Take one before the event and keep it offline."],
@@ -603,6 +743,14 @@ export async function runBackup(): Promise<BackupResult> {
     // Every tab the mirror owns, so a skipped one is never mistaken for a stray.
     await writeTabs(spreadsheetId, [...tabs, meta], MANAGED_TAB_ORDER);
 
+    /**
+     * Seeded AFTER the mirror tabs, and only when absent.
+     *
+     * They reference WHO IS WHO and ON THE SHELF by name, so those must exist
+     * first or every formula lands as #REF! on a brand-new spreadsheet.
+     */
+    const seeded = await ensureFormulaTabs(spreadsheetId, deskTabs());
+
     const result: BackupResult = {
       tabs: tabs.map((tab) => ({ name: tab.name, rows: tab.rows.length })),
       durationMs: Date.now() - started,
@@ -617,6 +765,7 @@ export async function runBackup(): Promise<BackupResult> {
         tabs: result.tabs,
         durationMs: result.durationMs,
         skippedPeople: result.skippedPeople,
+        ...(seeded.length > 0 ? { seededDeskTabs: seeded } : {}),
         // Carried forward so the next run can tell whether the directory moved.
         peopleSignature: signature,
       },

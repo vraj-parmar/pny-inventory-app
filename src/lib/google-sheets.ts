@@ -142,6 +142,27 @@ export interface SheetTab {
   prose?: boolean;
 }
 
+/**
+ * A tab of formulas that the mirror creates ONCE and then never touches.
+ *
+ * The desk tabs are the humans'. The mirror rewrites its own tabs wholesale
+ * every sync, so anything typed or computed on one is destroyed — these exist
+ * outside that, and read the mirror's tabs as reference data.
+ */
+export interface FormulaTab {
+  name: string;
+  columns: string[];
+  /** Written once, with USER_ENTERED so formulas are formulas. */
+  rows: CellValue[][];
+  /** Dropdowns, applied from row 2 down. */
+  validations?: Array<{ columnIndex: number; values: string[] }>;
+  widths?: Array<{ columnIndex: number; pixels: number }>;
+  /** Cells a human types into. Rendered as an obvious input, not as chrome. */
+  inputCells?: Array<{ row: number; column: number }>;
+  /** Zero-based rows to embolden — sub-headers inside the body. */
+  boldRows?: number[];
+}
+
 async function call(
   token: string,
   path: string,
@@ -536,4 +557,191 @@ function columnLetter(index: number): string {
     n = Math.floor(n / 26) - 1;
   }
   return result;
+}
+
+/**
+ * Creates the desk tabs if they are absent, and otherwise leaves them entirely
+ * alone.
+ *
+ * "Create once, never overwrite" is the whole contract. A volunteer's typing
+ * survives every sync; the cost is that changing a formula here does not reach
+ * a spreadsheet that already has the tab — rename it, or delete the tab and let
+ * the next sync rebuild it.
+ */
+export async function ensureFormulaTabs(
+  spreadsheetId: string,
+  specs: FormulaTab[],
+): Promise<string[]> {
+  const token = await getAccessToken();
+
+  const meta = (await call(token, spreadsheetId)) as {
+    sheets?: Array<{ properties?: { title?: string; sheetId?: number } }>;
+  };
+  const existing = new Set(
+    (meta.sheets ?? []).map((sheet) => sheet.properties?.title).filter(Boolean),
+  );
+
+  const missing = specs.filter((spec) => !existing.has(spec.name));
+  if (missing.length === 0) return [];
+
+  await call(token, `${spreadsheetId}:batchUpdate`, {
+    method: "POST",
+    body: JSON.stringify({
+      requests: missing.map((spec) => ({
+        addSheet: {
+          properties: {
+            title: spec.name,
+            gridProperties: {
+              rowCount: Math.max(spec.rows.length + 50, 200),
+              columnCount: Math.max(spec.columns.length, 2),
+            },
+          },
+        },
+      })),
+    }),
+  });
+
+  // Re-read to get the new sheet ids.
+  const after = (await call(token, spreadsheetId)) as {
+    sheets?: Array<{ properties?: { title?: string; sheetId?: number } }>;
+  };
+  const idByTitle = new Map(
+    (after.sheets ?? []).map((sheet) => [sheet.properties?.title, sheet.properties?.sheetId]),
+  );
+
+  for (const spec of missing) {
+    await call(token, `${spreadsheetId}/values:batchUpdate`, {
+      method: "POST",
+      body: JSON.stringify({
+        // USER_ENTERED, not RAW: RAW would store "=SUMIFS(...)" as literal text.
+        valueInputOption: "USER_ENTERED",
+        data: [
+          { range: range(spec.name, "A1"), values: [spec.columns, ...spec.rows] },
+        ],
+      }),
+    });
+  }
+
+  const requests: unknown[] = [];
+  for (const spec of missing) {
+    const sheetId = idByTitle.get(spec.name);
+    if (sheetId === undefined) continue;
+
+    requests.push({
+      updateSheetProperties: {
+        properties: { sheetId, gridProperties: { frozenRowCount: 1 } },
+        fields: "gridProperties.frozenRowCount",
+      },
+    });
+
+    requests.push({
+      repeatCell: {
+        range: { sheetId, startRowIndex: 0, endRowIndex: 1 },
+        cell: {
+          userEnteredFormat: {
+            backgroundColor: { red: 0.11, green: 0.35, blue: 0.24 },
+            textFormat: { bold: true, foregroundColor: { red: 1, green: 1, blue: 1 } },
+            verticalAlignment: "MIDDLE",
+            wrapStrategy: "WRAP",
+          },
+        },
+        fields:
+          "userEnteredFormat(backgroundColor,textFormat,verticalAlignment,wrapStrategy)",
+      },
+    });
+
+    for (const validation of spec.validations ?? []) {
+      requests.push({
+        setDataValidation: {
+          range: {
+            sheetId,
+            startRowIndex: 1,
+            startColumnIndex: validation.columnIndex,
+            endColumnIndex: validation.columnIndex + 1,
+          },
+          rule: {
+            condition: {
+              type: "ONE_OF_LIST",
+              values: validation.values.map((value) => ({ userEnteredValue: value })),
+            },
+            showCustomUi: true,
+            // Not strict: a typo must never block the desk mid-queue. It shows
+            // a warning triangle and the row still records.
+            strict: false,
+          },
+        },
+      });
+    }
+
+    for (const cell of spec.inputCells ?? []) {
+      // Yellow and outlined. An input cell that inherits the header's dark fill
+      // is one you cannot read while typing into it.
+      requests.push({
+        repeatCell: {
+          range: {
+            sheetId,
+            startRowIndex: cell.row,
+            endRowIndex: cell.row + 1,
+            startColumnIndex: cell.column,
+            endColumnIndex: cell.column + 1,
+          },
+          cell: {
+            userEnteredFormat: {
+              backgroundColor: { red: 1, green: 0.95, blue: 0.7 },
+              textFormat: {
+                bold: true,
+                foregroundColor: { red: 0.1, green: 0.1, blue: 0.1 },
+              },
+              borders: {
+                top: { style: "SOLID_MEDIUM" },
+                bottom: { style: "SOLID_MEDIUM" },
+                left: { style: "SOLID_MEDIUM" },
+                right: { style: "SOLID_MEDIUM" },
+              },
+            },
+          },
+          fields: "userEnteredFormat(backgroundColor,textFormat,borders)",
+        },
+      });
+    }
+
+    for (const row of spec.boldRows ?? []) {
+      requests.push({
+        repeatCell: {
+          range: { sheetId, startRowIndex: row, endRowIndex: row + 1 },
+          cell: {
+            userEnteredFormat: {
+              textFormat: { bold: true },
+              backgroundColor: { red: 0.93, green: 0.95, blue: 0.94 },
+            },
+          },
+          fields: "userEnteredFormat(textFormat,backgroundColor)",
+        },
+      });
+    }
+
+    for (const width of spec.widths ?? []) {
+      requests.push({
+        updateDimensionProperties: {
+          range: {
+            sheetId,
+            dimension: "COLUMNS",
+            startIndex: width.columnIndex,
+            endIndex: width.columnIndex + 1,
+          },
+          properties: { pixelSize: width.pixels },
+          fields: "pixelSize",
+        },
+      });
+    }
+  }
+
+  if (requests.length > 0) {
+    await call(token, `${spreadsheetId}:batchUpdate`, {
+      method: "POST",
+      body: JSON.stringify({ requests }),
+    });
+  }
+
+  return missing.map((spec) => spec.name);
 }
