@@ -258,6 +258,57 @@ export async function writeTabs(
   });
 
   /**
+   * Grow each tab's grid to fit before writing a single cell.
+   *
+   * A new Google Sheet is 1000 rows by 26 columns, and `values.update` does NOT
+   * auto-expand the way `append` does — writing at row 5001 fails outright with
+   * "exceeds grid limits". The directory is ~49,000 rows, so this is not an
+   * edge case, it is every production sync.
+   *
+   * Sized down as well as up: a tab that held 49,000 rows and now holds 200
+   * should not keep 48,800 empty ones, which look like data that failed to
+   * load.
+   *
+   * Runs AFTER the clear, not before. The clear sweeps A:ZZ to catch columns a
+   * previous layout used; issuing that against a grid already narrowed to nine
+   * columns is the same "exceeds grid limits" error in a different coat.
+   */
+  const sized = (await call(token, spreadsheetId)) as {
+    sheets?: Array<{ properties?: { title?: string; sheetId?: number } }>;
+  };
+  const idByTitle = new Map(
+    (sized.sheets ?? []).map((sheet) => [sheet.properties?.title, sheet.properties?.sheetId]),
+  );
+
+  const resizes = tabs
+    .map((tab) => {
+      const sheetId = idByTitle.get(tab.name);
+      if (sheetId === undefined) return null;
+      return {
+        updateSheetProperties: {
+          properties: {
+            sheetId,
+            gridProperties: {
+              // +1 for the header, then headroom so a small growth between
+              // runs does not need a resize of its own.
+              rowCount: Math.max(tab.rows.length + 50, 100),
+              columnCount: Math.max(tab.columns.length, 2),
+            },
+          },
+          fields: "gridProperties.rowCount,gridProperties.columnCount",
+        },
+      };
+    })
+    .filter((request) => request !== null);
+
+  if (resizes.length > 0) {
+    await call(token, `${spreadsheetId}:batchUpdate`, {
+      method: "POST",
+      body: JSON.stringify({ requests: resizes }),
+    });
+  }
+
+  /**
    * Written in chunks of whole tabs, and long tabs split further.
    *
    * The directory is ~49,000 rows on its own. One request carrying every tab
