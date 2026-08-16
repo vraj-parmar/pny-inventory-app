@@ -140,6 +140,24 @@ the workflow. On a Pro plan, delete the workflow and restore the `*/15` schedule
 13. Run receiving for arrived stock so items have locations.
 14. Walk one full cycle end to end on a phone: check-out → check-in → EoD → overdue.
 
+### Locations are assigned at receiving, not at import
+
+The catalogue file's `Rack No.`, `Row` and `Box No.` columns are **empty** — all
+85 items imported with no location, which is correct. Stock is placed when it
+physically arrives, through the receiving screen.
+
+Until that happens the app says "Not placed yet" and the backup Sheet says the
+same. It can tell you how many of something exist, but not where to walk.
+**Receiving is therefore a prerequisite for the tent opening**, not an
+afterthought.
+
+> The same file carries a `Location` column holding
+> `="Aisle "&F&"  ·  Row "&G&"  ·  Box "&H`, whose cached value is
+> `"Aisle   ·  Row   ·  Box "` — a composed string built from three empty cells.
+> It looks exactly like a location and means nothing. The import reads the three
+> columns and ignores it, which is invariant 24 earning its place: a v1 sheet
+> formula of precisely this shape went stale and lied about 76 rows.
+
 ### Before the event
 
 - [ ] Every volunteer can sign in **on their own phone**

@@ -186,9 +186,27 @@ settled policy rather than assumptions.
 
 | ID | Question | Needed by |
 |---|---|---|
-| Q-01 | Exact event dates, including **which day is PNY**. Owner's estimate: **early September 2026**, to be confirmed. Until then the app reads dates from `AppSetting`, so no date is hardcoded and confirming later is a settings change, not a deploy. **Ask again in week 2.** | Week 2 |
+| Q-01 | Event start and end dates. **PNY day confirmed by the owner on 2026-08-16: Saturday 5 September 2026.** The surrounding event dates are still to come. | Open |
 | Q-02 | The full role roster — email, role and gender scope per person. Owner confirmed as `owner@example.com`; the rest to follow. | Week 1 (end) |
 | Q-04 | Should a damaged item be attributable to the person who returned it, for follow-up? The data is already recorded; this is about whether it is surfaced and chased. | Week 2 |
+
+> **Correction.** An earlier version of Q-01 said the app "reads dates from
+> `AppSetting`, so confirming later is a settings change, not a deploy". There is
+> no `AppSetting` model and nothing in the code reads an event date. The claim
+> was aspirational and is withdrawn.
+>
+> Nothing depends on it. "Today" is computed per request from the server clock in
+> Europe/Paris ([docs/16](16-architecture.md)), due dates are chosen per
+> check-out at the desk, and a group is detected from its lead's SID rather than
+> from the date — so PNY day works on whatever day it falls. The owner decided on
+> 2026-08-16 not to build event-date settings, on the grounds that nothing is
+> broken without them.
+
+### Resolved — owner, 2026-08-16
+
+| ID | Question | Decision |
+|---|---|---|
+| Q-01 (part) | Which day is PNY? | **Saturday 5 September 2026.** No code change needed — group detection is by lead SID, not by date |
 
 ### Resolved — owner, 2026-08-09
 
