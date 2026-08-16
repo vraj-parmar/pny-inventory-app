@@ -104,6 +104,22 @@ Three things learned by typing into it rather than by reading the formulas:
   still renders; it just reports the row below's numbers. It told us somebody
   who had taken three items owed none.
 
+`scripts/verify-backup-sheet.mjs` exercises all of this against a real
+spreadsheet and asserts the **computed** numbers. Run it after changing
+`deskTabs()` and once before the event — every bug these tabs have had was
+invisible in the formula text and obvious the moment a movement was typed in.
+
+### What the volunteers see
+
+Only five tabs are visible: `START HERE`, `DESK ENTRY`, `LIVE STOCK`,
+`CHECK A PERSON` and `Groups`. The rest are hidden — still written, still
+correct, still what the desk formulas read from. `LIVE STOCK` carries the item's
+location so there is no reason to open `ON THE SHELF` at all.
+
+Hiding happens when a tab is first created and is never re-asserted: it is a
+decluttering default, not a rule, and unhiding something to look it up should
+not be undone ten minutes later.
+
 What it deliberately cannot do, stated on `START HERE` so it is read before it
 matters: no cap on returning more than was taken, no protection against two
 desks lending the same last unit, and no end-of-day verification — returns count
