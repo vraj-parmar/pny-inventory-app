@@ -310,9 +310,17 @@ describe("the cover tab", () => {
     // Somebody opens this because something has gone wrong — the worst moment
     // to be working out how it is meant to be used.
     expect(text).toContain("Last synced");
-    expect(text).toContain("ON PAPER");
-    expect(text.toLowerCase()).toContain("never read back");
-    // The single most likely misunderstanding, stated outright.
+
+    // It must point at the tab people can actually type in, and name the rule
+    // that stopped the first attempt: everything else is overwritten.
+    expect(text).toContain("DESK ENTRY");
+    expect(text).toContain("overwritten");
+
+    // The limits of a spreadsheet, stated where somebody will see them BEFORE
+    // relying on it rather than after.
+    expect(text).toContain("WHAT THIS CANNOT DO");
+
+    // The single most likely misunderstanding about the data, stated outright.
     expect(text).toContain("No phone numbers");
   });
 });
