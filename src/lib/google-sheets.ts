@@ -161,6 +161,16 @@ export interface FormulaTab {
   inputCells?: Array<{ row: number; column: number }>;
   /** Zero-based rows to embolden — sub-headers inside the body. */
   boldRows?: number[];
+  /**
+   * Columns forced to PLAIN TEXT.
+   *
+   * SIDs are text in the app — leading zeros are significant. Left as
+   * "automatic", Google stores a typed 99338 as a NUMBER, and then every
+   * VLOOKUP and SUMIFS against the text SIDs silently fails to match.
+   */
+  textColumns?: number[];
+  /** Columns holding formulas, protected with a warning so they survive. */
+  protectedColumns?: Array<{ columnIndex: number; description: string }>;
 }
 
 async function call(
@@ -710,9 +720,13 @@ export async function ensureFormulaTabs(
                 left: { style: "SOLID_MEDIUM" },
                 right: { style: "SOLID_MEDIUM" },
               },
+              // Text, always. Every input cell here takes an identifier — an
+              // SID or an item code — and a numeric-looking one stored as a
+              // number matches nothing on lookup.
+              numberFormat: { type: "TEXT" },
             },
           },
-          fields: "userEnteredFormat(backgroundColor,textFormat,borders)",
+          fields: "userEnteredFormat(backgroundColor,textFormat,borders,numberFormat)",
         },
       });
     }
@@ -728,6 +742,44 @@ export async function ensureFormulaTabs(
             },
           },
           fields: "userEnteredFormat(textFormat,backgroundColor)",
+        },
+      });
+    }
+
+    for (const column of spec.textColumns ?? []) {
+      requests.push({
+        repeatCell: {
+          range: {
+            sheetId,
+            startRowIndex: 1,
+            startColumnIndex: column,
+            endColumnIndex: column + 1,
+          },
+          cell: { userEnteredFormat: { numberFormat: { type: "TEXT" } } },
+          fields: "userEnteredFormat.numberFormat",
+        },
+      });
+    }
+
+    for (const column of spec.protectedColumns ?? []) {
+      /**
+       * Warning-only, never enforced. A hard lock would stop the desk dead if
+       * somebody genuinely needed to override something mid-queue; a warning
+       * stops the accident — tabbing across the row and typing over a formula —
+       * without ever becoming an obstacle.
+       */
+      requests.push({
+        addProtectedRange: {
+          protectedRange: {
+            range: {
+              sheetId,
+              startRowIndex: 1,
+              startColumnIndex: column.columnIndex,
+              endColumnIndex: column.columnIndex + 1,
+            },
+            description: column.description,
+            warningOnly: true,
+          },
         },
       });
     }

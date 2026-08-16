@@ -189,9 +189,9 @@ export function deskTabs(): FormulaTab[] {
       // Names and item descriptions fill themselves in, and say so loudly when
       // the SID or code is not recognised — the app hard-blocks an unknown SID,
       // so the fallback must at least warn.
-      `=IF($B${row}="","",IFERROR(VLOOKUP($B${row},'${TAB.whoIsWho}'!$A:$B,2,FALSE),"⚠ SID not in directory"))`,
+      `=IF($B${row}="","",IFERROR(VLOOKUP(TO_TEXT($B${row}),'${TAB.whoIsWho}'!$A:$B,2,FALSE),"⚠ SID not in directory"))`,
       "",
-      `=IF($D${row}="","",IFERROR(VLOOKUP($D${row},'${TAB.onTheShelf}'!$B:$C,2,FALSE),"⚠ item code not found"))`,
+      `=IF($D${row}="","",IFERROR(VLOOKUP(TO_TEXT($D${row}),'${TAB.onTheShelf}'!$B:$C,2,FALSE),"⚠ item code not found"))`,
       "",
       "",
       "",
@@ -224,9 +224,9 @@ export function deskTabs(): FormulaTab[] {
     personRows.push([
       `=IFERROR('${TAB.onTheShelf}'!B${row - 4},"")`,
       `=IFERROR('${TAB.onTheShelf}'!C${row - 4},"")`,
-      `=IF(${code}="","",SUMIFS('${TAB.whoHasWhat}'!$F:$F,'${TAB.whoHasWhat}'!$A:$A,$B$1,'${TAB.whoHasWhat}'!$D:$D,${code}))`,
-      `=IF(${code}="","",SUMIFS('${TAB.deskEntry}'!$F:$F,'${TAB.deskEntry}'!$B:$B,$B$1,'${TAB.deskEntry}'!$D:$D,${code},'${TAB.deskEntry}'!$G:$G,"OUT"))`,
-      `=IF(${code}="","",SUMIFS('${TAB.deskEntry}'!$F:$F,'${TAB.deskEntry}'!$B:$B,$B$1,'${TAB.deskEntry}'!$D:$D,${code},'${TAB.deskEntry}'!$G:$G,"IN"))`,
+      `=IF(${code}="","",SUMIFS('${TAB.whoHasWhat}'!$F:$F,'${TAB.whoHasWhat}'!$A:$A,TO_TEXT($B$1),'${TAB.whoHasWhat}'!$D:$D,${code}))`,
+      `=IF(${code}="","",SUMIFS('${TAB.deskEntry}'!$F:$F,'${TAB.deskEntry}'!$B:$B,TO_TEXT($B$1),'${TAB.deskEntry}'!$D:$D,${code},'${TAB.deskEntry}'!$G:$G,"OUT"))`,
+      `=IF(${code}="","",SUMIFS('${TAB.deskEntry}'!$F:$F,'${TAB.deskEntry}'!$B:$B,TO_TEXT($B$1),'${TAB.deskEntry}'!$D:$D,${code},'${TAB.deskEntry}'!$G:$G,"IN"))`,
       `=IF(${code}="","",C${row}+D${row}-E${row})`,
     ]);
   }
@@ -250,6 +250,13 @@ export function deskTabs(): FormulaTab[] {
         { columnIndex: 4, pixels: 240 },
         { columnIndex: 9, pixels: 165 },
       ],
+      // SID and item code are TEXT. A typed 99338 stored as a number matches
+      // nothing, and leading zeros in an SID are significant.
+      textColumns: [1, 3],
+      protectedColumns: [
+        { columnIndex: 2, description: "Fills in from the SID — no need to type here" },
+        { columnIndex: 4, description: "Fills in from the item code — no need to type here" },
+      ],
     },
     {
       name: TAB.liveStock,
@@ -272,7 +279,7 @@ export function deskTabs(): FormulaTab[] {
         // back before handing anything over.
         [
           "Their name",
-          `=IF($B$1="","",IFERROR(VLOOKUP($B$1,'${TAB.whoIsWho}'!$A:$B,2,FALSE),"⚠ SID not in directory"))`,
+          `=IF($B$1="","",IFERROR(VLOOKUP(TO_TEXT($B$1),'${TAB.whoIsWho}'!$A:$B,2,FALSE),"⚠ SID not in directory"))`,
           "", "", "", "",
         ],
         ["", "", "", "", "", ""],
