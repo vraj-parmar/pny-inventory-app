@@ -219,6 +219,14 @@ export async function writeTabs(
    * its own directory, so the set is passed explicitly.
    */
   managedNames: readonly string[] = tabs.map((tab) => tab.name),
+  /**
+   * Tabs to hide when they are FIRST CREATED.
+   *
+   * Applied on creation only, never re-asserted. Hiding is a decluttering
+   * default, not a rule — somebody who deliberately unhides a tab to look
+   * something up should not have it vanish again ten minutes later.
+   */
+  hideOnCreate: ReadonlySet<string> = new Set(),
 ): Promise<void> {
   const token = await getAccessToken();
 
@@ -235,7 +243,12 @@ export async function writeTabs(
       method: "POST",
       body: JSON.stringify({
         requests: missing.map((tab) => ({
-          addSheet: { properties: { title: tab.name } },
+          addSheet: {
+            properties: {
+              title: tab.name,
+              ...(hideOnCreate.has(tab.name) ? { hidden: true } : {}),
+            },
+          },
         })),
       }),
     });

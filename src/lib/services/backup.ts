@@ -151,6 +151,26 @@ export const TAB = {
  * order is a deliberate edit to this line and not a side effect of moving a
  * property around.
  */
+/**
+ * Tabs hidden by default so the file opens on what a volunteer needs.
+ *
+ * They are still written, still correct, and still what the desk tabs read
+ * from — hidden is presentation, not exclusion. Right-click any tab and choose
+ * "Show all" if you want them back.
+ *
+ * `Groups` deliberately stays visible: if the app is down on PNY day, that tab
+ * is a hundred groups' plans and nothing else replaces it.
+ */
+export const HIDDEN_BY_DEFAULT: ReadonlySet<string> = new Set([
+  "WHO HAS WHAT",
+  "ON THE SHELF",
+  "WHO IS WHO",
+  "Today",
+  "Awaiting check",
+  "Damage & loss",
+  "Meta",
+]);
+
 export const MANAGED_TAB_ORDER: readonly string[] = [
   TAB.start,
   // The desk tabs sit second, third and fourth: when the app is down these are
@@ -209,11 +229,15 @@ export function deskTabs(): FormulaTab[] {
     stockRows.push([
       `=IFERROR('${TAB.onTheShelf}'!B${row},"")`,
       `=IFERROR('${TAB.onTheShelf}'!C${row},"")`,
+      // Location lives here so this is the ONLY item tab a volunteer needs —
+      // otherwise they bounce to ON THE SHELF purely to find out where a thing
+      // is, and that tab may as well stay hidden.
+      `=IFERROR('${TAB.onTheShelf}'!A${row},"")`,
       `=IF(${code}="","",IFERROR('${TAB.onTheShelf}'!E${row},""))`,
       `=IF(${code}="","",${sumif(`,'${TAB.deskEntry}'!$G:$G,"OUT"`)})`,
       `=IF(${code}="","",${sumif(`,'${TAB.deskEntry}'!$G:$G,"IN",'${TAB.deskEntry}'!$H:$H,"Good"`)})`,
       `=IF(${code}="","",${sumif(`,'${TAB.deskEntry}'!$G:$G,"IN",'${TAB.deskEntry}'!$H:$H,"Damaged"`)}+${sumif(`,'${TAB.deskEntry}'!$G:$G,"IN",'${TAB.deskEntry}'!$H:$H,"Lost"`)})`,
-      `=IF(${code}="","",C${row}-D${row}+E${row})`,
+      `=IF(${code}="","",D${row}-E${row}+F${row})`,
     ]);
   }
 
@@ -267,14 +291,15 @@ export function deskTabs(): FormulaTab[] {
     {
       name: TAB.liveStock,
       columns: [
-        "Item code", "Item", "On shelf at last sync", "Taken out since",
-        "Brought back since", "Damaged or lost since", "ON SHELF NOW",
+        "Item code", "Item", "Where it lives", "On shelf at last sync",
+        "Taken out since", "Brought back since", "Damaged or lost since",
+        "ON SHELF NOW",
       ],
       rows: stockRows,
       widths: [
         { columnIndex: 1, pixels: 240 },
-        { columnIndex: 2, pixels: 150 },
-        { columnIndex: 6, pixels: 130 },
+        { columnIndex: 2, pixels: 190 },
+        { columnIndex: 7, pixels: 130 },
       ],
     },
     {
@@ -760,7 +785,7 @@ export async function runBackup(): Promise<BackupResult> {
     };
 
     // Every tab the mirror owns, so a skipped one is never mistaken for a stray.
-    await writeTabs(spreadsheetId, [...tabs, meta], MANAGED_TAB_ORDER);
+    await writeTabs(spreadsheetId, [...tabs, meta], MANAGED_TAB_ORDER, HIDDEN_BY_DEFAULT);
 
     /**
      * Seeded AFTER the mirror tabs, and only when absent.
