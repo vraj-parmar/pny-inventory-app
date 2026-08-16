@@ -105,7 +105,31 @@ Roughly in order.
 6. Create the Google Cloud project and an OAuth 2.0 web client.
 7. Add redirect URIs for production, preview and `http://localhost:3000`.
 8. Create a service account for the Sheet mirror; share the backup Sheet with its
-   email as an editor.
+   email as an **editor**. Sharing is the step that is easy to skip and the
+   failure is unhelpful — every write returns 403 without saying why.
+9. Store the key as `GOOGLE_SERVICE_ACCOUNT_JSON`. Base64 of the JSON is
+   accepted and preferred: pasting multi-line JSON into an environment variable
+   UI mangles the newlines often enough to be worth avoiding.
+
+> **`BACKUP_SHEET_ID` must stay EMPTY in local `.env`.** A developer machine runs
+> against the dev database, so pointing it at the production sheet means any
+> local sync silently overwrites the production backup with dev data. Unset, a
+> local run fails loudly instead. Use a throwaway sheet if you need to test.
+
+### Scheduling the mirror
+
+The 15-minute sync runs from the **GitHub Actions workflow**
+`.github/workflows/backup.yml`, not from Vercel Cron.
+
+> Vercel **Hobby accounts allow only daily crons**, and a `*/15` entry in
+> `vercel.json` does not degrade — it is rejected at build time and blocks
+> **every deployment of the project**. This presented as "the git webhook has
+> stopped firing"; the webhook was firing and the build was being refused.
+
+`vercel.json` keeps a daily cron as a backstop in case the workflow is disabled.
+Both paths hit the same endpoint and a sync is a full rewrite, so overlapping
+runs are harmless. Repository secrets `CRON_SECRET` and `BACKUP_CRON_URL` drive
+the workflow. On a Pro plan, delete the workflow and restore the `*/15` schedule.
 
 ### Application
 
@@ -195,9 +219,18 @@ R1–R8 in [04](04-quantity-semantics.md#reconciliation).
 
 ### Backup sync failing
 
+The dashboard shows the last sync and flags consecutive failures. Every run,
+successful or not, writes a `BACKUP_SYNCED` audit row — a silent backup is the
+failure this is designed to make impossible.
+
 1. Check the service account still has editor access to the Sheet.
 2. Check `GOOGLE_SERVICE_ACCOUNT_JSON` and `BACKUP_SHEET_ID`.
-3. Trigger `backup.syncNow` manually.
+3. Trigger it manually — Actions → "Backup mirror" → Run workflow, or
+   `curl -X POST -H "Authorization: Bearer $CRON_SECRET" <url>/api/cron/backup`.
+4. Check the GitHub Actions schedule has not been disabled. GitHub turns
+   scheduled workflows off after 60 days without repository activity, and runs
+   are best-effort and can be late under load — which is why the Sheet states
+   its own sync time rather than letting anyone infer freshness.
 4. If it stays broken, take an on-demand export at least hourly until it is fixed.
    The database is still safe; what is lost is the ability to keep serving if the app
    goes down.
