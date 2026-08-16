@@ -400,7 +400,19 @@ async function formatTabs(
    * stay where it belongs. Skipping this is how "WHO IS WHO" ended up as the
    * last tab after the first sync that left it alone.
    */
-  for (const [position, name] of managedNames.entries()) {
+  /**
+   * Positions come from the managed names that ACTUALLY EXIST, not from their
+   * place in the full list. The desk tabs are seeded after this runs, so on a
+   * first sync the list is longer than the spreadsheet and an absolute index
+   * lands past the end — "The new sheet index is too high". Relative order is
+   * what was wanted anyway.
+   */
+  const present = managedNames.filter((name) => {
+    const sheet = byTitle.get(name);
+    return sheet !== undefined && sheet.id !== undefined;
+  });
+
+  for (const [position, name] of present.entries()) {
     const sheet = byTitle.get(name);
     if (!sheet || sheet.id === undefined) continue;
     requests.push({
