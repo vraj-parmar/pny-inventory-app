@@ -118,18 +118,25 @@ Roughly in order.
 
 ### Scheduling the mirror
 
-The 15-minute sync runs from the **GitHub Actions workflow**
+The 2-hourly sync runs from the **GitHub Actions workflow**
 `.github/workflows/backup.yml`, not from Vercel Cron.
 
-> Vercel **Hobby accounts allow only daily crons**, and a `*/15` entry in
-> `vercel.json` does not degrade — it is rejected at build time and blocks
-> **every deployment of the project**. This presented as "the git webhook has
-> stopped firing"; the webhook was firing and the build was being refused.
+> Vercel **Hobby accounts allow only daily crons**, and a sub-daily entry such as
+> `0 */2 * * *` in `vercel.json` does not degrade — it is rejected at build time
+> and blocks **every deployment of the project**. This presented as "the git
+> webhook has stopped firing"; the webhook was firing and the build was being
+> refused. Two hours is still sub-daily, so the workflow stays where it is.
 
 `vercel.json` keeps a daily cron as a backstop in case the workflow is disabled.
 Both paths hit the same endpoint and a sync is a full rewrite, so overlapping
 runs are harmless. Repository secrets `CRON_SECRET` and `BACKUP_CRON_URL` drive
-the workflow. On a Pro plan, delete the workflow and restore the `*/15` schedule.
+the workflow. On a Pro plan, delete the workflow and move the `0 */2` schedule
+into `vercel.json`.
+
+The dashboard calls the backup "behind" once the last successful run is more than
+**5 hours** old — two missed runs plus a margin, because GitHub schedules on a
+best-effort basis and routinely runs late. Change the cadence and that threshold
+moves with it, or the warning either never fires or cries wolf.
 
 ### Application
 

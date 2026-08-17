@@ -187,8 +187,8 @@ This is where a careful policy most easily leaks, so the rule is explicit:
 
 The scheduled Sheet mirror deliberately excludes phone numbers. It is a backup for
 *running the desk* — which needs people, items, locations and outstanding loans, none
-of which is a phone number. Mirroring contact details every fifteen minutes into a
-spreadsheet would quietly undo the entire reveal-on-request policy, since a
+of which is a phone number. Mirroring contact details into a spreadsheet on a
+schedule would quietly undo the entire reveal-on-request policy, since a
 spreadsheet has no concept of an audited read.
 
 Chasing overdue returns needs numbers, so the overdue screen offers the same audited

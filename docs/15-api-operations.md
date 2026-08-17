@@ -225,7 +225,7 @@ Reading the audit log is itself audited. There is no unlogged path to it.
 | Route | Auth | Purpose |
 |---|---|---|
 | `GET /api/health` | none | Liveness and database reachability |
-| `POST /api/cron/backup` | cron secret | 15-minute Sheet mirror |
+| `POST /api/cron/backup` | cron secret | 2-hourly Sheet mirror |
 | `POST /api/cron/reconcile` | cron secret | Scheduled reconciliation |
 | `GET /api/export/[type]` | session + capability | File download |
 | `/api/auth/*` | — | Auth.js |

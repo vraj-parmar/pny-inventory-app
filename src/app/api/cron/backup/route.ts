@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { runBackup } from "@/lib/services/backup";
 
 /**
- * The 15-minute Sheet mirror (FR-113).
+ * The 2-hourly Sheet mirror (FR-113).
  *
  * Authenticated by `CRON_SECRET`, not by a session — there is no user here.
  * Vercel Cron sends the secret as a bearer token; the manual trigger in the
