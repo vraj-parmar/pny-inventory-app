@@ -28,12 +28,33 @@ standing at a desk with a queue. Two mechanisms, addressing different failures:
 
 ## The Google Sheet mirror (FR-113)
 
-A scheduled one-way sync, **app → Sheet**, every **2 hours**.
+A one-way sync, **app → Sheet**, run **on demand** from a button.
 
 A Vercel cron job calls `POST /api/cron/backup`, authenticated by `CRON_SECRET`,
 which rewrites each tab from current data via a Google service account. Each run
 writes a `BACKUP_SYNCED` audit row, and the dashboard shows the last successful sync
 time — a backup nobody can see the freshness of is a backup nobody trusts.
+
+### Refreshing it (FR-113)
+
+**There is no schedule.** The mirror is refreshed by an **admin or the owner**
+pressing *Refresh the backup Sheet* on the dashboard, which is gated on
+`backup.runNow`.
+
+> Every automatic run woke the Neon database to read the whole directory. On a
+> two-hourly cadence that was burning compute around the clock to keep a copy
+> fresh that nobody was reading at 3am. The owner traded the cadence for the
+> cost on 2026-08-16.
+
+**The trade, stated plainly:** if nobody presses the button, the fallback is as
+stale as the last press. The dashboard shows the age beside the button and says
+outright that nothing refreshes it on its own. Press it when the tent opens,
+after any busy period, and before closing.
+
+`POST /api/cron/backup` still exists, authenticated by `CRON_SECRET`, so the
+mirror can be fired when the app itself is the suspect. The GitHub workflow
+`.github/workflows/backup.yml` keeps a `workflow_dispatch` trigger for the same
+reason. Neither runs on a timer. Restoring a schedule is one `schedule:` block.
 
 ### Tabs
 

@@ -3,11 +3,15 @@ import { NextResponse } from "next/server";
 import { runBackup } from "@/lib/services/backup";
 
 /**
- * The 2-hourly Sheet mirror (FR-113).
+ * The Sheet mirror endpoint (FR-113).
  *
- * Authenticated by `CRON_SECRET`, not by a session — there is no user here.
- * Vercel Cron sends the secret as a bearer token; the manual trigger in the
- * runbook uses the same header.
+ * NOTHING CALLS THIS ON A SCHEDULE. The routine refresh is a button on the
+ * dashboard; this route survives so the mirror can still be fired when the app
+ * itself is the suspect — from the GitHub workflow, or by hand with curl.
+ *
+ * Authenticated by `CRON_SECRET`, not by a session, because there is no user
+ * here. That is also why it must never become the path the button uses: a
+ * shared secret is not a person, and the audit row would name nobody.
  *
  * `maxDuration` is raised because this writes several thousand rows over the
  * network. The People tab is skipped when the directory has not changed, which

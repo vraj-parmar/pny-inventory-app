@@ -1,25 +1,21 @@
 name: Backup mirror
 
-# The 2-hourly Sheet mirror (FR-113).
+# The Sheet mirror, MANUAL ONLY.
 #
-# WHY THIS IS NOT A VERCEL CRON: Hobby accounts allow only DAILY cron jobs, and
-# a sub-daily entry such as `0 */2 * * *` in vercel.json does not degrade
-# gracefully — it is rejected at build time, so it blocks every deployment of
-# the whole project. That cost us a day of "why is nothing deploying".
+# There is deliberately no schedule. Every automatic run woke the Neon database
+# to read the whole directory, and on a two-hourly cadence that was burning
+# compute around the clock for a copy nobody was reading at 3am. The mirror is
+# now refreshed from a button on the dashboard, by an admin or the owner.
 #
-# So the frequent sync runs from here, and vercel.json keeps a daily cron as a
-# backstop in case this workflow is ever disabled. Both hit the same endpoint,
-# which is idempotent: a full rewrite of every tab.
+# This workflow survives as a second way to fire the same endpoint — useful if
+# the app itself is the thing that is broken. Actions -> "Backup mirror" ->
+# "Run workflow".
 #
-# If the project moves to a Vercel Pro plan, delete this file and put the
-# 0 */2 schedule into vercel.json.
+# THE TRADE: nothing refreshes the Sheet on its own. If nobody presses the
+# button, the fallback is as stale as the last press, and the dashboard says so
+# in as many words. Restoring a schedule is one `schedule:` block here.
 
 on:
-  schedule:
-    # Every 2 hours, on the hour. GitHub runs scheduled workflows on a
-    # best-effort basis and can be late under load, which is why the Sheet states
-    # its own sync time on the START HERE tab rather than implying freshness.
-    - cron: "0 */2 * * *"
   workflow_dispatch:
 
 concurrency:

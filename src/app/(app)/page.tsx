@@ -1,5 +1,6 @@
 import { StatGrid, StatTile } from "@/components/stat-tile";
 import { hasCapability } from "@/lib/capabilities";
+import { RunBackup } from "@/components/run-backup";
 import { getLastBackup } from "@/lib/services/backup";
 import { countCriticalMismatches } from "@/lib/services/reconciliation";
 import { db } from "@/lib/db";
@@ -152,7 +153,12 @@ function ageLabel(minutes: number): string {
 }
 
 /**
- * Freshness of the Sheet mirror.
+ * Freshness of the Sheet mirror, and the button that refreshes it.
+ *
+ * NOTHING REFRESHES THIS ON A SCHEDULE ANY MORE. The cadence was traded away to
+ * stop the mirror waking the database around the clock, which means the copy is
+ * exactly as fresh as the last time somebody pressed the button — so the age is
+ * stated plainly rather than dressed up as a health status.
  *
  * "Never run" is called out as loudly as a failure: the two look identical from
  * the desk, and both mean there is nothing to fall back to.
@@ -167,44 +173,51 @@ function BackupStatus({
       <section className="mt-6 rounded-[--radius-card] border border-warn/30 bg-warn-soft p-4">
         <h2 className="text-sm font-semibold text-warn">Backup has never run</h2>
         <p className="mt-1 text-sm text-ink-soft">
-          The Sheet mirror is not configured yet, so there is nothing to fall
-          back to if the app is unavailable during the event.
+          There is nothing to fall back to if the app is unavailable. Take one
+          now, and again before the tent opens.
         </p>
+        <RunBackup ageMinutes={null} />
       </section>
     );
   }
 
   const failing = backup.consecutiveFailures > 0;
   const ageMinutes = Math.floor((Date.now() - backup.at.getTime()) / 60_000);
-  // Two missed runs at a two-hour cadence, plus an hour of margin: GitHub
-  // schedules on a best-effort basis and is routinely late, so a tighter
-  // threshold cries wolf. Moves with the cron in .github/workflows/backup.yml.
-  const stale = ageMinutes > 300;
+
+  /**
+   * Half a day, not a missed-cron window.
+   *
+   * With no schedule there is no cadence to be behind, so this is a judgement
+   * about how much work could be lost — not evidence that anything is broken.
+   */
+  const old = ageMinutes > 720;
 
   return (
     <section
       className={`mt-6 rounded-[--radius-card] border p-4 ${
         failing
           ? "border-danger/30 bg-danger-soft"
-          : stale
+          : old
             ? "border-warn/30 bg-warn-soft"
             : "border-line bg-surface"
       }`}
     >
       <h2
         className={`text-sm font-semibold ${
-          failing ? "text-danger" : stale ? "text-warn" : "text-ink"
+          failing ? "text-danger" : old ? "text-warn" : "text-ink"
         }`}
       >
         {failing
-          ? `Backup failing — ${backup.consecutiveFailures} run(s) in a row`
-          : stale
-            ? "Backup is behind"
-            : "Backup healthy"}
+          ? `Last backup FAILED — ${backup.consecutiveFailures} attempt(s) in a row`
+          : `Backup Sheet last refreshed ${ageLabel(ageMinutes)}`}
       </h2>
       <p className="mt-1 text-sm text-ink-soft">
-        Last run {ageLabel(ageMinutes)} · {backup.summary}
+        {failing
+          ? backup.summary
+          : "Refreshed only when somebody presses the button — there is no longer a schedule."}
       </p>
+
+      <RunBackup ageMinutes={ageMinutes} />
     </section>
   );
 }

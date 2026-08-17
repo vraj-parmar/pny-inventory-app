@@ -4,6 +4,7 @@ import { writeAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { today as todayInParis } from "@/lib/dates";
 import { ServiceError } from "@/lib/errors";
+import { requireCapability } from "@/lib/service";
 
 /**
  * The Google Sheet mirror (FR-113, docs/17-backup-and-exports.md).
@@ -725,7 +726,16 @@ async function damageLossTab(): Promise<SheetTab> {
  * `BACKUP_SYNCED` row after the fact, and a FAILED run is recorded too —
  * silence is exactly how a dead backup goes unnoticed for a fortnight.
  */
-export async function runBackup(): Promise<BackupResult> {
+export async function runBackup(
+  /**
+   * Who asked for this, when a person did.
+   *
+   * Absent for a scheduled run — a cron is not a user and must not borrow one's
+   * identity. Present for the button, because "who last refreshed the backup,
+   * and when" is the first question asked when the Sheet looks stale.
+   */
+  actor?: { id: string; email: string },
+): Promise<BackupResult> {
   const started = Date.now();
 
   /**
@@ -804,8 +814,10 @@ export async function runBackup(): Promise<BackupResult> {
     await writeAudit(db, {
       action: "BACKUP_SYNCED",
       outcome: "SUCCESS",
-      summary: `Mirrored ${tabs.length} tab(s) to the backup Sheet in ${result.durationMs}ms`,
+      ...(actor ? { actorUserId: actor.id, actorEmail: actor.email } : {}),
+      summary: `${actor ? "Backup run by hand" : "Scheduled backup"} — mirrored ${tabs.length} tab(s) in ${result.durationMs}ms`,
       data: {
+        trigger: actor ? "manual" : "scheduled",
         tabs: result.tabs,
         durationMs: result.durationMs,
         skippedPeople: result.skippedPeople,
@@ -825,14 +837,28 @@ export async function runBackup(): Promise<BackupResult> {
     await writeAudit(db, {
       action: "BACKUP_SYNCED",
       outcome: "FAILURE",
+      ...(actor ? { actorUserId: actor.id, actorEmail: actor.email } : {}),
       summary: `Backup FAILED: ${message}`,
       // The previous signature is not carried forward, so the next successful
       // run rewrites People rather than trusting a sync that never landed.
-      data: { error: message },
+      data: { error: message, trigger: actor ? "manual" : "scheduled" },
     });
 
     throw error;
   }
+}
+
+/**
+ * The button's entry point (FR-113, capability `backup.runNow`).
+ *
+ * `runBackup` itself is deliberately unauthenticated — it is called from a cron
+ * where there is no session, and a scheduled job must not go through a check
+ * meant for a person. This wrapper is the one people reach, and it is where the
+ * capability is enforced: admins and owners, nobody else.
+ */
+export async function runBackupNow(): Promise<BackupResult> {
+  const actor = await requireCapability("backup.runNow");
+  return runBackup({ id: actor.id, email: actor.email });
 }
 
 /** Freshness for the dashboard. A backup nobody can see the age of is not trusted. */
