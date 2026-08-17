@@ -28,7 +28,7 @@ standing at a desk with a queue. Two mechanisms, addressing different failures:
 
 ## The Google Sheet mirror (FR-113)
 
-A scheduled one-way sync, **app → Sheet**, every **15 minutes**.
+A scheduled one-way sync, **app → Sheet**, every **2 hours**.
 
 A Vercel cron job calls `POST /api/cron/backup`, authenticated by `CRON_SECRET`,
 which rewrites each tab from current data via a Google service account. Each run
@@ -62,8 +62,8 @@ single most likely misunderstanding.
 ### What the mirror deliberately excludes
 
 **Phone numbers.** Running the desk needs people, items, locations and outstanding
-loans — not contact details. Mirroring numbers into a spreadsheet every fifteen
-minutes would quietly undo the entire reveal-on-request policy
+loans — not contact details. Mirroring numbers into a spreadsheet on a schedule
+would quietly undo the entire reveal-on-request policy
 ([13](13-audit-and-privacy.md)), because a spreadsheet has no concept of an audited
 read. Chasing overdue returns uses the per-person audited reveal, or the owner-only
 contact export.
@@ -135,7 +135,7 @@ rewrite clears it and because someone will eventually tidy a column by hand.
 
 The `People` tab is rewritten only when the directory has actually changed
 (row count plus latest edit). It is ~49,000 rows; reproducing an identical tab
-every fifteen minutes is the one thing likely to push a run past its function
+on every run is the one thing likely to push a run past its function
 timeout.
 
 ### The Excel twin
@@ -208,8 +208,11 @@ Once downloaded the app cannot recall it. The runbook says so plainly.
 1. Open the backup Sheet. `Meta` shows how fresh it is.
 2. Run the desk from `Outstanding`, `Items` and `People` — record check-outs and
    check-ins on paper or in a scratch tab.
-3. When the app returns, re-enter the paper transactions. The 15-minute window means
-   at most a handful.
+3. When the app returns, re-enter the paper transactions. At a 2-hour cadence the
+   Sheet can be almost two hours behind when the outage starts, so expect a busy
+   morning's worth of rows rather than a handful — and expect some of them to be
+   movements the app already has. `DESK ENTRY` carries an "Entered into the app?"
+   column for exactly this; tick as you go.
 4. Run reconciliation ([04](04-quantity-semantics.md#reconciliation)) and resolve
    anything R1–R8 reports.
 

@@ -1,25 +1,25 @@
 name: Backup mirror
 
-# The 15-minute Sheet mirror (FR-113).
+# The 2-hourly Sheet mirror (FR-113).
 #
 # WHY THIS IS NOT A VERCEL CRON: Hobby accounts allow only DAILY cron jobs, and
-# a `*/15 * * * *` entry in vercel.json does not degrade gracefully — it is
-# rejected at build time, so it blocks every deployment of the whole project.
-# That cost us a day of "why is nothing deploying".
+# a sub-daily entry such as `0 */2 * * *` in vercel.json does not degrade
+# gracefully — it is rejected at build time, so it blocks every deployment of
+# the whole project. That cost us a day of "why is nothing deploying".
 #
 # So the frequent sync runs from here, and vercel.json keeps a daily cron as a
 # backstop in case this workflow is ever disabled. Both hit the same endpoint,
 # which is idempotent: a full rewrite of every tab.
 #
 # If the project moves to a Vercel Pro plan, delete this file and put the
-# */15 schedule back in vercel.json.
+# 0 */2 schedule into vercel.json.
 
 on:
   schedule:
-    # Every 15 minutes. GitHub runs scheduled workflows on a best-effort basis
-    # and can be late under load, which is why the Sheet states its own sync
-    # time on the START HERE tab rather than implying freshness.
-    - cron: "*/15 * * * *"
+    # Every 2 hours, on the hour. GitHub runs scheduled workflows on a
+    # best-effort basis and can be late under load, which is why the Sheet states
+    # its own sync time on the START HERE tab rather than implying freshness.
+    - cron: "0 */2 * * *"
   workflow_dispatch:
 
 concurrency:

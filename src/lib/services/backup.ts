@@ -15,7 +15,7 @@ import { ServiceError } from "@/lib/errors";
  *
  * TWO THINGS IT DELIBERATELY DOES NOT CONTAIN:
  *
- *  - **Phone numbers.** Mirroring them into a spreadsheet every fifteen minutes
+ *  - **Phone numbers.** Mirroring them into a spreadsheet on a schedule
  *    would quietly undo the entire reveal-on-request policy, because a
  *    spreadsheet has no concept of an audited read. Chasing uses the per-person
  *    reveal or the owner-only contact export.
@@ -86,7 +86,7 @@ export interface BackupResult {
  * Should the People tab be rewritten?
  *
  * The directory is ~49,000 rows and changes only on an import. Rewriting it
- * every fifteen minutes is roughly 200,000 cells of API traffic to reproduce an
+ * on every run is roughly 200,000 cells of API traffic to reproduce an
  * identical tab, and it is the one thing likely to push a cron run past its
  * function timeout. So it is rewritten only when the row count or the most
  * recent edit has moved.
@@ -353,7 +353,7 @@ function startTab(syncedAt: Date): SheetTab {
     columns: ["PNY Inventory — backup copy", ""],
     rows: [
       ["Last synced", `${stamp} (Paris time)`],
-      ["Refreshes", "Every 15 minutes while the app is running"],
+      ["Refreshes", "Every 2 hours while the app is running"],
       ["", ""],
       ["IF THE APP IS DOWN", ""],
       ["1", `Type what happens on the "${TAB.deskEntry}" tab — one row per item going out or coming back. Names and item names fill themselves in.`],
@@ -367,7 +367,7 @@ function startTab(syncedAt: Date): SheetTab {
       ["End-of-day checks", "Skipped while running this way. Returns count as back on the shelf immediately, which the app would not do until the count is verified."],
       ["", ""],
       ["THINGS TO KNOW", ""],
-      ["Mostly a copy", `Every tab except "${TAB.deskEntry}" is overwritten from the app roughly every 15 minutes. The desk tabs are never overwritten — what you type there stays.`],
+      ["Mostly a copy", `Every tab except "${TAB.deskEntry}" is overwritten from the app roughly every 2 hours. The desk tabs are never overwritten — what you type there stays.`],
       ["No phone numbers", "Deliberately. Use the app's Show number button, which records who looked; or ask the owner for the contact export."],
       ["Quantities", 'Every figure is "still owed" — what someone genuinely has left to hand back. It is never the gross amount they ever took.'],
       ["Red rows", "Overdue. The due date has passed and the items are still out."],

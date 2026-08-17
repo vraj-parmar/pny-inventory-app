@@ -136,6 +136,22 @@ function Progress({
 }
 
 /**
+ * How long ago, in words.
+ *
+ * At a two-hour cadence a healthy backup is routinely over an hour old, so a
+ * raw minute count runs into the hundreds — a number nobody reads at a glance,
+ * which is the whole point of putting freshness on the dashboard.
+ */
+function ageLabel(minutes: number): string {
+  if (minutes < 1) return "just now";
+  if (minutes < 90) return `${minutes} minute(s) ago`;
+
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return rest === 0 ? `${hours} hour(s) ago` : `${hours}h ${rest}m ago`;
+}
+
+/**
  * Freshness of the Sheet mirror.
  *
  * "Never run" is called out as loudly as a failure: the two look identical from
@@ -160,8 +176,10 @@ function BackupStatus({
 
   const failing = backup.consecutiveFailures > 0;
   const ageMinutes = Math.floor((Date.now() - backup.at.getTime()) / 60_000);
-  // Two missed runs at a 15-minute cadence: late enough to mean something.
-  const stale = ageMinutes > 40;
+  // Two missed runs at a two-hour cadence, plus an hour of margin: GitHub
+  // schedules on a best-effort basis and is routinely late, so a tighter
+  // threshold cries wolf. Moves with the cron in .github/workflows/backup.yml.
+  const stale = ageMinutes > 300;
 
   return (
     <section
@@ -185,9 +203,7 @@ function BackupStatus({
             : "Backup healthy"}
       </h2>
       <p className="mt-1 text-sm text-ink-soft">
-        Last run{" "}
-        {ageMinutes < 1 ? "just now" : `${ageMinutes.toLocaleString()} minute(s) ago`} ·{" "}
-        {backup.summary}
+        Last run {ageLabel(ageMinutes)} · {backup.summary}
       </p>
     </section>
   );

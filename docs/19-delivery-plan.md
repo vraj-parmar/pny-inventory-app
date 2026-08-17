@@ -95,7 +95,7 @@ and it reappears as overdue immediately.
 |---|---|
 | 4.1 | Audit UI: overview, searchable table, export. **404 for non-auditors** |
 | 4.2 | Owner-only auditor granting |
-| 4.3 | Google Sheet mirror on a 15-minute cron, freshness on the dashboard |
+| 4.3 | Google Sheet mirror on a 2-hourly cron, freshness on the dashboard |
 | 4.4 | Exports: damage/loss, overdue, inventory, transactions, owner-only contact |
 | 4.5 | Full transit: shipments, manifests, departure/arrival with undo, discrepancies |
 | 4.6 | Transit board with stat tiles and search |
