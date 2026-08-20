@@ -210,7 +210,15 @@ export function deskTabs(): FormulaTab[] {
       // Names and item descriptions fill themselves in, and say so loudly when
       // the SID or code is not recognised — the app hard-blocks an unknown SID,
       // so the fallback must at least warn.
-      `=IF($B${row}="","",IFERROR(VLOOKUP(TO_TEXT($B${row}),'${TAB.whoIsWho}'!$A:$B,2,FALSE),"⚠ SID not in directory"))`,
+      /**
+       * Name, plus a loud marker when the ID is a temporary one.
+       *
+       * Without this the offline desk resolves a T- SID exactly like a
+       * directory SID and nobody can tell the difference — which is the one
+       * thing the paper fallback most needs to show, since a temporary person
+       * is by definition somebody nobody could verify.
+       */
+      `=IF($B${row}="","",IFERROR(VLOOKUP(TO_TEXT($B${row}),'${TAB.whoIsWho}'!$A:$B,2,FALSE)&IF(IFERROR(VLOOKUP(TO_TEXT($B${row}),'${TAB.whoIsWho}'!$A:$F,6,FALSE),"")="Temporary"," ⚠ TEMPORARY ID",""),"⚠ SID not in directory"))`,
       "",
       `=IF($D${row}="","",IFERROR(VLOOKUP(TO_TEXT($D${row}),'${TAB.onTheShelf}'!$B:$C,2,FALSE),"⚠ item code not found"))`,
       "",
@@ -311,7 +319,7 @@ export function deskTabs(): FormulaTab[] {
         // back before handing anything over.
         [
           "Their name",
-          `=IF($B$1="","",IFERROR(VLOOKUP(TO_TEXT($B$1),'${TAB.whoIsWho}'!$A:$B,2,FALSE),"⚠ SID not in directory"))`,
+          `=IF($B$1="","",IFERROR(VLOOKUP(TO_TEXT($B$1),'${TAB.whoIsWho}'!$A:$B,2,FALSE)&IF(IFERROR(VLOOKUP(TO_TEXT($B$1),'${TAB.whoIsWho}'!$A:$F,6,FALSE),"")="Temporary"," ⚠ TEMPORARY ID",""),"⚠ SID not in directory"))`,
           "", "", "", "",
         ],
         ["", "", "", "", "", ""],
@@ -502,13 +510,24 @@ async function whoIsWhoTab(): Promise<SheetTab> {
     where: { isActive: true },
     // No contact relation selected at all — the number is absent from the
     // query, not filtered out of the result.
-    select: { sid: true, firstName: true, surname: true, gender: true },
+    select: {
+      sid: true,
+      firstName: true,
+      surname: true,
+      gender: true,
+      isTemporary: true,
+    },
     orderBy: [{ surname: "asc" }, { firstName: "asc" }],
   });
 
   return {
     name: TAB.whoIsWho,
-    columns: ["SID", "Name", "First name", "Surname", "Gents/Ladies"],
+    columns: [
+      "SID", "Name", "First name", "Surname", "Gents/Ladies",
+      // Column F. Appended rather than inserted, so the name lookups on DESK
+      // ENTRY and CHECK A PERSON keep working — they read column 2.
+      "Type",
+    ],
     rows: people.map((person) => [
       person.sid,
       // Full name first so a filter on one column finds "Nikhil Patel".
@@ -516,6 +535,7 @@ async function whoIsWhoTab(): Promise<SheetTab> {
       person.firstName,
       person.surname,
       person.gender === "GENTS" ? "Gents" : "Ladies",
+      person.isTemporary ? "Temporary" : "Directory",
     ]),
   };
 }

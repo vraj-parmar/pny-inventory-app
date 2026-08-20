@@ -188,6 +188,11 @@ enum AuditAction {
   // Access
   ACCESS_DENIED
 
+  /// A person created at the desk instead of imported, and the retirement that
+  /// closes one out once it has been reconciled against the roster.
+  PERSON_TEMPORARY_ISSUED
+  PERSON_RETIRED
+
   /// Notifications. A message to a PERSON, not a volunteer — the same category
   /// of event as an export, because personal data left the building. Neither
   /// carries the address or the body (docs/13, invariant 20b). A send skipped
@@ -310,6 +315,14 @@ model Person {
   gender    Gender
   isActive  Boolean @default(true)
 
+  /// Issued at the desk rather than imported from the directory (FR-11a).
+  ///
+  /// A COLUMN, not a `sid LIKE 'T-%'` check. The SID surfaces on ~20 screens,
+  /// seven exports and eight Sheet tabs; string-inspecting the prefix at every
+  /// one of them is how a rule like this rots. The prefix stays for humans, the
+  /// flag is what code reads.
+  isTemporary Boolean @default(false)
+
   importedAt DateTime?
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
@@ -325,6 +338,7 @@ model Person {
   @@index([surname, firstName])
   @@index([gender])
   @@index([isActive])
+  @@index([isTemporary])
 }
 
 /// Contact details, quarantined from Person by design (docs/13-audit-and-privacy.md).

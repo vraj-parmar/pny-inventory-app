@@ -36,6 +36,10 @@ const EXPECTED: Record<Capability, Role[]> = {
   "person.lookup": ["VOLUNTEER", "EOD_CHECKER", "LOGISTICS", "ADMIN", "OWNER"],
   "person.revealPhone": ["VOLUNTEER", "EOD_CHECKER", "LOGISTICS", "ADMIN", "OWNER"],
   "person.updatePhone": ["VOLUNTEER", "EOD_CHECKER", "LOGISTICS", "ADMIN", "OWNER"],
+  // Deliberately NOT a volunteer's: the directory is authoritative, and
+  // inventing a person at a busy desk needs somebody senior standing there.
+  "person.createTemporary": ["ADMIN", "OWNER"],
+  "person.retire": ["ADMIN", "OWNER"],
   "item.view": ["VOLUNTEER", "EOD_CHECKER", "LOGISTICS", "ADMIN", "OWNER"],
   "overdue.view": ["VOLUNTEER", "EOD_CHECKER", "LOGISTICS", "ADMIN", "OWNER"],
   "group.checkout": ["VOLUNTEER", "EOD_CHECKER", "LOGISTICS", "ADMIN", "OWNER"],

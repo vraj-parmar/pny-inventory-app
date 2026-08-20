@@ -158,7 +158,7 @@ because the alternative is stock that the system believes is out and nobody has.
 
 | Case | Behaviour |
 |---|---|
-| SID not in directory | Hard block, no override (FR-11) |
+| SID not in directory | Hard block for a volunteer. An admin or owner can issue a temporary ID (FR-11a) |
 | SID out of gender scope | Identical "not found in your area" response |
 | Person inactive in the directory | Blocked, with a distinct message directing to an admin |
 | Requested qty exceeds availability | Refused at confirm, naming the item and true figure |
@@ -176,3 +176,48 @@ because the alternative is stock that the system believes is out and nobody has.
 - Stock committing at handover rather than at confirmation
 - A pick-list that survives a failed submission
 - A partial write when one line of a multi-item transaction fails
+
+---
+
+## Temporary IDs (FR-11a)
+
+Added 2026-08-20. Somebody turns up who is genuinely entitled to collect and is
+not on the roster — a late addition, a coach party, a name spelled differently
+in two systems. The desk previously had nowhere to go.
+
+**The block moved; it was not lifted.**
+
+| | Directory person | Temporary person |
+|---|---|---|
+| Who can create | Nobody — imported | **Admin or owner only** |
+| Name | From the file | Typed |
+| Gender | From the file | Chosen — there is no "unknown", and a person the query cannot match is invisible to everyone |
+| Phone | Optional | **Required** |
+| Email | Optional | **Required** |
+| Reason | — | **Required**, recorded permanently |
+
+A temporary person is **harder** to create than a directory one, and that is
+the point. They do not know their own ID, so there must be a way to reach them;
+a directory person is chaseable because they are in the directory.
+
+**The ID is shown on screen, large, the moment it is issued.** The admin reads
+it out and writes it down. The email is a second copy — if it never arrives,
+nothing is lost, and the flow does not wait on a mailbox.
+
+`T-0001` upward, from a Postgres sequence rather than `MAX + 1`, so a number is
+never reused even if a row is deleted — the audit log outlives the person, and
+a reissued ID would conflate two people in the permanent record.
+
+They are flagged as temporary on the desk identity card, in the directory, and
+in the backup Sheet — where `WHO IS WHO` carries a `Type` column and the offline
+lookup appends **⚠ TEMPORARY ID** to the name. Without that, the paper fallback
+would resolve a `T-` ID exactly like a real one.
+
+**Group leads stay directory-only** (A-09). A lead carries a hundred people's
+props; that is not a place for somebody nobody could verify.
+
+**Retiring.** An admin closes one out once it has been matched to a real record.
+It refuses while they still hold anything — retiring somebody mid-loan hides
+them while their items are out. Nothing is deleted: loans, returns and audit
+entries survive, and `lookupBySid` already refuses an inactive person with a
+distinct message.

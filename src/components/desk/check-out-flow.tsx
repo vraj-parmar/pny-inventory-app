@@ -156,8 +156,9 @@ export function CheckOutFlow({ today }: { today: string }) {
             >
               <p className="text-sm font-semibold text-danger">{error}</p>
               <p className="mt-1 text-sm text-ink-soft">
-                They cannot collect without a directory record. Send them to an
-                admin — there is no override here.
+                They cannot collect without an ID, and you cannot make one here.
+                An admin or the owner can issue a temporary ID — fetch one of
+                them rather than sending the person away.
               </p>
             </div>
           )}

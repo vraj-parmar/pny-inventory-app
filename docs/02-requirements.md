@@ -25,7 +25,8 @@ event to run well · `COULD` valuable, first to be cut.
 | ID | Priority | Requirement | Spec |
 |---|---|---|---|
 | FR-10 | MUST | The volunteer enters an SID and sees the person's name to confirm identity. | [06](06-flow-check-out.md) |
-| FR-11 | MUST | An SID not in the directory is a hard block — that person cannot collect. | [06](06-flow-check-out.md) |
+| FR-11 | MUST | An SID not in the directory is a hard block for a volunteer — that person cannot collect. | [06](06-flow-check-out.md) |
+| FR-11a | MUST | An **admin or owner** may issue a temporary `T-` ID to somebody absent from the directory. It requires a phone, an email and a reason, is flagged wherever the person appears, and is listed for reconciliation. | [06](06-flow-check-out.md) |
 | FR-12 | MUST | If the person has no phone number on record, the volunteer is prompted to add one. | [06](06-flow-check-out.md) |
 | FR-13 | MUST | Phone entry accepts international numbers with a country code. | [06](06-flow-check-out.md) |
 | FR-14 | MUST | If a phone number exists it is hidden by default, behind a "show number" action. | [13](13-audit-and-privacy.md) |

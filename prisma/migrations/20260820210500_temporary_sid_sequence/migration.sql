@@ -1,0 +1,16 @@
+-- A dedicated sequence for temporary SIDs.
+--
+-- The obvious implementation is MAX(sid) + 1 under an advisory lock, the same
+-- shape item codes use. It is wrong here for a reason item codes do not have:
+-- items are never deleted, and a temporary person might be.
+--
+-- MAX + 1 over surviving rows REUSES a number once its holder is gone. The
+-- audit log is append-only and outlives the person, so a reissued T-0007 would
+-- silently conflate two different people under one SID in the permanent record
+-- — and that record is the whole justification for allowing temporary people
+-- at all.
+--
+-- A sequence never reuses. It is also atomic on its own, so the advisory lock
+-- disappears with it. Rolled-back transactions leave gaps; a gap in T-numbers
+-- costs nothing and is much cheaper than a collision.
+CREATE SEQUENCE IF NOT EXISTS temporary_sid_seq AS BIGINT START WITH 1 INCREMENT BY 1;

@@ -191,8 +191,12 @@ afterthought.
 
 Desk volunteers use Check Out and Check In. The two situations worth briefing them on:
 
-- **An SID is not found.** That person cannot collect. There is no override. Direct
-  them to an admin — the answer is a directory correction, not a workaround.
+- **An SID is not found.** That person cannot collect, and a volunteer cannot make
+  an ID. Fetch an admin or the owner — they can issue a temporary `T-` ID
+  (FR-11a), which needs the person's phone, email and a reason. **Read the ID out
+  and write it down**: they do not know it, and the desk cannot find them by
+  name. If it is a mistyped or missing directory record, the answer is still a
+  directory correction rather than a temporary ID.
 - **The connection drops.** The banner appears and actions disable. Switch to the
   degraded procedure below. Do not keep tapping.
 

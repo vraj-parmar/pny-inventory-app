@@ -188,6 +188,7 @@ Run before implementation is called done.
 | D10 | Location as three columns, composed in code | A v1 sheet formula went stale and lied about 76 rows |
 | D11 | Item code separate from the primary key | Human identifiers get corrected; primary keys should not |
 | D12 | Supplied directory authoritative; unknown SID is a hard block | Owner's decision. The desk is the worst place to invent person records |
+| D12a | **Amended 2026-08-20, owner.** An admin or owner may issue a temporary `T-` ID | The block moved rather than lifted. A volunteer still cannot, and the exception demands MORE identifying detail than the ordinary path — phone, email and a written reason — because a temporary person is chaseable only if somebody took their details. Flagged on every surface, marked in the offline fallback, and listed for reconciliation, so D12's actual concern — a record nobody can match to the roster afterwards — is answered rather than ignored |
 
 ### Accepted trade-offs
 

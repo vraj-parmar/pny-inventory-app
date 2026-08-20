@@ -56,6 +56,11 @@ export function PersonStep({
     <div className="space-y-4">
       <section className="rounded-[--radius-card] border border-line bg-surface p-5">
         <p className="tabular text-sm font-medium text-ink-soft">SID {person.sid}</p>
+        {person.isTemporary && (
+          <span className="mt-1 inline-flex items-center rounded-full border border-warn/30 bg-warn-soft px-2.5 py-0.5 text-xs font-medium text-warn">
+            Temporary ID — not in the directory
+          </span>
+        )}
         <h2 className="mt-1 text-2xl font-semibold tracking-tight text-ink">
           {person.fullName}
         </h2>

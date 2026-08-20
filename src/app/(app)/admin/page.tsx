@@ -38,6 +38,12 @@ export default async function AdminPage() {
       capability: "item.view" as const,
     },
     {
+      href: "/admin/temporary",
+      title: "Temporary IDs",
+      detail: "Issue an ID to somebody who is not in the directory, and close them out afterwards.",
+      capability: "person.createTemporary" as const,
+    },
+    {
       href: "/admin/reconciliation",
       title: "Reconciliation",
       detail: "Check the stored quantities against the allocation ledger.",

@@ -151,6 +151,11 @@ export default async function PeoplePage({
                 <div className="min-w-0">
                   <p className="font-medium text-ink">
                     {person.fullName}
+                    {person.isTemporary && (
+                      <span className="ml-2 rounded-full border border-warn/30 bg-warn-soft px-2 py-0.5 text-xs font-medium text-warn">
+                        Temporary
+                      </span>
+                    )}
                     {!person.isActive && (
                       <span className="ml-2 rounded-full border border-danger/30 bg-danger-soft px-2 py-0.5 text-xs font-medium text-danger">
                         Inactive

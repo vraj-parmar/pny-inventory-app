@@ -7,6 +7,7 @@ import { visibleGenders } from "@/lib/capabilities";
 import { db } from "@/lib/db";
 import { ServiceError, notFoundOrOutOfScope } from "@/lib/errors";
 import { isSendableAddress } from "@/lib/mail";
+import { allocateTemporarySid } from "@/lib/temporary-sid";
 import { requireCapability, requireSubjectInScope } from "@/lib/service";
 import { auditedTransaction } from "@/lib/tx";
 
@@ -34,6 +35,13 @@ export interface PersonSummary {
   fullName: string;
   gender: Gender;
   isActive: boolean;
+  /**
+   * Issued at the desk rather than imported from the directory.
+   *
+   * Carried on the summary so every surface can flag it from the flag, rather
+   * than each one inspecting the SID for a `T-` prefix.
+   */
+  isTemporary: boolean;
   /** Whether a number exists — never the number itself. */
   hasPhone: boolean;
   /**
@@ -55,6 +63,7 @@ const PERSON_SELECT = {
   surname: true,
   gender: true,
   isActive: true,
+  isTemporary: true,
   // `select` on the relation, deliberately narrow: these resolve to booleans
   // below and neither value leaves the data layer.
   contact: { select: { phone: true, email: true } },
@@ -68,6 +77,7 @@ function toSummary(
     surname: string;
     gender: Gender;
     isActive: boolean;
+    isTemporary: boolean;
     contact: { phone: string | null; email: string | null } | null;
   },
   outstandingItems: number,
@@ -80,6 +90,7 @@ function toSummary(
     fullName: `${person.firstName} ${person.surname}`.trim(),
     gender: person.gender,
     isActive: person.isActive,
+    isTemporary: person.isTemporary,
     hasPhone: Boolean(person.contact?.phone),
     // Only counts if it could actually be sent to — an unusable address is
     // the same as none for every decision this drives.
@@ -414,4 +425,187 @@ function nameOrSidFilter(query: string) {
     { firstName: { contains: query, mode } },
     { surname: { contains: query, mode } },
   ];
+}
+
+/**
+ * Issuing a person who is not in the directory (FR-11a).
+ *
+ * THIS IS AN OVERRIDE OF THE APP'S OLDEST RULE, and the shape of it is the
+ * argument for why that is safe.
+ *
+ * The directory is authoritative because *a person invented at a screen cannot
+ * be reconciled against the roster afterwards* — v1's failure, recorded as D12.
+ * The block is not relaxed here so much as moved: a volunteer still cannot do
+ * this, and what makes it acceptable is that a temporary person is HARDER to
+ * create than a directory one, not easier.
+ *
+ *   - Admin or owner only, and within their own gender scope.
+ *   - Phone AND email are both mandatory. A directory person is chaseable
+ *     because they are in the directory; a temporary one is chaseable only if
+ *     somebody took their details. So the override demands more identifying
+ *     information than the ordinary path, not less.
+ *   - Flagged `isTemporary` forever, visible on every screen that shows them,
+ *     and listed for reconciliation afterwards.
+ */
+export const createTemporaryPersonSchema = z.object({
+  firstName: z.string().trim().min(1, "Enter their first name").max(100),
+  surname: z.string().trim().min(1, "Enter their surname").max(100),
+  gender: z.enum(["GENTS", "LADIES"]),
+  /**
+   * Both required, deliberately.
+   *
+   * They do not know their own SID — it is being invented for them — so there
+   * has to be a way to reach them. This is the entire reason the override is
+   * defensible.
+   */
+  phone: z.string().trim().min(4, "A contact number is required"),
+  email: z.string().trim().email("A valid email address is required"),
+  /** Why this person is not in the directory. Free text, for reconciliation. */
+  reason: z.string().trim().min(1, "Say why they are not in the directory").max(500),
+});
+
+export interface TemporaryPersonResult {
+  id: string;
+  sid: string;
+  fullName: string;
+}
+
+export async function createTemporaryPerson(
+  input: z.infer<typeof createTemporaryPersonSchema>,
+): Promise<TemporaryPersonResult> {
+  const actor = await requireCapability("person.createTemporary");
+  const data = createTemporaryPersonSchema.parse(input);
+
+  // A scoped admin may only issue within their own gender — the same rule that
+  // governs serving somebody.
+  requireSubjectInScope(actor, data.gender);
+
+  return auditedTransaction(actor, async (tx) => {
+    const sid = await allocateTemporarySid(tx);
+
+    const person = await tx.person.create({
+      data: {
+        sid,
+        firstName: data.firstName,
+        surname: data.surname,
+        gender: data.gender,
+        isTemporary: true,
+        isActive: true,
+        contact: { create: { phone: data.phone, email: data.email } },
+      },
+      select: { id: true, sid: true, firstName: true, surname: true },
+    });
+
+    return {
+      result: {
+        id: person.id,
+        sid: person.sid,
+        fullName: `${person.firstName} ${person.surname}`.trim(),
+      },
+      audit: {
+        action: "PERSON_TEMPORARY_ISSUED",
+        entityType: "Person",
+        entityId: person.id,
+        subjectPersonSid: person.sid,
+        summary: `Issued temporary SID ${person.sid} to ${person.firstName} ${person.surname} (${data.gender})`,
+        // The REASON is recorded; the phone and email are not (invariant 20b).
+        // Why somebody was let through is the thing worth keeping.
+        data: { gender: data.gender, reason: data.reason },
+      },
+    };
+  });
+}
+
+/**
+ * Retiring a person (FR-11a).
+ *
+ * The exit this app did not previously have. Nothing anywhere set
+ * `Person.isActive = false`: five foreign keys are `ON DELETE RESTRICT` and the
+ * importer never deletes or deactivates, so anything created was permanent and
+ * survived every re-import unchanged.
+ *
+ * That is tolerable for a directory the owner controls. It is not tolerable for
+ * rows created at a desk — a temporary person with no way to close them out is
+ * exactly the un-reconcilable record D12 was written against.
+ *
+ * Retiring never deletes. Loans, returns and audit entries are untouched; the
+ * person simply stops being servable, and `lookupBySid` already refuses an
+ * inactive person with a distinct message.
+ */
+export async function retirePerson(input: {
+  sid: string;
+  reason: string;
+}): Promise<void> {
+  const actor = await requireCapability("person.retire");
+  const sid = input.sid.trim();
+  const reason = input.reason.trim();
+
+  if (reason === "") {
+    throw new ServiceError("VALIDATION_FAILED", "Say why they are being retired.");
+  }
+
+  await auditedTransaction(actor, async (tx) => {
+    const person = await tx.person.findUnique({
+      where: { sid },
+      select: {
+        id: true,
+        sid: true,
+        firstName: true,
+        surname: true,
+        gender: true,
+        isActive: true,
+        isTemporary: true,
+      },
+    });
+
+    if (!person) throw notFoundOrOutOfScope();
+    requireSubjectInScope(actor, person.gender);
+
+    if (!person.isActive) {
+      throw new ServiceError("INVALID_STATE", "They are already retired.");
+    }
+
+    /**
+     * Refused while they still hold something.
+     *
+     * Retiring somebody mid-loan would hide them from the desk while their
+     * items are still out — the overdue list would keep naming them and nobody
+     * could look them up to take the items back.
+     */
+    const outstanding = await countOutstandingItems(person.id);
+    if (outstanding > 0) {
+      throw new ServiceError(
+        "INVALID_STATE",
+        `${person.firstName} ${person.surname} still has ${outstanding} item(s) out. Take those back first.`,
+      );
+    }
+
+    await tx.person.update({ where: { id: person.id }, data: { isActive: false } });
+
+    return {
+      result: undefined,
+      audit: {
+        action: "PERSON_RETIRED",
+        entityType: "Person",
+        entityId: person.id,
+        subjectPersonSid: person.sid,
+        summary: `Retired ${person.isTemporary ? "temporary " : ""}SID ${person.sid} — ${person.firstName} ${person.surname}`,
+        data: { reason, wasTemporary: person.isTemporary },
+      },
+    };
+  });
+}
+
+/** Temporary people, for reconciling against the roster afterwards. */
+export async function listTemporaryPeople(): Promise<PersonSummary[]> {
+  const actor = await requireCapability("person.createTemporary");
+
+  const people = await db.person.findMany({
+    where: { isTemporary: true, gender: { in: visibleGenders(actor.genderScope) } },
+    select: PERSON_SELECT,
+    orderBy: { sid: "asc" },
+  });
+
+  const counts = await countOutstandingForMany(people.map((person) => person.id));
+  return people.map((person) => toSummary(person, counts.get(person.id) ?? 0));
 }

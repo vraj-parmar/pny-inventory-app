@@ -23,6 +23,8 @@ export const CAPABILITIES = [
   "person.lookup",
   "person.revealPhone",
   "person.updatePhone",
+  "person.createTemporary",
+  "person.retire",
   "item.view",
   "overdue.view",
   "group.checkout",
@@ -91,6 +93,15 @@ const DIRECT_GRANTS: Record<Role, readonly Capability[]> = {
   EOD_CHECKER: ["eod.verify"],
   LOGISTICS: ["transit.view", "transit.manage", "receiving.perform"],
   ADMIN: [
+    /**
+     * Issuing a person who is not in the directory, and retiring one.
+     *
+     * ADMIN and above only. The directory is authoritative and a volunteer at a
+     * busy desk is the worst place to invent a person (D12) — the override
+     * exists, but it needs somebody senior standing there.
+     */
+    "person.createTemporary",
+    "person.retire",
     "item.manage",
     "item.adjustStock",
     "group.manage",
@@ -149,6 +160,10 @@ export const CAPABILITY_SCOPE: Record<Capability, ScopeRule> = {
   "person.lookup": "subject",
   "person.revealPhone": "subject",
   "person.updatePhone": "subject",
+  // A scoped admin may only issue or retire within their own gender — the same
+  // rule that governs serving somebody.
+  "person.createTemporary": "subject",
+  "person.retire": "subject",
   "item.view": "none",
   "overdue.view": "subject",
   "group.checkout": "subject",
