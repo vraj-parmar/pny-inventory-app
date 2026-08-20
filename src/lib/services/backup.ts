@@ -92,13 +92,29 @@ export interface BackupResult {
  * function timeout. So it is rewritten only when the row count or the most
  * recent edit has moved.
  */
+/**
+ * Bumped whenever the WHO IS WHO tab's COLUMNS change.
+ *
+ * The signature below asks "has the data moved", and for a year that was the
+ * same question as "would the output differ". It stopped being the same
+ * question the moment a column was added: nobody had edited a person, so the
+ * skip held, and the new column would simply never have appeared — the sync
+ * reporting success every time while quietly emitting the old shape.
+ *
+ * A layout change is a reason to rewrite, so it belongs in the signature.
+ *
+ *   1 — SID, Name, First name, Surname, Gents/Ladies
+ *   2 — ...plus Type (Directory / Temporary), 2026-08-20
+ */
+const PEOPLE_TAB_VERSION = 2;
+
 async function peopleChanged(): Promise<{ changed: boolean; signature: string }> {
   const [count, latest] = await Promise.all([
     db.person.count(),
     db.person.aggregate({ _max: { updatedAt: true } }),
   ]);
 
-  const signature = `${count}:${latest._max.updatedAt?.toISOString() ?? "never"}`;
+  const signature = `v${PEOPLE_TAB_VERSION}:${count}:${latest._max.updatedAt?.toISOString() ?? "never"}`;
 
   const previous = await db.auditLog.findFirst({
     where: { action: "BACKUP_SYNCED" },
