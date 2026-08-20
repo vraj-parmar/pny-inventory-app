@@ -4,8 +4,10 @@ import {
   addDays,
   daysBetween,
   describeDueDate,
+  endOfDayInParis,
   fromDbDate,
   isValidIsoDate,
+  startOfDayInParis,
   toDbDate,
   today,
 } from "@/lib/dates";
@@ -86,5 +88,64 @@ describe("daysBetween and describeDueDate", () => {
     expect(describeDueDate("2026-09-07", now)).toBe("Due in 3 days");
     expect(describeDueDate("2026-09-03", now)).toBe("Overdue by 1 day");
     expect(describeDueDate("2026-09-01", now)).toBe("Overdue by 3 days");
+  });
+});
+
+describe("startOfDayInParis and endOfDayInParis", () => {
+  it("starts the day at Paris midnight, not UTC midnight", () => {
+    // Paris is UTC+2 in summer, so 5 September begins at 22:00 UTC on the 4th.
+    expect(startOfDayInParis("2026-09-05").toISOString()).toBe(
+      "2026-09-04T22:00:00.000Z",
+    );
+  });
+
+  it("follows the offset into winter", () => {
+    // UTC+1 in January, so midnight is 23:00 UTC the day before.
+    expect(startOfDayInParis("2026-01-15").toISOString()).toBe(
+      "2026-01-14T23:00:00.000Z",
+    );
+  });
+
+  it("ends the day at the next midnight, exclusively", () => {
+    expect(endOfDayInParis("2026-09-05").toISOString()).toBe(
+      "2026-09-05T22:00:00.000Z",
+    );
+  });
+
+  it("survives the spring DST change, when a day is 23 hours long", () => {
+    // Clocks go forward on 29 March 2026.
+    const start = startOfDayInParis("2026-03-29");
+    const end = endOfDayInParis("2026-03-29");
+    expect(start.toISOString()).toBe("2026-03-28T23:00:00.000Z");
+    expect(end.toISOString()).toBe("2026-03-29T22:00:00.000Z");
+    expect((end.getTime() - start.getTime()) / 3_600_000).toBe(23);
+  });
+
+  it("survives the autumn DST change, when a day is 25 hours long", () => {
+    // Clocks go back on 25 October 2026.
+    const start = startOfDayInParis("2026-10-25");
+    const end = endOfDayInParis("2026-10-25");
+    expect((end.getTime() - start.getTime()) / 3_600_000).toBe(25);
+  });
+
+  it("brackets an instant that is 'today' in Paris but yesterday in UTC", () => {
+    /**
+     * The bug this exists to prevent: at 22:30 UTC on 4 September it is already
+     * 00:30 on the 5th in Paris. Something audited at that moment must count
+     * towards the 5th — with a UTC or server-local boundary it counted towards
+     * neither, and the desk read "nothing happened today".
+     */
+    const instant = new Date("2026-09-04T22:30:00Z");
+    expect(today(instant)).toBe("2026-09-05");
+    expect(instant >= startOfDayInParis("2026-09-05")).toBe(true);
+    expect(instant < endOfDayInParis("2026-09-05")).toBe(true);
+  });
+
+  it("is not the same thing as toDbDate — that one is for `date` columns", () => {
+    // Both take 'YYYY-MM-DD'; they must not be swapped for one another.
+    expect(toDbDate("2026-09-05").toISOString()).toBe("2026-09-05T00:00:00.000Z");
+    expect(startOfDayInParis("2026-09-05").toISOString()).not.toBe(
+      toDbDate("2026-09-05").toISOString(),
+    );
   });
 });

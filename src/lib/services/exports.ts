@@ -2,7 +2,12 @@ import type { Gender } from "@/generated/prisma/client";
 import type { Capability } from "@/lib/capabilities";
 import { visibleGenders } from "@/lib/capabilities";
 import { db } from "@/lib/db";
-import { today as todayInParis } from "@/lib/dates";
+import {
+  endOfDayInParis,
+  startOfDayInParis,
+  toDbDate,
+  today as todayInParis,
+} from "@/lib/dates";
 import { ServiceError } from "@/lib/errors";
 import { requireCapability } from "@/lib/service";
 import type { Actor } from "@/lib/service";
@@ -167,8 +172,8 @@ async function toWorkbook(sheets: Sheet[]): Promise<Buffer> {
 function dateRange(filters: ExportFilters): { gte?: Date; lt?: Date } | undefined {
   if (!filters.from && !filters.to) return undefined;
   return {
-    ...(filters.from ? { gte: new Date(`${filters.from}T00:00:00`) } : {}),
-    ...(filters.to ? { lt: new Date(`${filters.to}T23:59:59.999`) } : {}),
+    ...(filters.from ? { gte: startOfDayInParis(filters.from) } : {}),
+    ...(filters.to ? { lt: endOfDayInParis(filters.to) } : {}),
   };
 }
 
@@ -343,7 +348,9 @@ async function outstandingSheet(
     ORDER BY MIN(cl."expectedReturnDate") ASC, p.sid ASC
   `;
 
-  const cutoff = new Date(`${today}T00:00:00`);
+  // `expectedReturnDate` is a `date` column, so this compares against UTC
+  // midnight — NOT the Paris instant used for timestamps above.
+  const cutoff = toDbDate(today);
   /**
    * The overdue subset is filtered HERE rather than in a conditional HAVING.
    * One query with a branch in its SQL is a query nobody can read, and the
@@ -362,7 +369,7 @@ async function outstandingSheet(
       const daysOverdue = Math.max(
         0,
         Math.floor(
-          (new Date(`${today}T00:00:00`).getTime() - row.dueDate.getTime()) / 86_400_000,
+          (cutoff.getTime() - row.dueDate.getTime()) / 86_400_000,
         ),
       );
       return [

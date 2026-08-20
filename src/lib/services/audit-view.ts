@@ -1,6 +1,10 @@
 import type { AuditAction, AuditOutcome, Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
-import { today as todayInParis } from "@/lib/dates";
+import {
+  endOfDayInParis,
+  startOfDayInParis,
+  today as todayInParis,
+} from "@/lib/dates";
 import { requireCapability } from "@/lib/service";
 
 /**
@@ -117,10 +121,10 @@ function buildWhere(filters: AuditFilters): Prisma.AuditLogWhereInput {
 
   if (filters.from || filters.to) {
     where.at = {
-      ...(filters.from ? { gte: new Date(`${filters.from}T00:00:00`) } : {}),
+      ...(filters.from ? { gte: startOfDayInParis(filters.from) } : {}),
       // Inclusive of the whole end day: a range of "today to today" that
       // returned nothing after midnight would be read as "nothing happened".
-      ...(filters.to ? { lt: new Date(`${filters.to}T23:59:59.999`) } : {}),
+      ...(filters.to ? { lt: endOfDayInParis(filters.to) } : {}),
     };
   }
 
@@ -210,7 +214,7 @@ export async function getAuditOverview(): Promise<AuditOverview> {
 
   // "Today" is computed on the SERVER in Europe/Paris, never from the browser.
   const today = todayInParis();
-  const dayStart = new Date(`${today}T00:00:00`);
+  const dayStart = startOfDayInParis(today);
 
   const [phoneRevealsToday, deniedToday, totalToday, total, byAction, topActors, breaches] =
     await Promise.all([

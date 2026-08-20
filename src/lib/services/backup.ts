@@ -2,7 +2,11 @@ import type { CellValue, FormulaTab, SheetTab } from "@/lib/google-sheets";
 import { SheetsError, ensureFormulaTabs, writeTabs } from "@/lib/google-sheets";
 import { writeAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
-import { today as todayInParis } from "@/lib/dates";
+import {
+  startOfDayInParis,
+  toDbDate,
+  today as todayInParis,
+} from "@/lib/dates";
 import { ServiceError } from "@/lib/errors";
 import { requireCapability } from "@/lib/service";
 
@@ -405,7 +409,8 @@ function startTab(syncedAt: Date): SheetTab {
 
 async function whoHasWhatTab(): Promise<SheetTab> {
   const today = todayInParis();
-  const cutoff = new Date(`${today}T00:00:00`);
+  // A `date` column, so UTC midnight is the right comparison here.
+  const cutoff = toDbDate(today);
 
   const rows = await db.$queryRaw<
     Array<{
@@ -558,7 +563,8 @@ async function whoIsWhoTab(): Promise<SheetTab> {
 
 async function todayTab(): Promise<SheetTab> {
   const today = todayInParis();
-  const start = new Date(`${today}T00:00:00`);
+  // `createdAt` is a timestamp, so "today" starts at midnight in Paris.
+  const start = startOfDayInParis(today);
 
   const [checkouts, returns] = await Promise.all([
     db.checkoutLine.findMany({
