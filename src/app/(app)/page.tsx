@@ -22,31 +22,43 @@ export const metadata = { title: "Dashboard · PNY Inventory" };
 export default async function DashboardPage() {
   const user = await requireUser();
 
-  const [items, unlocatedItems, people, users, auditEntries] = await Promise.all([
-    db.item.count({ where: { isActive: true } }),
-    // Stock that exists but cannot be found — it would appear on a pick-list
-    // saying "location not set" and send a volunteer wandering.
-    db.item.count({
-      where: { isActive: true, OR: [{ rack: null }, { rowLetter: null }, { box: null }] },
-    }),
-    db.person.count({ where: { isActive: true } }),
-    hasCapability(user, "user.manage")
-      ? db.user.count({ where: { isActive: true } })
-      : Promise.resolve(null),
-    hasCapability(user, "audit.view") ? db.auditLog.count() : Promise.resolve(null),
-  ]);
-
-  // A backup nobody can see the freshness of is a backup nobody trusts.
-  const backup = hasCapability(user, "backup.runNow") ? await getLastBackup() : null;
-
   /**
-   * Negative availability means stock has been lent that does not exist. It is
-   * the one reconciliation result an operator can act on immediately, so it
-   * surfaces here rather than waiting for somebody to remember to run the job.
+   * ONE wave of queries, not three.
+   *
+   * Every tile here is independent, so the page is only as slow as its slowest
+   * query — unless they are awaited in sequence, in which case it is as slow as
+   * their sum. The backup and reconciliation reads used to sit below this block
+   * on their own `await`s, which cost two extra round trips to Neon for no
+   * ordering anybody needed.
+   *
+   * The capability checks stay inside the array: `hasCapability` is pure and
+   * synchronous, so a tile the user cannot see still costs nothing.
    */
-  const criticalMismatches = hasCapability(user, "reconciliation.run")
-    ? await countCriticalMismatches()
-    : null;
+  const [items, unlocatedItems, people, users, auditEntries, backup, criticalMismatches] =
+    await Promise.all([
+      db.item.count({ where: { isActive: true } }),
+      // Stock that exists but cannot be found — it would appear on a pick-list
+      // saying "location not set" and send a volunteer wandering.
+      db.item.count({
+        where: { isActive: true, OR: [{ rack: null }, { rowLetter: null }, { box: null }] },
+      }),
+      db.person.count({ where: { isActive: true } }),
+      hasCapability(user, "user.manage")
+        ? db.user.count({ where: { isActive: true } })
+        : Promise.resolve(null),
+      hasCapability(user, "audit.view") ? db.auditLog.count() : Promise.resolve(null),
+      // A backup nobody can see the freshness of is a backup nobody trusts.
+      hasCapability(user, "backup.runNow") ? getLastBackup() : Promise.resolve(null),
+      /**
+       * Negative availability means stock has been lent that does not exist. It
+       * is the one reconciliation result an operator can act on immediately, so
+       * it surfaces here rather than waiting for somebody to remember to run
+       * the job.
+       */
+      hasCapability(user, "reconciliation.run")
+        ? countCriticalMismatches()
+        : Promise.resolve(null),
+    ]);
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-6 md:px-6 md:py-8">
