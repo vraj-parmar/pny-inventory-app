@@ -1,3 +1,5 @@
+import { cache } from "react";
+
 import type { Gender } from "@/generated/prisma/client";
 import { getRequestContext, writeAudit } from "@/lib/audit";
 import { auth } from "@/lib/auth";
@@ -25,8 +27,25 @@ export type { Actor } from "@/lib/tx";
  * src/lib/tx.ts, which imports no authentication code.
  */
 
-/** The signed-in user, re-read from the database. Throws if absent or inactive. */
-export async function requireUser(): Promise<Actor> {
+/**
+ * The signed-in user, re-read from the database. Throws if absent or inactive.
+ *
+ * MEMOISED PER REQUEST with React's `cache`, and that is not a weakening of the
+ * rule above it.
+ *
+ * The rule is that a session is a CLAIM and not a fact, so role and scope come
+ * from the database rather than the cookie. That still holds: the read happens
+ * once per request, freshly, and a user deactivated a moment ago is refused on
+ * their very next request exactly as before. What is removed is re-asking the
+ * same question four times inside one render, which no rule ever required.
+ *
+ * It was costing real money and real latency. Measured on the dev branch:
+ * `/audit` issued 25 queries, of which 15 were repeated Session and User reads
+ * — one pair for the page and one for each service it called. `cache` is
+ * request-scoped and shares nothing between requests or users, so there is no
+ * window in which one person's actor could be handed to another.
+ */
+export const requireUser = cache(async function requireUser(): Promise<Actor> {
   const session = await auth();
   const userId = session?.user?.id;
 
@@ -55,7 +74,7 @@ export async function requireUser(): Promise<Actor> {
 
   const { isActive: _isActive, ...actor } = user;
   return actor;
-}
+});
 
 /**
  * Assert a capability. Denials are audited — a pattern of them is either a bug

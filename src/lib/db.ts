@@ -85,10 +85,22 @@ function createPrismaClient(): PrismaClient {
       maxWait: 15_000,
       timeout: 20_000,
     },
+    /**
+     * `PRISMA_LOG_QUERIES=1` prints every statement, for counting queries per
+     * route.
+     *
+     * Opt-in and off by default: it is genuinely noisy, and on a page that
+     * issues eight queries the log is longer than the page. But "how many
+     * queries does this route actually run" is not answerable by reading the
+     * code — a service that looks like one call can be five — and optimising
+     * without measuring is how you spend a day on the wrong query.
+     */
     log:
-      process.env.NODE_ENV === "development"
-        ? ["warn", "error"]
-        : ["error"],
+      process.env["PRISMA_LOG_QUERIES"] === "1"
+        ? ["query", "warn", "error"]
+        : process.env.NODE_ENV === "development"
+          ? ["warn", "error"]
+          : ["error"],
   });
 }
 
