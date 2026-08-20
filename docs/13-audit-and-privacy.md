@@ -14,8 +14,8 @@ Satisfies FR-14, FR-90, FR-91, FR-93, FR-95, NFR-07, NFR-08.
 
 One rule decides it:
 
-> **Log it if it changed the database — plus phone reveals and permission
-> breaches.**
+> **Log it if it changed the database, if it sent personal data out of the
+> building, or if somebody was refused.**
 
 | Logged | Why |
 |---|---|
@@ -23,12 +23,14 @@ One rule decides it:
 | Every database change — items, users, groups, shipments, imports, stock adjustments, contact edits | They changed a record |
 | Every phone-number reveal | The one sensitive READ in the system (FR-91) |
 | Every permission breach — denied capability, out-of-scope lookup, refused sign-in | Somebody tried something they should not |
+| Every notification sent to a person, and every one that failed | Personal data left the building — the same reason an export is logged (FR-114) |
 
 | NOT logged | Why not |
 |---|---|
 | Started or abandoned forms | Nothing was committed, so there is nothing to explain |
 | Successful SID lookups | A read that changes nothing, done hundreds of times a day |
 | Not-found SIDs | A mistyped number, not a breach |
+| A notification SKIPPED for want of an address | Nothing was sent and nobody was refused. Coverage is a reporting question, not an audit one |
 
 An earlier draft logged intentions as well as outcomes — every form opened,
 every SID typed. That buries the entries that matter under thousands that do
@@ -71,6 +73,7 @@ serverless instances.
 | **Groups** | `GROUP_CREATED`, `GROUP_UPDATED`, `GROUP_ALLOCATION_CHANGED`, `GROUP_PACKED`, `GROUP_LEAD_CHANGED` |
 | **Transit** | `SHIPMENT_CREATED`, `SHIPMENT_UPDATED`, `SHIPMENT_DEPARTED`, `SHIPMENT_DEPARTURE_UNDONE`, `SHIPMENT_ARRIVED`, `SHIPMENT_ARRIVAL_UNDONE`, `SHIPMENT_RECEIVED`, `SHIPMENT_DISCREPANCY_RECORDED` |
 | **Users** | `USER_CREATED`, `USER_ROLE_CHANGED`, `USER_SCOPE_CHANGED`, `USER_DEACTIVATED`, `AUDITOR_GRANTED`, `AUDITOR_REVOKED` |
+| **Notifications** | `NOTIFICATION_SENT`, `NOTIFICATION_FAILED` |
 | **Data** | `IMPORT_RUN`, `EXPORT_GENERATED`, `BACKUP_SYNCED`, `RECONCILIATION_RUN`, `RECONCILIATION_MISMATCH`, `CONTACT_PURGED`, `SETTING_UPDATED` |
 
 `RETURN_ON_BEHALF` is written **alongside** `RETURN_SUBMITTED` whenever the
@@ -104,6 +107,29 @@ job.
 Export is available and is itself audited (`AUDIT_EXPORTED`).
 
 ---
+
+### Notifications
+
+A check-out or check-in confirmation is the first thing this app sends to a
+person rather than to a volunteer. That makes it the same category of event as
+an export: **personal data leaving the building**, and audited for the same
+reason.
+
+`NOTIFICATION_SENT` and `NOTIFICATION_FAILED` record the subject's SID, which
+kind of message it was, and the outcome. They record **neither the address nor
+the body** (invariant 20b). The address is the thing being protected; writing it
+into an append-only log that outlives `PersonContact` would defeat the purge.
+
+A notification **skipped** because the person has no address is not logged at
+all. Nothing was sent and nobody was refused, so under the rule above there is
+nothing to record — and at an event where most people may have no address on
+file, logging every skip would bury the sends. How many people are reachable is
+a reporting question, answered by `hasEmail` counts, not by the audit log.
+
+> **Email is held to a stricter rule than phone.** A phone number has an audited
+> reveal because volunteers genuinely need to ring people. Nobody needs to read
+> an address — the app sends to it. So there is no reveal path, and an email
+> address is never displayed anywhere in the interface.
 
 ## Part 2 — Phone numbers
 

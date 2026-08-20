@@ -188,6 +188,13 @@ enum AuditAction {
   // Access
   ACCESS_DENIED
 
+  /// Notifications. A message to a PERSON, not a volunteer — the same category
+  /// of event as an export, because personal data left the building. Neither
+  /// carries the address or the body (docs/13, invariant 20b). A send skipped
+  /// for want of an address is not recorded at all: nothing was sent.
+  NOTIFICATION_SENT
+  NOTIFICATION_FAILED
+
   // Data
   IMPORT_RUN
   EXPORT_GENERATED

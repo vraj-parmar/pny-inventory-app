@@ -6,6 +6,7 @@ import { getRequestContext, writeAudit } from "@/lib/audit";
 import { visibleGenders } from "@/lib/capabilities";
 import { db } from "@/lib/db";
 import { ServiceError, notFoundOrOutOfScope } from "@/lib/errors";
+import { isSendableAddress } from "@/lib/mail";
 import { requireCapability, requireSubjectInScope } from "@/lib/service";
 import { auditedTransaction } from "@/lib/tx";
 
@@ -35,6 +36,14 @@ export interface PersonSummary {
   isActive: boolean;
   /** Whether a number exists — never the number itself. */
   hasPhone: boolean;
+  /**
+   * Whether a usable address exists — never the address itself.
+   *
+   * Stricter than `hasPhone`: a phone number has an audited reveal because
+   * volunteers ring people, and nobody ever needs to READ an address — the app
+   * sends to it. So there is no reveal path and no surface that renders one.
+   */
+  hasEmail: boolean;
   /** Distinct items currently on loan to this person. */
   outstandingItems: number;
 }
@@ -46,9 +55,9 @@ const PERSON_SELECT = {
   surname: true,
   gender: true,
   isActive: true,
-  // `select` on the relation, deliberately narrow: this resolves to a boolean
-  // below and the number never leaves the data layer.
-  contact: { select: { phone: true } },
+  // `select` on the relation, deliberately narrow: these resolve to booleans
+  // below and neither value leaves the data layer.
+  contact: { select: { phone: true, email: true } },
 } as const;
 
 function toSummary(
@@ -59,7 +68,7 @@ function toSummary(
     surname: string;
     gender: Gender;
     isActive: boolean;
-    contact: { phone: string | null } | null;
+    contact: { phone: string | null; email: string | null } | null;
   },
   outstandingItems: number,
 ): PersonSummary {
@@ -72,6 +81,9 @@ function toSummary(
     gender: person.gender,
     isActive: person.isActive,
     hasPhone: Boolean(person.contact?.phone),
+    // Only counts if it could actually be sent to — an unusable address is
+    // the same as none for every decision this drives.
+    hasEmail: isSendableAddress(person.contact?.email),
     outstandingItems,
   };
 }
