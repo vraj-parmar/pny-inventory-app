@@ -116,6 +116,33 @@ Roughly in order.
 > local sync silently overwrites the production backup with dev data. Unset, a
 > local run fails loudly instead. Use a throwaway sheet if you need to test.
 
+### Migrations run as part of the build
+
+`npm run build` is `prisma generate && prisma migrate deploy && next build`, so
+every deployment applies pending migrations before the new code serves traffic.
+`DIRECT_DATABASE_URL` is set on Vercel because migrations cannot go through the
+pooler.
+
+> **This was added on 2026-08-20, and the gap it closed is worth remembering.**
+> Until then the build only ran `generate`, so a deploy shipped code against an
+> un-migrated database. The first schema change after go-live would have had
+> the desk selecting a column that did not exist — every SID lookup failing, on
+> the busiest screen, with nothing in the code to blame.
+>
+> A migration that fails now fails the build, which is the correct outcome:
+> better a deployment that does not happen than one serving code its database
+> cannot answer.
+
+Migrations are **forward-only during the event**. A rollback that drops a column
+drops live event data with it.
+
+**The test branch is migrated separately** — it is a different Neon database and
+nothing deploys to it:
+>
+> ```
+> DIRECT_DATABASE_URL="$TEST_DATABASE_URL" npx prisma migrate deploy
+> ```
+
 ### Scheduling the mirror
 
 The 2-hourly sync runs from the **GitHub Actions workflow**
