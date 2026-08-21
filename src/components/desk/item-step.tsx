@@ -72,11 +72,11 @@ export function ItemStep({
         onChange={(event) => setQuery(event.target.value)}
         placeholder="Search code or name — e.g. C-014 or dhoti"
         aria-label="Search items"
-        className="min-h-12 w-full rounded-[--radius-control] border border-line bg-surface px-4 text-base text-ink placeholder:text-ink-faint"
+        className="min-h-12 w-full rounded-control border border-line bg-surface px-4 text-base text-ink placeholder:text-ink-faint"
       />
 
       {basket.length > 0 && (
-        <section className="rounded-[--radius-card] border border-brand/30 bg-brand-soft p-4">
+        <section className="rounded-card border border-brand/30 bg-brand-soft p-4">
           <h3 className="text-xs font-semibold uppercase tracking-wide text-brand">
             Collecting — {totalUnits} unit{totalUnits === 1 ? "" : "s"}
           </h3>
@@ -117,7 +117,7 @@ export function ItemStep({
           return (
             <li
               key={item.id}
-              className={`rounded-[--radius-card] border p-4 ${
+              className={`rounded-card border p-4 ${
                 qty > 0 ? "border-brand bg-brand-soft" : "border-line bg-surface"
               } ${soldOut ? "opacity-70" : ""}`}
             >
@@ -170,7 +170,7 @@ export function ItemStep({
           type="button"
           onClick={onNext}
           disabled={basket.length === 0}
-          className="min-h-14 flex-1 rounded-[--radius-control] bg-brand px-5 text-base font-semibold text-white shadow-lg disabled:opacity-50"
+          className="min-h-14 flex-1 rounded-control bg-brand px-5 text-base font-semibold text-white shadow-lg disabled:opacity-50"
         >
           {basket.length === 0
             ? "Choose at least one item"
@@ -179,7 +179,7 @@ export function ItemStep({
         <button
           type="button"
           onClick={onBack}
-          className="min-h-14 rounded-[--radius-control] border border-line bg-surface px-4 text-base font-medium text-ink-soft"
+          className="min-h-14 rounded-control border border-line bg-surface px-4 text-base font-medium text-ink-soft"
         >
           Back
         </button>
@@ -208,7 +208,7 @@ function Stepper({
         onClick={() => onChange(value - 1)}
         disabled={value <= 0}
         aria-label="Fewer"
-        className="flex h-12 w-12 items-center justify-center rounded-[--radius-control] border border-line bg-surface text-xl font-semibold text-ink disabled:opacity-40"
+        className="flex h-12 w-12 items-center justify-center rounded-control border border-line bg-surface text-xl font-semibold text-ink disabled:opacity-40"
       >
         −
       </button>
@@ -221,14 +221,14 @@ function Stepper({
         placeholder="0"
         onChange={(event) => onChange(Number.parseInt(event.target.value, 10) || 0)}
         aria-label="Quantity"
-        className="tabular h-12 w-20 rounded-[--radius-control] border border-line bg-surface text-center text-base font-semibold text-ink"
+        className="tabular h-12 w-20 rounded-control border border-line bg-surface text-center text-base font-semibold text-ink"
       />
       <button
         type="button"
         onClick={() => onChange(value + 1)}
         disabled={value >= max}
         aria-label="More"
-        className="flex h-12 w-12 items-center justify-center rounded-[--radius-control] border border-line bg-surface text-xl font-semibold text-ink disabled:opacity-40"
+        className="flex h-12 w-12 items-center justify-center rounded-control border border-line bg-surface text-xl font-semibold text-ink disabled:opacity-40"
       >
         +
       </button>

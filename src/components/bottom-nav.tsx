@@ -43,7 +43,7 @@ export function BottomNav({
             onClick={() => setMoreOpen(false)}
             className="absolute inset-0 bg-ink/40"
           />
-          <div className="absolute inset-x-0 bottom-0 rounded-t-[--radius-card] border-t border-line bg-surface pb-[calc(4.5rem+env(safe-area-inset-bottom))] shadow-lg">
+          <div className="absolute inset-x-0 bottom-0 rounded-t-card border-t border-line bg-surface pb-[calc(4.5rem+env(safe-area-inset-bottom))] shadow-lg">
             <div className="mx-auto mt-3 h-1 w-10 rounded-full bg-line-strong" />
             <nav className="p-3">
               <ul className="grid grid-cols-2 gap-2">
@@ -52,7 +52,7 @@ export function BottomNav({
                     <Link
                       href={item.href}
                       aria-current={isActive(pathname, item.href) ? "page" : undefined}
-                      className={`flex min-h-14 items-center gap-3 rounded-[--radius-control] border px-3 text-sm font-medium ${
+                      className={`flex min-h-14 items-center gap-3 rounded-control border px-3 text-sm font-medium ${
                         isActive(pathname, item.href)
                           ? "border-brand bg-brand-soft text-brand"
                           : "border-line bg-surface text-ink"

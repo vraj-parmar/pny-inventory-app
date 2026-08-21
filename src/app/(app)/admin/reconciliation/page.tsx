@@ -27,7 +27,7 @@ export default async function ReconciliationPage() {
           Re-derives every quantity from the return allocations and reports what
           disagrees with the stored counters.
         </p>
-        <p className="mt-3 rounded-[--radius-card] border border-line bg-surface-sunken p-3 text-sm text-ink-soft">
+        <p className="mt-3 rounded-card border border-line bg-surface-sunken p-3 text-sm text-ink-soft">
           <strong className="text-ink">It reports; it never repairs.</strong> A
           mismatch is evidence of a bug — patching the number would destroy the
           trace and leave the cause in place. Read the detail, find out how it

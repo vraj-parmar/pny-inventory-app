@@ -38,7 +38,7 @@ export function StatTile({
   return (
     <Link
       href={href}
-      className={`flex min-h-24 flex-col justify-between rounded-[--radius-card] border bg-surface p-4 transition-colors hover:bg-surface-sunken ${styles.ring}`}
+      className={`flex min-h-24 flex-col justify-between rounded-card border bg-surface p-4 transition-colors hover:bg-surface-sunken ${styles.ring}`}
     >
       <span className="text-xs font-medium text-ink-soft">{label}</span>
       <span className={`tabular text-3xl font-semibold leading-none ${styles.value}`}>

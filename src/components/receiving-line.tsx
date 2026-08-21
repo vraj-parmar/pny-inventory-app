@@ -37,7 +37,7 @@ export function ReceivingLine({
 
   return (
     <li
-      className={`rounded-[--radius-card] border bg-surface p-4 ${
+      className={`rounded-card border bg-surface p-4 ${
         counted ? "border-ok/40" : "border-line"
       }`}
     >
@@ -79,7 +79,7 @@ export function ReceivingLine({
                 required
                 value={count}
                 onChange={(event) => setCount(event.target.value)}
-                className={`mt-1 min-h-12 w-full rounded-[--radius-control] border px-2.5 text-base text-ink ${
+                className={`mt-1 min-h-12 w-full rounded-control border px-2.5 text-base text-ink ${
                   differs ? "border-warn bg-warn-soft" : "border-line bg-surface"
                 }`}
               />
@@ -92,7 +92,7 @@ export function ReceivingLine({
                 inputMode="numeric"
                 min={0}
                 defaultValue={line.rack ?? ""}
-                className="mt-1 min-h-12 w-full rounded-[--radius-control] border border-line bg-surface px-2.5 text-base text-ink"
+                className="mt-1 min-h-12 w-full rounded-control border border-line bg-surface px-2.5 text-base text-ink"
               />
             </label>
             <label className="block">
@@ -101,7 +101,7 @@ export function ReceivingLine({
                 name="rowLetter"
                 maxLength={1}
                 defaultValue={line.rowLetter ?? ""}
-                className="mt-1 min-h-12 w-full rounded-[--radius-control] border border-line bg-surface px-2.5 text-base uppercase text-ink"
+                className="mt-1 min-h-12 w-full rounded-control border border-line bg-surface px-2.5 text-base uppercase text-ink"
               />
             </label>
             <label className="block">
@@ -112,7 +112,7 @@ export function ReceivingLine({
                 inputMode="numeric"
                 min={0}
                 defaultValue={line.box ?? ""}
-                className="mt-1 min-h-12 w-full rounded-[--radius-control] border border-line bg-surface px-2.5 text-base text-ink"
+                className="mt-1 min-h-12 w-full rounded-control border border-line bg-surface px-2.5 text-base text-ink"
               />
             </label>
           </div>
@@ -128,7 +128,7 @@ export function ReceivingLine({
                 required
                 defaultValue={line.discrepancyNote ?? ""}
                 placeholder="e.g. one box short, damaged in transit"
-                className="mt-1 min-h-12 w-full rounded-[--radius-control] border border-warn bg-surface px-3 text-base text-ink"
+                className="mt-1 min-h-12 w-full rounded-control border border-warn bg-surface px-3 text-base text-ink"
               />
             </label>
           )}
@@ -160,7 +160,7 @@ function SaveButton({ counted, blocked }: { counted: boolean; blocked: boolean }
     <button
       type="submit"
       disabled={pending || blocked}
-      className="min-h-11 rounded-[--radius-control] border border-line bg-surface px-4 text-sm font-medium text-ink disabled:opacity-50"
+      className="min-h-11 rounded-control border border-line bg-surface px-4 text-sm font-medium text-ink disabled:opacity-50"
     >
       {pending ? "Saving…" : counted ? "Update count" : "Save count"}
     </button>

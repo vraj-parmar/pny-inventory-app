@@ -59,7 +59,7 @@ export function ReturnLine({
 
   return (
     <li
-      className={`rounded-[--radius-card] border p-4 ${
+      className={`rounded-card border p-4 ${
         overCap
           ? "border-danger bg-danger-soft"
           : selected
@@ -103,7 +103,7 @@ export function ReturnLine({
             <button
               type="button"
               onClick={() => update({ qtyGood: item.stillOwed - damaged - lost })}
-              className="min-h-11 rounded-[--radius-control] border border-line px-3 text-sm font-medium text-ink-soft"
+              className="min-h-11 rounded-control border border-line px-3 text-sm font-medium text-ink-soft"
             >
               All {item.stillOwed}
             </button>
@@ -127,7 +127,7 @@ export function ReturnLine({
               Report damage or loss
             </button>
           ) : (
-            <div className="space-y-2 rounded-[--radius-control] border border-warn/30 bg-warn-soft p-3">
+            <div className="space-y-2 rounded-control border border-warn/30 bg-warn-soft p-3">
               <div className="flex flex-wrap gap-3">
                 <QuantityInput
                   label="Damaged"
@@ -147,7 +147,7 @@ export function ReturnLine({
                   value={entry?.note ?? ""}
                   onChange={(event) => update({ note: event.target.value })}
                   placeholder="What happened?"
-                  className="min-h-11 w-full rounded-[--radius-control] border border-line bg-surface px-3 text-base text-ink"
+                  className="min-h-11 w-full rounded-control border border-line bg-surface px-3 text-base text-ink"
                 />
               )}
               <p className="text-xs text-ink-soft">
@@ -192,7 +192,7 @@ function QuantityInput({
         onChange={(event) =>
           onChange(Math.max(0, Number.parseInt(event.target.value, 10) || 0))
         }
-        className="tabular mt-1 h-12 w-24 rounded-[--radius-control] border border-line bg-surface text-center text-base font-semibold text-ink"
+        className="tabular mt-1 h-12 w-24 rounded-control border border-line bg-surface text-center text-base font-semibold text-ink"
       />
     </label>
   );

@@ -35,7 +35,7 @@ export function Sidebar({ items }: { items: NavItem[] }) {
                 <Link
                   href={item.href}
                   aria-current={active ? "page" : undefined}
-                  className={`flex min-h-11 items-center gap-3 rounded-[--radius-control] px-3 text-sm font-medium transition-colors ${
+                  className={`flex min-h-11 items-center gap-3 rounded-control px-3 text-sm font-medium transition-colors ${
                     active
                       ? "bg-brand-soft text-brand"
                       : "text-ink-soft hover:bg-surface-sunken hover:text-ink"

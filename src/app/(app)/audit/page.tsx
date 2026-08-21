@@ -146,7 +146,7 @@ export default async function AuditPage({
               <Link
                 key={row.group}
                 href={`/audit?group=${row.group}`}
-                className={`min-h-11 rounded-[--radius-control] border px-3.5 text-sm font-medium ${
+                className={`min-h-11 rounded-control border px-3.5 text-sm font-medium ${
                   group === row.group
                     ? "border-brand bg-brand-soft text-brand"
                     : "border-line bg-surface text-ink-soft"
@@ -167,7 +167,7 @@ export default async function AuditPage({
           defaultValue={params.q ?? ""}
           placeholder="Search the summary text"
           aria-label="Search the audit log"
-          className="min-h-12 w-full rounded-[--radius-control] border border-line bg-surface px-4 text-base text-ink placeholder:text-ink-faint"
+          className="min-h-12 w-full rounded-control border border-line bg-surface px-4 text-base text-ink placeholder:text-ink-faint"
         />
 
         <div className="flex flex-wrap gap-2">
@@ -220,7 +220,7 @@ export default async function AuditPage({
 
           <button
             type="submit"
-            className="min-h-11 rounded-[--radius-control] bg-ink px-4 text-sm font-medium text-white"
+            className="min-h-11 rounded-control bg-ink px-4 text-sm font-medium text-white"
           >
             Apply
           </button>
@@ -228,7 +228,7 @@ export default async function AuditPage({
           {filtered && (
             <Link
               href="/audit"
-              className="flex min-h-11 items-center rounded-[--radius-control] border border-line px-4 text-sm font-medium text-ink-soft"
+              className="flex min-h-11 items-center rounded-control border border-line px-4 text-sm font-medium text-ink-soft"
             >
               Clear
             </Link>
@@ -294,10 +294,10 @@ export default async function AuditPage({
 }
 
 const fieldClass =
-  "min-h-11 rounded-[--radius-control] border border-line bg-surface px-3 text-sm text-ink";
+  "min-h-11 rounded-control border border-line bg-surface px-3 text-sm text-ink";
 
 const pagerClass =
-  "flex min-h-11 items-center rounded-[--radius-control] border border-line px-4 text-sm font-medium text-ink";
+  "flex min-h-11 items-center rounded-control border border-line px-4 text-sm font-medium text-ink";
 
 function Labelled({
   label,
@@ -334,7 +334,7 @@ function Tile({
   return (
     <Link
       href={href}
-      className={`block rounded-[--radius-card] border p-4 transition-colors ${tones[tone]}`}
+      className={`block rounded-card border p-4 transition-colors ${tones[tone]}`}
     >
       <p className="tabular text-2xl font-semibold">{value.toLocaleString()}</p>
       <p className="mt-0.5 text-sm text-ink-soft">{label}</p>

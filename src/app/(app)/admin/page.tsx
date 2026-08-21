@@ -66,7 +66,7 @@ export default async function AdminPage() {
           <li key={card.href}>
             <Link
               href={card.href}
-              className="block h-full rounded-[--radius-card] border border-line bg-surface p-5 transition-colors hover:bg-surface-sunken"
+              className="block h-full rounded-card border border-line bg-surface p-5 transition-colors hover:bg-surface-sunken"
             >
               <p className="font-semibold text-ink">{card.title}</p>
               <p className="mt-1 text-sm text-ink-soft">{card.detail}</p>

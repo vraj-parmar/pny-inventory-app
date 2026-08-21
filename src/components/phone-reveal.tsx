@@ -61,7 +61,7 @@ export function PhoneReveal({
           })
         }
         disabled={pending}
-        className="min-h-9 rounded-[--radius-control] border border-line bg-surface px-3 text-xs font-medium text-ink disabled:opacity-60"
+        className="min-h-9 rounded-control border border-line bg-surface px-3 text-xs font-medium text-ink disabled:opacity-60"
       >
         {pending ? "…" : "Show number"}
       </button>

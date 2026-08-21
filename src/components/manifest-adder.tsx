@@ -33,7 +33,7 @@ export function ManifestAdder({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="flex min-h-12 w-full items-center justify-center rounded-[--radius-control] border border-dashed border-line-strong bg-surface px-4 text-sm font-medium text-ink-soft"
+        className="flex min-h-12 w-full items-center justify-center rounded-control border border-dashed border-line-strong bg-surface px-4 text-sm font-medium text-ink-soft"
       >
         + Add an item to the manifest
       </button>
@@ -43,7 +43,7 @@ export function ManifestAdder({
   return (
     <form
       action={action}
-      className="space-y-3 rounded-[--radius-card] border border-line bg-surface p-4"
+      className="space-y-3 rounded-card border border-line bg-surface p-4"
     >
       <input type="hidden" name="shipmentId" value={shipmentId} />
 
@@ -53,7 +53,7 @@ export function ManifestAdder({
           name="itemId"
           required
           defaultValue=""
-          className="mt-1 min-h-12 w-full rounded-[--radius-control] border border-line bg-surface px-3 text-base text-ink"
+          className="mt-1 min-h-12 w-full rounded-control border border-line bg-surface px-3 text-base text-ink"
         >
           <option value="" disabled>
             Choose an item…
@@ -75,7 +75,7 @@ export function ManifestAdder({
           min={0}
           required
           defaultValue={1}
-          className="mt-1 min-h-12 w-full rounded-[--radius-control] border border-line bg-surface px-3 text-base text-ink"
+          className="mt-1 min-h-12 w-full rounded-control border border-line bg-surface px-3 text-base text-ink"
         />
       </label>
 
@@ -90,7 +90,7 @@ export function ManifestAdder({
         <button
           type="button"
           onClick={() => setOpen(false)}
-          className="min-h-12 rounded-[--radius-control] border border-line px-4 text-sm font-medium text-ink-soft"
+          className="min-h-12 rounded-control border border-line px-4 text-sm font-medium text-ink-soft"
         >
           Done
         </button>
@@ -105,7 +105,7 @@ function AddButton() {
     <button
       type="submit"
       disabled={pending}
-      className="min-h-12 flex-1 rounded-[--radius-control] bg-brand px-4 text-sm font-medium text-white disabled:opacity-60"
+      className="min-h-12 flex-1 rounded-control bg-brand px-4 text-sm font-medium text-white disabled:opacity-60"
     >
       {pending ? "Adding…" : "Add to manifest"}
     </button>

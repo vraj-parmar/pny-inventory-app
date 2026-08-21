@@ -37,14 +37,14 @@ export default async function EodPage() {
 
       {queue.awaitingCount > 0 && (
         <div className="mb-5 grid grid-cols-2 gap-2">
-          <div className="rounded-[--radius-control] border border-line bg-surface p-3 text-center">
+          <div className="rounded-control border border-line bg-surface p-3 text-center">
             <p className="tabular text-2xl font-semibold text-ink">
               {queue.awaitingCount}
             </p>
             <p className="text-xs text-ink-soft">to check</p>
           </div>
           <div
-            className={`rounded-[--radius-control] border p-3 text-center ${
+            className={`rounded-control border p-3 text-center ${
               queue.staleCount > 0
                 ? "border-warn/40 bg-warn-soft"
                 : "border-line bg-surface"
@@ -63,7 +63,7 @@ export default async function EodPage() {
       )}
 
       {queue.staleCount > 0 && (
-        <p className="mb-4 rounded-[--radius-card] border border-warn/30 bg-warn-soft p-4 text-sm text-warn">
+        <p className="mb-4 rounded-card border border-warn/30 bg-warn-soft p-4 text-sm text-warn">
           {queue.staleCount} return{queue.staleCount === 1 ? " has" : "s have"} been
           waiting more than a day. Until they are checked, that stock cannot be
           lent to anyone.

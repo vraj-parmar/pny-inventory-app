@@ -64,7 +64,7 @@ export function EodLine({ line }: { line: EodQueueLine }) {
   if (done) {
     return (
       <li
-        className={`rounded-[--radius-card] border p-4 ${
+        className={`rounded-card border p-4 ${
           done === "verified" ? "border-ok/40 bg-ok-soft" : "border-warn/40 bg-warn-soft"
         }`}
       >
@@ -83,7 +83,7 @@ export function EodLine({ line }: { line: EodQueueLine }) {
   // Damaged and lost are pre-verified: shown for awareness, nothing to count.
   if (!line.actionable) {
     return (
-      <li className="rounded-[--radius-card] border border-line bg-surface-sunken p-4 opacity-80">
+      <li className="rounded-card border border-line bg-surface-sunken p-4 opacity-80">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
@@ -109,7 +109,7 @@ export function EodLine({ line }: { line: EodQueueLine }) {
 
   return (
     <li
-      className={`rounded-[--radius-card] border bg-surface p-4 ${
+      className={`rounded-card border bg-surface p-4 ${
         line.stale ? "border-warn" : "border-line"
       }`}
     >
@@ -155,7 +155,7 @@ export function EodLine({ line }: { line: EodQueueLine }) {
                 setReason(event.target.value as EodFailReason);
                 setError(null);
               }}
-              className="mt-1 min-h-12 w-full rounded-[--radius-control] border border-line bg-surface px-3 text-base text-ink"
+              className="mt-1 min-h-12 w-full rounded-control border border-line bg-surface px-3 text-base text-ink"
             >
               {FAIL_REASONS.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -171,7 +171,7 @@ export function EodLine({ line }: { line: EodQueueLine }) {
               setError(null);
             }}
             placeholder="Anything useful to add"
-            className="min-h-12 w-full rounded-[--radius-control] border border-line bg-surface px-3.5 text-base text-ink"
+            className="min-h-12 w-full rounded-control border border-line bg-surface px-3.5 text-base text-ink"
           />
           <p className="text-sm text-ink-soft">
             The whole line is unwound and SID {line.personSid} owes these{" "}
@@ -186,14 +186,14 @@ export function EodLine({ line }: { line: EodQueueLine }) {
               // white text. Dark-on-light cannot become invisible if a utility
               // fails to generate, and this button is the one destructive action
               // on the screen — it must never be the thing that disappears.
-              className="min-h-12 flex-1 rounded-[--radius-control] border-2 border-warn bg-warn-soft px-4 text-base font-semibold text-warn disabled:opacity-60"
+              className="min-h-12 flex-1 rounded-control border-2 border-warn bg-warn-soft px-4 text-base font-semibold text-warn disabled:opacity-60"
             >
               {pending ? "Recording…" : `Fail — reopen ${line.qty} on SID ${line.personSid}`}
             </button>
             <button
               type="button"
               onClick={() => setFailing(false)}
-              className="min-h-12 rounded-[--radius-control] border border-line px-4 text-base font-medium text-ink-soft"
+              className="min-h-12 rounded-control border border-line px-4 text-base font-medium text-ink-soft"
             >
               Back
             </button>
@@ -205,14 +205,14 @@ export function EodLine({ line }: { line: EodQueueLine }) {
             type="button"
             onClick={verify}
             disabled={pending || error !== null}
-            className="min-h-12 flex-1 rounded-[--radius-control] bg-ok px-4 text-base font-semibold text-white disabled:opacity-60"
+            className="min-h-12 flex-1 rounded-control bg-ok px-4 text-base font-semibold text-white disabled:opacity-60"
           >
             {pending ? "…" : `All ${line.qty} there`}
           </button>
           <button
             type="button"
             onClick={() => setFailing(true)}
-            className="min-h-12 rounded-[--radius-control] border border-warn px-4 text-base font-medium text-warn"
+            className="min-h-12 rounded-control border border-warn px-4 text-base font-medium text-warn"
           >
             Not right
           </button>

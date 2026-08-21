@@ -131,7 +131,7 @@ export function CheckInFlow() {
                   setMode(value);
                   setError(null);
                 }}
-                className={`min-h-11 flex-1 rounded-[--radius-control] border px-3 text-sm font-medium ${
+                className={`min-h-11 flex-1 rounded-control border px-3 text-sm font-medium ${
                   mode === value
                     ? "border-brand bg-brand-soft text-brand"
                     : "border-line bg-surface text-ink-soft"
@@ -158,13 +158,13 @@ export function CheckInFlow() {
                   inputMode="numeric"
                   autoFocus
                   placeholder="e.g. 1001"
-                  className="tabular mt-1 min-h-16 w-full rounded-[--radius-control] border border-line bg-surface px-4 text-2xl font-semibold text-ink placeholder:text-base placeholder:font-normal placeholder:text-ink-faint"
+                  className="tabular mt-1 min-h-16 w-full rounded-control border border-line bg-surface px-4 text-2xl font-semibold text-ink placeholder:text-base placeholder:font-normal placeholder:text-ink-faint"
                 />
               </label>
               <button
                 type="submit"
                 disabled={pending || sid.trim() === ""}
-                className="min-h-14 w-full rounded-[--radius-control] bg-brand px-5 text-base font-semibold text-white disabled:opacity-50"
+                className="min-h-14 w-full rounded-control bg-brand px-5 text-base font-semibold text-white disabled:opacity-50"
               >
                 {pending ? "Looking up…" : "Show what they have out"}
               </button>
@@ -187,12 +187,12 @@ export function CheckInFlow() {
                   onChange={(event) => setQuery(event.target.value)}
                   placeholder="SID or name"
                   autoFocus
-                  className="min-h-12 flex-1 rounded-[--radius-control] border border-line bg-surface px-4 text-base text-ink"
+                  className="min-h-12 flex-1 rounded-control border border-line bg-surface px-4 text-base text-ink"
                 />
                 <button
                   type="submit"
                   disabled={pending || query.trim().length < 2}
-                  className="min-h-12 rounded-[--radius-control] bg-brand px-5 text-base font-medium text-white disabled:opacity-50"
+                  className="min-h-12 rounded-control bg-brand px-5 text-base font-medium text-white disabled:opacity-50"
                 >
                   Search
                 </button>
@@ -208,7 +208,7 @@ export function CheckInFlow() {
                           setSid(match.sid);
                           loadBySid(match.sid);
                         }}
-                        className="flex w-full items-center justify-between gap-3 rounded-[--radius-card] border border-line bg-surface p-4 text-left"
+                        className="flex w-full items-center justify-between gap-3 rounded-card border border-line bg-surface p-4 text-left"
                       >
                         <span>
                           <span className="block font-medium text-ink">
@@ -232,7 +232,7 @@ export function CheckInFlow() {
           {error && (
             <div
               role="alert"
-              className="mt-4 rounded-[--radius-card] border border-danger/30 bg-danger-soft p-4 text-sm font-semibold text-danger"
+              className="mt-4 rounded-card border border-danger/30 bg-danger-soft p-4 text-sm font-semibold text-danger"
             >
               {error}
             </div>
@@ -242,7 +242,7 @@ export function CheckInFlow() {
 
       {loan && (
         <div className="space-y-4">
-          <section className="rounded-[--radius-card] border border-line bg-surface p-5">
+          <section className="rounded-card border border-line bg-surface p-5">
             <p className="tabular text-sm text-ink-soft">SID {loan.person.sid}</p>
             <h2 className="text-xl font-semibold text-ink">{loan.person.fullName}</h2>
 
@@ -263,7 +263,7 @@ export function CheckInFlow() {
                       }}
                       inputMode="numeric"
                       placeholder="SID of the person at the desk"
-                      className="tabular min-h-12 flex-1 rounded-[--radius-control] border border-line bg-surface px-3.5 text-base text-ink"
+                      className="tabular min-h-12 flex-1 rounded-control border border-line bg-surface px-3.5 text-base text-ink"
                     />
                     <button
                       type="button"
@@ -293,7 +293,7 @@ export function CheckInFlow() {
                           else setError("That SID was not found.");
                         })
                       }
-                      className="min-h-12 rounded-[--radius-control] border border-line px-4 text-sm font-medium text-ink"
+                      className="min-h-12 rounded-control border border-line px-4 text-sm font-medium text-ink"
                     >
                       Confirm
                     </button>
@@ -337,7 +337,7 @@ export function CheckInFlow() {
           {error && (
             <div
               role="alert"
-              className="rounded-[--radius-card] border border-danger/30 bg-danger-soft p-4 text-sm font-semibold text-danger"
+              className="rounded-card border border-danger/30 bg-danger-soft p-4 text-sm font-semibold text-danger"
             >
               {error}
             </div>
@@ -348,7 +348,7 @@ export function CheckInFlow() {
               type="button"
               onClick={submit}
               disabled={pending || totalUnits === 0 || overCap || error !== null}
-              className="min-h-14 flex-1 rounded-[--radius-control] bg-brand px-5 text-base font-semibold text-white shadow-lg disabled:opacity-50"
+              className="min-h-14 flex-1 rounded-control bg-brand px-5 text-base font-semibold text-white shadow-lg disabled:opacity-50"
             >
               {pending
                 ? "Submitting…"
@@ -359,7 +359,7 @@ export function CheckInFlow() {
             <button
               type="button"
               onClick={reset}
-              className="min-h-14 rounded-[--radius-control] border border-line bg-surface px-4 text-base font-medium text-ink-soft"
+              className="min-h-14 rounded-control border border-line bg-surface px-4 text-base font-medium text-ink-soft"
             >
               Back
             </button>

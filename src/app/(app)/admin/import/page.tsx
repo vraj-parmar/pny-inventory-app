@@ -42,7 +42,7 @@ export default async function ImportPage() {
         />
       </div>
 
-      <section className="mt-6 rounded-[--radius-card] border border-line bg-surface p-5 text-sm text-ink-soft">
+      <section className="mt-6 rounded-card border border-line bg-surface p-5 text-sm text-ink-soft">
         <h2 className="text-sm font-semibold text-ink">Notes</h2>
         <ul className="mt-2 space-y-1.5">
           <li>

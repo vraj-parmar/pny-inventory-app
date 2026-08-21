@@ -54,7 +54,7 @@ export function PersonStep({
 
   return (
     <div className="space-y-4">
-      <section className="rounded-[--radius-card] border border-line bg-surface p-5">
+      <section className="rounded-card border border-line bg-surface p-5">
         <p className="tabular text-sm font-medium text-ink-soft">SID {person.sid}</p>
         {person.isTemporary && (
           <span className="mt-1 inline-flex items-center rounded-full border border-warn/30 bg-warn-soft px-2.5 py-0.5 text-xs font-medium text-warn">
@@ -71,7 +71,7 @@ export function PersonStep({
         </p>
       </section>
 
-      <section className="rounded-[--radius-card] border border-line bg-surface p-5">
+      <section className="rounded-card border border-line bg-surface p-5">
         <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-faint">
           Contact number
         </h3>
@@ -90,14 +90,14 @@ export function PersonStep({
               inputMode="tel"
               autoComplete="tel"
               placeholder="+33 6 12 34 56 78"
-              className="min-h-12 w-full rounded-[--radius-control] border border-line bg-surface px-3.5 text-base text-ink placeholder:text-ink-faint"
+              className="min-h-12 w-full rounded-control border border-line bg-surface px-3.5 text-base text-ink placeholder:text-ink-faint"
             />
             <div className="flex gap-2">
               <button
                 type="button"
                 onClick={save}
                 disabled={pending}
-                className="min-h-11 flex-1 rounded-[--radius-control] bg-ink px-4 text-sm font-medium text-white disabled:opacity-60"
+                className="min-h-11 flex-1 rounded-control bg-ink px-4 text-sm font-medium text-white disabled:opacity-60"
               >
                 {pending ? "Saving…" : "Save number"}
               </button>
@@ -107,7 +107,7 @@ export function PersonStep({
                   setEditing(false);
                   setError(null);
                 }}
-                className="min-h-11 rounded-[--radius-control] border border-line px-4 text-sm font-medium text-ink-soft"
+                className="min-h-11 rounded-control border border-line px-4 text-sm font-medium text-ink-soft"
               >
                 {hasPhone ? "Cancel" : "Skip"}
               </button>
@@ -126,7 +126,7 @@ export function PersonStep({
                 type="button"
                 onClick={reveal}
                 disabled={pending}
-                className="min-h-11 rounded-[--radius-control] border border-line px-4 text-sm font-medium text-ink disabled:opacity-60"
+                className="min-h-11 rounded-control border border-line px-4 text-sm font-medium text-ink disabled:opacity-60"
               >
                 {pending ? "…" : "Show number"}
               </button>
@@ -138,7 +138,7 @@ export function PersonStep({
                 setDraft(phone ?? "");
                 setEditing(true);
               }}
-              className="min-h-11 rounded-[--radius-control] border border-line px-4 text-sm font-medium text-ink-soft"
+              className="min-h-11 rounded-control border border-line px-4 text-sm font-medium text-ink-soft"
             >
               {hasPhone ? "Correct" : "Add a number"}
             </button>
@@ -162,14 +162,14 @@ export function PersonStep({
         <button
           type="button"
           onClick={onConfirm}
-          className="min-h-14 flex-1 rounded-[--radius-control] bg-brand px-5 text-base font-semibold text-white"
+          className="min-h-14 flex-1 rounded-control bg-brand px-5 text-base font-semibold text-white"
         >
           Yes, this is them — choose items
         </button>
         <button
           type="button"
           onClick={onBack}
-          className="min-h-14 rounded-[--radius-control] border border-line px-4 text-base font-medium text-ink-soft"
+          className="min-h-14 rounded-control border border-line px-4 text-base font-medium text-ink-soft"
         >
           Back
         </button>

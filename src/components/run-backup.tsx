@@ -34,7 +34,7 @@ export function RunBackup({ ageMinutes }: { ageMinutes: number | null }) {
           })
         }
         disabled={pending}
-        className="min-h-11 rounded-[--radius-control] bg-brand px-4 text-sm font-medium text-white disabled:opacity-60"
+        className="min-h-11 rounded-control bg-brand px-4 text-sm font-medium text-white disabled:opacity-60"
       >
         {pending ? "Refreshing the Sheet…" : "Refresh the backup Sheet"}
       </button>
@@ -48,7 +48,7 @@ export function RunBackup({ ageMinutes }: { ageMinutes: number | null }) {
       {result && !pending && (
         <p
           role={result.ok ? "status" : "alert"}
-          className={`mt-2 rounded-[--radius-control] border p-2.5 text-sm ${
+          className={`mt-2 rounded-control border p-2.5 text-sm ${
             result.ok
               ? "border-ok/30 bg-ok-soft text-ok"
               : "border-danger/30 bg-danger-soft text-danger"

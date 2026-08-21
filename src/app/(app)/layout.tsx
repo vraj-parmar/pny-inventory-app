@@ -70,7 +70,7 @@ export default async function AppLayout({
             >
               <button
                 type="submit"
-                className="flex min-h-11 items-center rounded-[--radius-control] border border-line px-3 text-sm font-medium text-ink-soft transition-colors hover:bg-surface-sunken hover:text-ink"
+                className="flex min-h-11 items-center rounded-control border border-line px-3 text-sm font-medium text-ink-soft transition-colors hover:bg-surface-sunken hover:text-ink"
               >
                 Sign out
               </button>

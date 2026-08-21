@@ -65,7 +65,7 @@ export default async function TemporaryPeoplePage() {
           {[...active, ...retired].map((person) => (
             <li
               key={person.id}
-              className="rounded-[--radius-card] border border-line bg-surface p-4"
+              className="rounded-card border border-line bg-surface p-4"
             >
               <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
                 <div className="min-w-0">

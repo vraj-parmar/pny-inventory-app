@@ -31,7 +31,7 @@ export function NewShipment() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="flex min-h-12 w-full items-center justify-center rounded-[--radius-control] bg-brand px-4 text-base font-medium text-white"
+        className="flex min-h-12 w-full items-center justify-center rounded-control bg-brand px-4 text-base font-medium text-white"
       >
         New shipment
       </button>
@@ -41,7 +41,7 @@ export function NewShipment() {
   return (
     <form
       action={action}
-      className="space-y-3 rounded-[--radius-card] border border-line bg-surface p-5"
+      className="space-y-3 rounded-card border border-line bg-surface p-5"
     >
       <label className="block">
         <span className="block text-sm font-medium text-ink">Reference</span>
@@ -49,7 +49,7 @@ export function NewShipment() {
           name="reference"
           required
           placeholder="e.g. Container 2, or Mayur's van"
-          className="mt-1 min-h-12 w-full rounded-[--radius-control] border border-line bg-surface px-3 text-base text-ink placeholder:text-ink-faint"
+          className="mt-1 min-h-12 w-full rounded-control border border-line bg-surface px-3 text-base text-ink placeholder:text-ink-faint"
         />
       </label>
 
@@ -58,7 +58,7 @@ export function NewShipment() {
         <select
           name="leg"
           defaultValue="ARRIVE_PARIS"
-          className="mt-1 min-h-12 w-full rounded-[--radius-control] border border-line bg-surface px-3 text-base text-ink"
+          className="mt-1 min-h-12 w-full rounded-control border border-line bg-surface px-3 text-base text-ink"
         >
           {LEGS.map((leg) => (
             <option key={leg.value} value={leg.value}>
@@ -73,7 +73,7 @@ export function NewShipment() {
         <select
           name="mode"
           defaultValue="CONTAINER"
-          className="mt-1 min-h-12 w-full rounded-[--radius-control] border border-line bg-surface px-3 text-base text-ink"
+          className="mt-1 min-h-12 w-full rounded-control border border-line bg-surface px-3 text-base text-ink"
         >
           {MODES.map((mode) => (
             <option key={mode.value} value={mode.value}>
@@ -94,7 +94,7 @@ export function NewShipment() {
         <button
           type="button"
           onClick={() => setOpen(false)}
-          className="min-h-12 rounded-[--radius-control] border border-line px-4 text-sm font-medium text-ink-soft"
+          className="min-h-12 rounded-control border border-line px-4 text-sm font-medium text-ink-soft"
         >
           Cancel
         </button>
@@ -109,7 +109,7 @@ function CreateButton() {
     <button
       type="submit"
       disabled={pending}
-      className="min-h-12 flex-1 rounded-[--radius-control] bg-brand px-4 text-base font-medium text-white disabled:opacity-60"
+      className="min-h-12 flex-1 rounded-control bg-brand px-4 text-base font-medium text-white disabled:opacity-60"
     >
       {pending ? "Creating…" : "Create shipment"}
     </button>

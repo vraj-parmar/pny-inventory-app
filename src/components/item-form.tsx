@@ -54,7 +54,7 @@ export function ItemForm({
       {state.message && !state.ok && (
         <div
           role="alert"
-          className="rounded-[--radius-card] border border-danger/30 bg-danger-soft p-4 text-sm text-danger"
+          className="rounded-card border border-danger/30 bg-danger-soft p-4 text-sm text-danger"
         >
           {state.message}
         </div>
@@ -178,7 +178,7 @@ export function ItemForm({
         <SubmitButton label={submitLabel} />
         <Link
           href={cancelHref}
-          className="flex min-h-12 items-center rounded-[--radius-control] border border-line px-5 text-base font-medium text-ink-soft"
+          className="flex min-h-12 items-center rounded-control border border-line px-5 text-base font-medium text-ink-soft"
         >
           Cancel
         </Link>
@@ -189,7 +189,7 @@ export function ItemForm({
 
 // 16px minimum — anything smaller makes iOS Safari zoom when focused.
 const inputClass =
-  "min-h-12 w-full rounded-[--radius-control] border border-line bg-surface px-3.5 text-base text-ink placeholder:text-ink-faint";
+  "min-h-12 w-full rounded-control border border-line bg-surface px-3.5 text-base text-ink placeholder:text-ink-faint";
 
 function SubmitButton({ label }: { label: string }) {
   const { pending } = useFormStatus();
@@ -197,7 +197,7 @@ function SubmitButton({ label }: { label: string }) {
     <button
       type="submit"
       disabled={pending}
-      className="flex min-h-12 flex-1 items-center justify-center rounded-[--radius-control] bg-brand px-5 text-base font-medium text-white disabled:opacity-60"
+      className="flex min-h-12 flex-1 items-center justify-center rounded-control bg-brand px-5 text-base font-medium text-white disabled:opacity-60"
     >
       {pending ? "Saving…" : label}
     </button>

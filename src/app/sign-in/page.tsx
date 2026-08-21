@@ -67,7 +67,7 @@ export default async function SignInPage({
         {problem && (
           <div
             role="alert"
-            className="mb-6 rounded-[--radius-card] border border-danger/30 bg-danger-soft p-4"
+            className="mb-6 rounded-card border border-danger/30 bg-danger-soft p-4"
           >
             <p className="text-sm font-semibold text-danger">{problem.title}</p>
             <p className="mt-1 text-sm text-ink-soft">{problem.detail}</p>
@@ -82,7 +82,7 @@ export default async function SignInPage({
         >
           <button
             type="submit"
-            className="flex min-h-14 w-full items-center justify-center gap-3 rounded-[--radius-control] border border-line bg-surface px-4 text-base font-medium text-ink transition-colors hover:bg-surface-sunken active:bg-surface-sunken"
+            className="flex min-h-14 w-full items-center justify-center gap-3 rounded-control border border-line bg-surface px-4 text-base font-medium text-ink transition-colors hover:bg-surface-sunken active:bg-surface-sunken"
           >
             <GoogleMark />
             Sign in with Google

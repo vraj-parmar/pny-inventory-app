@@ -49,7 +49,7 @@ export default async function GroupsPage() {
       {feasibility.length > 0 && (
         <section
           role="alert"
-          className="mb-5 rounded-[--radius-card] border border-warn/30 bg-warn-soft p-4"
+          className="mb-5 rounded-card border border-warn/30 bg-warn-soft p-4"
         >
           <h2 className="text-sm font-semibold text-warn">
             {feasibility.length} {feasibility.length === 1 ? "item is" : "items are"}{" "}
@@ -90,7 +90,7 @@ export default async function GroupsPage() {
             <li key={group.id}>
               <Link
                 href={`/groups/${group.id}`}
-                className="block rounded-[--radius-card] border border-line bg-surface p-4 transition-colors hover:bg-surface-sunken"
+                className="block rounded-card border border-line bg-surface p-4 transition-colors hover:bg-surface-sunken"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">

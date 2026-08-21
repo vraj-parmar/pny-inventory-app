@@ -50,7 +50,7 @@ export default async function ItemDetailPage({
         )}
       </header>
 
-      <section className="mb-4 rounded-[--radius-card] border border-line bg-surface p-5">
+      <section className="mb-4 rounded-card border border-line bg-surface p-5">
         <h2 className="text-xs font-semibold uppercase tracking-wide text-ink-faint">
           Quantities
         </h2>
@@ -77,7 +77,7 @@ export default async function ItemDetailPage({
         </p>
       </section>
 
-      <section className="mb-4 rounded-[--radius-card] border border-line bg-surface p-5">
+      <section className="mb-4 rounded-card border border-line bg-surface p-5">
         <h2 className="text-xs font-semibold uppercase tracking-wide text-ink-faint">
           Location
         </h2>
@@ -87,7 +87,7 @@ export default async function ItemDetailPage({
         {canManage && (
           <Link
             href={`/inventory/${item.id}/edit`}
-            className="mt-3 inline-flex min-h-11 items-center rounded-[--radius-control] border border-line px-4 text-sm font-medium text-ink"
+            className="mt-3 inline-flex min-h-11 items-center rounded-control border border-line px-4 text-sm font-medium text-ink"
           >
             Edit item
           </Link>
@@ -95,7 +95,7 @@ export default async function ItemDetailPage({
       </section>
 
       {item.description && (
-        <section className="mb-4 rounded-[--radius-card] border border-line bg-surface p-5">
+        <section className="mb-4 rounded-card border border-line bg-surface p-5">
           <h2 className="text-xs font-semibold uppercase tracking-wide text-ink-faint">
             Description
           </h2>
@@ -105,7 +105,7 @@ export default async function ItemDetailPage({
         </section>
       )}
 
-      <section className="rounded-[--radius-card] border border-line bg-surface p-5">
+      <section className="rounded-card border border-line bg-surface p-5">
         <h2 className="text-xs font-semibold uppercase tracking-wide text-ink-faint">
           Who has it out
         </h2>

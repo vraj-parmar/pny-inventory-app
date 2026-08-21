@@ -44,7 +44,7 @@ export function ExportCard({
 
   return (
     <li
-      className={`rounded-[--radius-card] border p-5 ${
+      className={`rounded-card border p-5 ${
         containsPhones ? "border-warn/40 bg-warn-soft" : "border-line bg-surface"
       }`}
     >
@@ -85,7 +85,7 @@ export function ExportCard({
       {backwards && (
         <p
           role="alert"
-          className="mt-3 rounded-[--radius-control] border border-danger/30 bg-danger-soft p-2.5 text-sm text-danger"
+          className="mt-3 rounded-control border border-danger/30 bg-danger-soft p-2.5 text-sm text-danger"
         >
           The start date is after the end date, so this would export nothing.
         </p>
@@ -100,7 +100,7 @@ export function ExportCard({
           <button
             type="button"
             onClick={() => setConfirmed(true)}
-            className="mt-3 min-h-11 rounded-[--radius-control] border border-warn/40 bg-surface px-4 text-sm font-medium text-warn"
+            className="mt-3 min-h-11 rounded-control border border-warn/40 bg-surface px-4 text-sm font-medium text-warn"
           >
             I understand — show the download
           </button>
@@ -108,7 +108,7 @@ export function ExportCard({
       ) : backwards ? (
         <span
           aria-disabled="true"
-          className="mt-4 inline-flex min-h-11 cursor-not-allowed items-center rounded-[--radius-control] bg-brand px-4 text-sm font-medium text-white opacity-50"
+          className="mt-4 inline-flex min-h-11 cursor-not-allowed items-center rounded-control bg-brand px-4 text-sm font-medium text-white opacity-50"
         >
           Download .xlsx
         </span>
@@ -116,7 +116,7 @@ export function ExportCard({
         <a
           href={href}
           download
-          className="mt-4 inline-flex min-h-11 items-center rounded-[--radius-control] bg-brand px-4 text-sm font-medium text-white"
+          className="mt-4 inline-flex min-h-11 items-center rounded-control bg-brand px-4 text-sm font-medium text-white"
         >
           Download .xlsx
         </a>
@@ -126,4 +126,4 @@ export function ExportCard({
 }
 
 const fieldClass =
-  "min-h-11 rounded-[--radius-control] border border-line bg-surface px-3 text-sm text-ink";
+  "min-h-11 rounded-control border border-line bg-surface px-3 text-sm text-ink";

@@ -32,7 +32,7 @@ export function IssueTemporarySid() {
 
   if (result?.ok) {
     return (
-      <section className="rounded-[--radius-card] border border-ok/30 bg-ok-soft p-5">
+      <section className="rounded-card border border-ok/30 bg-ok-soft p-5">
         <h2 className="text-sm font-semibold text-ok">
           Temporary ID issued to {result.fullName}
         </h2>
@@ -55,7 +55,7 @@ export function IssueTemporarySid() {
         <button
           type="button"
           onClick={() => setOpen(false)}
-          className="mt-4 min-h-11 rounded-[--radius-control] bg-brand px-4 text-sm font-medium text-white"
+          className="mt-4 min-h-11 rounded-control bg-brand px-4 text-sm font-medium text-white"
         >
           Done
         </button>
@@ -68,7 +68,7 @@ export function IssueTemporarySid() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="flex min-h-12 w-full items-center justify-center rounded-[--radius-control] bg-brand px-5 text-base font-medium text-white"
+        className="flex min-h-12 w-full items-center justify-center rounded-control bg-brand px-5 text-base font-medium text-white"
       >
         Issue a temporary ID
       </button>
@@ -78,7 +78,7 @@ export function IssueTemporarySid() {
   return (
     <form
       action={formAction}
-      className="rounded-[--radius-card] border border-line bg-surface p-5"
+      className="rounded-card border border-line bg-surface p-5"
     >
       <h2 className="text-base font-semibold text-ink">Issue a temporary ID</h2>
       <p className="mt-1 text-sm text-ink-soft">
@@ -90,7 +90,7 @@ export function IssueTemporarySid() {
       {result && !result.ok && (
         <p
           role="alert"
-          className="mt-4 rounded-[--radius-control] border border-danger/30 bg-danger-soft p-3 text-sm text-danger"
+          className="mt-4 rounded-control border border-danger/30 bg-danger-soft p-3 text-sm text-danger"
         >
           {result.message}
         </p>
@@ -146,7 +146,7 @@ export function IssueTemporarySid() {
         <button
           type="button"
           onClick={() => setOpen(false)}
-          className="flex min-h-12 items-center rounded-[--radius-control] border border-line px-5 text-base font-medium text-ink-soft"
+          className="flex min-h-12 items-center rounded-control border border-line px-5 text-base font-medium text-ink-soft"
         >
           Cancel
         </button>
@@ -199,7 +199,7 @@ export function RetireTemporary({ person }: { person: PersonSummary }) {
         <button
           type="button"
           onClick={() => setConfirming(false)}
-          className="min-h-11 rounded-[--radius-control] border border-line px-4 text-sm font-medium text-ink-soft"
+          className="min-h-11 rounded-control border border-line px-4 text-sm font-medium text-ink-soft"
         >
           Cancel
         </button>
@@ -209,7 +209,7 @@ export function RetireTemporary({ person }: { person: PersonSummary }) {
 }
 
 const input =
-  "min-h-12 w-full rounded-[--radius-control] border border-line bg-surface px-3.5 text-base text-ink placeholder:text-ink-faint";
+  "min-h-12 w-full rounded-control border border-line bg-surface px-3.5 text-base text-ink placeholder:text-ink-faint";
 
 function Submit() {
   const { pending } = useFormStatus();
@@ -217,7 +217,7 @@ function Submit() {
     <button
       type="submit"
       disabled={pending}
-      className="flex min-h-12 flex-1 items-center justify-center rounded-[--radius-control] bg-brand px-5 text-base font-medium text-white disabled:opacity-60"
+      className="flex min-h-12 flex-1 items-center justify-center rounded-control bg-brand px-5 text-base font-medium text-white disabled:opacity-60"
     >
       {pending ? "Issuing…" : "Issue the ID"}
     </button>
@@ -230,7 +230,7 @@ function RetireSubmit() {
     <button
       type="submit"
       disabled={pending}
-      className="min-h-11 rounded-[--radius-control] bg-danger px-4 text-sm font-medium text-white disabled:opacity-60"
+      className="min-h-11 rounded-control bg-danger px-4 text-sm font-medium text-white disabled:opacity-60"
     >
       {pending ? "…" : "Yes, retire"}
     </button>

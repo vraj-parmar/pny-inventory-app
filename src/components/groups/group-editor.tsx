@@ -81,7 +81,7 @@ export function GroupEditor({
       </header>
 
       {group.hasCollected && (
-        <p className="rounded-[--radius-card] border border-brand/30 bg-brand-soft p-4 text-sm text-ink">
+        <p className="rounded-card border border-brand/30 bg-brand-soft p-4 text-sm text-ink">
           <strong className="text-brand">This group has collected</strong> and still
           has items out. The loan belongs to {group.leadName} — they are on the
           overdue list for anything not returned, and checking in under their SID
@@ -97,7 +97,7 @@ export function GroupEditor({
         </p>
 
         {group.allocations.length === 0 ? (
-          <p className="rounded-[--radius-card] border border-dashed border-line-strong bg-surface px-5 py-8 text-center text-sm text-ink-soft">
+          <p className="rounded-card border border-dashed border-line-strong bg-surface px-5 py-8 text-center text-sm text-ink-soft">
             Nothing planned yet. Add the items this group collects.
           </p>
         ) : (
@@ -139,7 +139,7 @@ function AllocationRow({
   const short = line.packedQty !== null && line.packedQty !== line.plannedQty;
 
   return (
-    <li className="rounded-[--radius-card] border border-line bg-surface p-4">
+    <li className="rounded-card border border-line bg-surface p-4">
       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
         <div className="min-w-0">
           <p className="font-medium text-ink">
@@ -157,7 +157,7 @@ function AllocationRow({
       </div>
 
       {line.overAllocated && (
-        <p className="mt-2 rounded-[--radius-control] border border-warn/30 bg-warn-soft p-2.5 text-sm text-warn">
+        <p className="mt-2 rounded-control border border-warn/30 bg-warn-soft p-2.5 text-sm text-warn">
           {line.plannedEverywhere} planned across all groups, {line.totalQty} in
           stock. Not blocked — but the shelf runs out in arrival order.
         </p>
@@ -184,7 +184,7 @@ function AllocationRow({
               inputMode="numeric"
               min={1}
               defaultValue={line.plannedQty}
-              className="mt-1 min-h-11 w-full rounded-[--radius-control] border border-line bg-surface px-3 text-base text-ink"
+              className="mt-1 min-h-11 w-full rounded-control border border-line bg-surface px-3 text-base text-ink"
             />
           </label>
           <SmallSubmit label="Save" />
@@ -203,7 +203,7 @@ function AllocationRow({
               inputMode="numeric"
               min={0}
               defaultValue={line.packedQty ?? ""}
-              className="mt-1 min-h-11 w-full rounded-[--radius-control] border border-line bg-surface px-3 text-base text-ink"
+              className="mt-1 min-h-11 w-full rounded-control border border-line bg-surface px-3 text-base text-ink"
             />
           </label>
           <SmallSubmit label="Save" />
@@ -220,7 +220,7 @@ function AllocationRow({
           <button
             type="button"
             onClick={() => setRemoving(false)}
-            className="min-h-11 rounded-[--radius-control] border border-line px-4 text-sm font-medium text-ink-soft"
+            className="min-h-11 rounded-control border border-line px-4 text-sm font-medium text-ink-soft"
           >
             Cancel
           </button>
@@ -250,7 +250,7 @@ function AddAllocation({
   return (
     <form
       action={formAction}
-      className="rounded-[--radius-card] border border-line bg-surface p-4"
+      className="rounded-card border border-line bg-surface p-4"
     >
       <h2 className="text-sm font-semibold text-ink">Add an item</h2>
       <input type="hidden" name="groupId" value={groupId} />
@@ -263,7 +263,7 @@ function AddAllocation({
           <select
             name="itemId"
             required
-            className="mt-1 min-h-11 w-full rounded-[--radius-control] border border-line bg-surface px-3 text-base text-ink"
+            className="mt-1 min-h-11 w-full rounded-control border border-line bg-surface px-3 text-base text-ink"
           >
             {items.map((item) => (
               <option key={item.id} value={item.id}>
@@ -282,7 +282,7 @@ function AddAllocation({
             min={1}
             defaultValue={1}
             required
-            className="mt-1 min-h-11 w-full rounded-[--radius-control] border border-line bg-surface px-3 text-base text-ink"
+            className="mt-1 min-h-11 w-full rounded-control border border-line bg-surface px-3 text-base text-ink"
           />
         </label>
 
@@ -308,7 +308,7 @@ function PackToggle({
   return (
     <form
       action={formAction}
-      className="rounded-[--radius-card] border border-line bg-surface p-4"
+      className="rounded-card border border-line bg-surface p-4"
     >
       <input type="hidden" name="groupId" value={groupId} />
       <input type="hidden" name="isPacked" value={String(!isPacked)} />
@@ -334,7 +334,7 @@ function PackToggle({
       <button
         type="submit"
         disabled={!hasLines && !isPacked}
-        className="mt-3 min-h-11 rounded-[--radius-control] border border-line-strong px-4 text-sm font-medium text-ink disabled:opacity-50"
+        className="mt-3 min-h-11 rounded-control border border-line-strong px-4 text-sm font-medium text-ink disabled:opacity-50"
       >
         {isPacked ? "Reopen for packing" : "Mark packed"}
       </button>
@@ -347,7 +347,7 @@ function LeadForm({ group }: { group: GroupDetail }) {
 
   if (group.hasCollected) {
     return (
-      <section className="rounded-[--radius-card] border border-line bg-surface p-4">
+      <section className="rounded-card border border-line bg-surface p-4">
         <h2 className="text-sm font-semibold text-ink">Group lead</h2>
         <p className="mt-1 text-sm text-ink-soft">
           The lead cannot change while the group has items out — the loan is
@@ -366,7 +366,7 @@ function LeadForm({ group }: { group: GroupDetail }) {
   return (
     <form
       action={formAction}
-      className="rounded-[--radius-card] border border-line bg-surface p-4"
+      className="rounded-card border border-line bg-surface p-4"
     >
       <input type="hidden" name="groupId" value={group.id} />
 
@@ -387,7 +387,7 @@ function LeadForm({ group }: { group: GroupDetail }) {
             required
             inputMode="numeric"
             maxLength={20}
-            className="mt-1 min-h-11 w-full rounded-[--radius-control] border border-line bg-surface px-3 text-base text-ink"
+            className="mt-1 min-h-11 w-full rounded-control border border-line bg-surface px-3 text-base text-ink"
           />
         </label>
         <SmallSubmit label="Change lead" />
@@ -402,7 +402,7 @@ function Details({ group }: { group: GroupDetail }) {
   return (
     <form
       action={formAction}
-      className="rounded-[--radius-card] border border-line bg-surface p-4"
+      className="rounded-card border border-line bg-surface p-4"
     >
       <input type="hidden" name="id" value={group.id} />
 
@@ -418,7 +418,7 @@ function Details({ group }: { group: GroupDetail }) {
             defaultValue={group.name}
             required
             maxLength={120}
-            className="mt-1 min-h-11 w-full rounded-[--radius-control] border border-line bg-surface px-3 text-base text-ink"
+            className="mt-1 min-h-11 w-full rounded-control border border-line bg-surface px-3 text-base text-ink"
           />
         </label>
 
@@ -429,7 +429,7 @@ function Details({ group }: { group: GroupDetail }) {
             defaultValue={group.notes ?? ""}
             rows={2}
             maxLength={2000}
-            className="mt-1 w-full rounded-[--radius-control] border border-line bg-surface px-3 py-2.5 text-base text-ink"
+            className="mt-1 w-full rounded-control border border-line bg-surface px-3 py-2.5 text-base text-ink"
           />
         </label>
 
@@ -445,7 +445,7 @@ function Banner({ state }: { state: FormState }) {
   return (
     <p
       role={state.ok ? "status" : "alert"}
-      className={`mt-3 rounded-[--radius-control] p-2.5 text-sm ${
+      className={`mt-3 rounded-control p-2.5 text-sm ${
         state.ok
           ? "border border-ok/30 bg-ok-soft text-ok"
           : "border border-danger/30 bg-danger-soft text-danger"
@@ -462,7 +462,7 @@ function SmallSubmit({ label }: { label: string }) {
     <button
       type="submit"
       disabled={pending}
-      className="min-h-11 shrink-0 rounded-[--radius-control] border border-line-strong px-4 text-sm font-medium text-ink disabled:opacity-50"
+      className="min-h-11 shrink-0 rounded-control border border-line-strong px-4 text-sm font-medium text-ink disabled:opacity-50"
     >
       {pending ? "…" : label}
     </button>
@@ -475,7 +475,7 @@ function DangerSubmit({ label }: { label: string }) {
     <button
       type="submit"
       disabled={pending}
-      className="min-h-11 rounded-[--radius-control] bg-danger px-4 text-sm font-medium text-white disabled:opacity-50"
+      className="min-h-11 rounded-control bg-danger px-4 text-sm font-medium text-white disabled:opacity-50"
     >
       {pending ? "…" : label}
     </button>

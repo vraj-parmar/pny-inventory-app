@@ -122,7 +122,7 @@ export default async function ShipmentPage({
       )}
 
       {received && (
-        <p className="mt-6 rounded-[--radius-card] border border-ok/30 bg-ok-soft p-4 text-sm text-ok">
+        <p className="mt-6 rounded-card border border-ok/30 bg-ok-soft p-4 text-sm text-ok">
           <strong>Received.</strong> {unitsArriving} units were added to tent stock.
           This cannot be undone — use a stock adjustment on the item to correct a
           count.
@@ -147,7 +147,7 @@ function Figure({
     muted: "text-ink-faint",
   };
   return (
-    <div className="rounded-[--radius-control] border border-line bg-surface p-3 text-center">
+    <div className="rounded-control border border-line bg-surface p-3 text-center">
       <p className={`tabular text-xl font-semibold ${tones[tone]}`}>{value}</p>
       <p className="text-xs text-ink-soft">{label}</p>
     </div>

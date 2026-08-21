@@ -18,7 +18,7 @@ export function EmptyState({
   action?: { href: string; label: string };
 }) {
   return (
-    <div className="rounded-[--radius-card] border border-dashed border-line-strong bg-surface px-6 py-12 text-center">
+    <div className="rounded-card border border-dashed border-line-strong bg-surface px-6 py-12 text-center">
       <p className="text-sm font-semibold text-ink">{title}</p>
       {detail && (
         <p className="mx-auto mt-1.5 max-w-sm text-sm text-ink-soft">{detail}</p>
@@ -26,7 +26,7 @@ export function EmptyState({
       {action && (
         <Link
           href={action.href}
-          className="mt-4 inline-flex min-h-11 items-center rounded-[--radius-control] bg-brand px-4 text-sm font-medium text-white"
+          className="mt-4 inline-flex min-h-11 items-center rounded-control bg-brand px-4 text-sm font-medium text-white"
         >
           {action.label}
         </Link>
@@ -45,7 +45,7 @@ export function ErrorState({
   return (
     <div
       role="alert"
-      className="rounded-[--radius-card] border border-danger/30 bg-danger-soft px-6 py-8 text-center"
+      className="rounded-card border border-danger/30 bg-danger-soft px-6 py-8 text-center"
     >
       <p className="text-sm font-semibold text-danger">{title}</p>
       {detail && <p className="mt-1.5 text-sm text-ink-soft">{detail}</p>}
@@ -60,7 +60,7 @@ export function ListSkeleton({ rows = 6 }: { rows?: number }) {
       {Array.from({ length: rows }, (_, index) => (
         <li
           key={index}
-          className="h-[4.5rem] animate-pulse rounded-[--radius-card] border border-line bg-surface"
+          className="h-[4.5rem] animate-pulse rounded-card border border-line bg-surface"
         />
       ))}
     </ul>

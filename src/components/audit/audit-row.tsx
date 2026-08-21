@@ -24,7 +24,7 @@ export function AuditRow({ entry }: { entry: AuditEntry }) {
         : "border-line bg-surface";
 
   return (
-    <li className={`rounded-[--radius-card] border p-4 ${tone}`}>
+    <li className={`rounded-card border p-4 ${tone}`}>
       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
         <div className="min-w-0 flex-1">
           <p className="text-sm text-ink">{entry.summary}</p>
@@ -64,7 +64,7 @@ export function AuditRow({ entry }: { entry: AuditEntry }) {
             type="button"
             onClick={() => setOpen((value) => !value)}
             aria-expanded={open}
-            className="min-h-9 shrink-0 rounded-[--radius-control] border border-line bg-surface px-3 text-xs font-medium text-ink-soft"
+            className="min-h-9 shrink-0 rounded-control border border-line bg-surface px-3 text-xs font-medium text-ink-soft"
           >
             {open ? "Hide" : "Details"}
           </button>
@@ -72,7 +72,7 @@ export function AuditRow({ entry }: { entry: AuditEntry }) {
       </div>
 
       {open && hasData && (
-        <pre className="mt-3 overflow-x-auto rounded-[--radius-control] border border-line bg-surface-sunken p-3 text-xs text-ink">
+        <pre className="mt-3 overflow-x-auto rounded-control border border-line bg-surface-sunken p-3 text-xs text-ink">
           {JSON.stringify(entry.data, null, 2)}
         </pre>
       )}

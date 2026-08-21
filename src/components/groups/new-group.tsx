@@ -21,7 +21,7 @@ export function NewGroup() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="flex min-h-12 w-full items-center justify-center rounded-[--radius-control] bg-brand px-5 text-base font-medium text-white"
+        className="flex min-h-12 w-full items-center justify-center rounded-control bg-brand px-5 text-base font-medium text-white"
       >
         New group
       </button>
@@ -31,14 +31,14 @@ export function NewGroup() {
   return (
     <form
       action={formAction}
-      className="rounded-[--radius-card] border border-line bg-surface p-5"
+      className="rounded-card border border-line bg-surface p-5"
     >
       <h2 className="text-base font-semibold text-ink">New group</h2>
 
       {state.message && !state.ok && (
         <p
           role="alert"
-          className="mt-4 rounded-[--radius-control] border border-danger/30 bg-danger-soft p-3 text-sm text-danger"
+          className="mt-4 rounded-control border border-danger/30 bg-danger-soft p-3 text-sm text-danger"
         >
           {state.message}
         </p>
@@ -52,7 +52,7 @@ export function NewGroup() {
             required
             maxLength={120}
             placeholder="e.g. Bal Mandal — Coach 3"
-            className="mt-1.5 min-h-12 w-full rounded-[--radius-control] border border-line bg-surface px-3.5 text-base text-ink placeholder:text-ink-faint"
+            className="mt-1.5 min-h-12 w-full rounded-control border border-line bg-surface px-3.5 text-base text-ink placeholder:text-ink-faint"
           />
         </label>
 
@@ -66,7 +66,7 @@ export function NewGroup() {
             required
             inputMode="numeric"
             maxLength={20}
-            className="mt-1.5 min-h-12 w-full rounded-[--radius-control] border border-line bg-surface px-3.5 text-base text-ink"
+            className="mt-1.5 min-h-12 w-full rounded-control border border-line bg-surface px-3.5 text-base text-ink"
           />
         </label>
 
@@ -75,7 +75,7 @@ export function NewGroup() {
           <select
             name="gender"
             defaultValue="GENTS"
-            className="mt-1.5 min-h-12 w-full rounded-[--radius-control] border border-line bg-surface px-3.5 text-base text-ink"
+            className="mt-1.5 min-h-12 w-full rounded-control border border-line bg-surface px-3.5 text-base text-ink"
           >
             <option value="GENTS">Gents</option>
             <option value="LADIES">Ladies</option>
@@ -90,7 +90,7 @@ export function NewGroup() {
             name="notes"
             rows={2}
             maxLength={2000}
-            className="mt-1.5 w-full rounded-[--radius-control] border border-line bg-surface px-3.5 py-3 text-base text-ink"
+            className="mt-1.5 w-full rounded-control border border-line bg-surface px-3.5 py-3 text-base text-ink"
           />
         </label>
       </div>
@@ -100,7 +100,7 @@ export function NewGroup() {
         <button
           type="button"
           onClick={() => setOpen(false)}
-          className="flex min-h-12 items-center rounded-[--radius-control] border border-line px-5 text-base font-medium text-ink-soft"
+          className="flex min-h-12 items-center rounded-control border border-line px-5 text-base font-medium text-ink-soft"
         >
           Cancel
         </button>
@@ -115,7 +115,7 @@ function Submit() {
     <button
       type="submit"
       disabled={pending}
-      className="flex min-h-12 flex-1 items-center justify-center rounded-[--radius-control] bg-brand px-5 text-base font-medium text-white disabled:opacity-60"
+      className="flex min-h-12 flex-1 items-center justify-center rounded-control bg-brand px-5 text-base font-medium text-white disabled:opacity-60"
     >
       {pending ? "Creating…" : "Create group"}
     </button>

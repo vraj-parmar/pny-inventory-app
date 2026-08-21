@@ -66,7 +66,7 @@ export default async function ReturnsPage({
           <Link
             key={value}
             href={`/returns?tab=${value}${qs ? `&${qs}` : ""}`}
-            className={`min-h-11 flex-1 rounded-[--radius-control] border px-3 text-center text-sm font-medium leading-[2.75rem] ${
+            className={`min-h-11 flex-1 rounded-control border px-3 text-center text-sm font-medium leading-[2.75rem] ${
               tab === value
                 ? "border-brand bg-brand-soft text-brand"
                 : "border-line bg-surface text-ink-soft"
@@ -77,7 +77,7 @@ export default async function ReturnsPage({
         ))}
       </div>
 
-      <details className="mb-5 rounded-[--radius-card] border border-line bg-surface p-4" open={filtersActive}>
+      <details className="mb-5 rounded-card border border-line bg-surface p-4" open={filtersActive}>
         <summary className="cursor-pointer text-sm font-medium text-brand">
           Filters{filtersActive ? " (active)" : ""}
         </summary>
@@ -89,18 +89,18 @@ export default async function ReturnsPage({
               defaultValue={params.sid ?? ""}
               placeholder="SID"
               inputMode="numeric"
-              className="min-h-12 rounded-[--radius-control] border border-line bg-surface px-3.5 text-base text-ink"
+              className="min-h-12 rounded-control border border-line bg-surface px-3.5 text-base text-ink"
             />
             <input
               name="name"
               defaultValue={params.name ?? ""}
               placeholder="Name"
-              className="min-h-12 rounded-[--radius-control] border border-line bg-surface px-3.5 text-base text-ink"
+              className="min-h-12 rounded-control border border-line bg-surface px-3.5 text-base text-ink"
             />
             <select
               name="itemId"
               defaultValue={params.itemId ?? ""}
-              className="min-h-12 rounded-[--radius-control] border border-line bg-surface px-3 text-base text-ink"
+              className="min-h-12 rounded-control border border-line bg-surface px-3 text-base text-ink"
             >
               <option value="">Any item</option>
               {items.map((item) => (
@@ -113,14 +113,14 @@ export default async function ReturnsPage({
           <div className="flex gap-2">
             <button
               type="submit"
-              className="min-h-11 rounded-[--radius-control] bg-ink px-4 text-sm font-medium text-white"
+              className="min-h-11 rounded-control bg-ink px-4 text-sm font-medium text-white"
             >
               Apply
             </button>
             {filtersActive && (
               <Link
                 href={`/returns?tab=${tab}`}
-                className="flex min-h-11 items-center rounded-[--radius-control] border border-line px-4 text-sm font-medium text-ink-soft"
+                className="flex min-h-11 items-center rounded-control border border-line px-4 text-sm font-medium text-ink-soft"
               >
                 Clear
               </Link>
@@ -200,7 +200,7 @@ function Section({
           {rows.map((row) => (
             <li
               key={`${row.personId}-${row.itemId}-${row.dueDate}`}
-              className={`rounded-[--radius-card] border bg-surface p-4 ${
+              className={`rounded-card border bg-surface p-4 ${
                 tone === "danger"
                   ? "border-danger/30"
                   : tone === "warn"
@@ -242,7 +242,7 @@ function Section({
                   <PhoneReveal sid={row.sid} hasPhone={row.hasPhone} context="overdue" />
                   <Link
                     href="/desk/check-in"
-                    className="min-h-9 rounded-[--radius-control] bg-brand px-3 text-xs font-medium leading-9 text-white"
+                    className="min-h-9 rounded-control bg-brand px-3 text-xs font-medium leading-9 text-white"
                   >
                     Take it back
                   </Link>

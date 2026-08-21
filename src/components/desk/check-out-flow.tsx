@@ -145,14 +145,14 @@ export function CheckOutFlow({ today }: { today: string }) {
               autoFocus
               autoComplete="off"
               placeholder="e.g. 1001"
-              className="tabular mt-1 min-h-16 w-full rounded-[--radius-control] border border-line bg-surface px-4 text-2xl font-semibold text-ink placeholder:text-base placeholder:font-normal placeholder:text-ink-faint"
+              className="tabular mt-1 min-h-16 w-full rounded-control border border-line bg-surface px-4 text-2xl font-semibold text-ink placeholder:text-base placeholder:font-normal placeholder:text-ink-faint"
             />
           </label>
 
           {error && (
             <div
               role="alert"
-              className="rounded-[--radius-card] border border-danger/30 bg-danger-soft p-4"
+              className="rounded-card border border-danger/30 bg-danger-soft p-4"
             >
               <p className="text-sm font-semibold text-danger">{error}</p>
               <p className="mt-1 text-sm text-ink-soft">
@@ -166,7 +166,7 @@ export function CheckOutFlow({ today }: { today: string }) {
           <button
             type="submit"
             disabled={pending || sid.trim() === ""}
-            className="min-h-14 w-full rounded-[--radius-control] bg-brand px-5 text-base font-semibold text-white disabled:opacity-50"
+            className="min-h-14 w-full rounded-control bg-brand px-5 text-base font-semibold text-white disabled:opacity-50"
           >
             {pending ? "Looking up…" : "Look up"}
           </button>
@@ -194,7 +194,7 @@ export function CheckOutFlow({ today }: { today: string }) {
 
       {step === "review" && person && (
         <div className="space-y-4">
-          <section className="rounded-[--radius-card] border border-line bg-surface p-5">
+          <section className="rounded-card border border-line bg-surface p-5">
             <h2 className="text-xs font-semibold uppercase tracking-wide text-ink-faint">
               Collecting
             </h2>
@@ -222,7 +222,7 @@ export function CheckOutFlow({ today }: { today: string }) {
             </p>
           </section>
 
-          <section className="rounded-[--radius-card] border border-line bg-surface p-5">
+          <section className="rounded-card border border-line bg-surface p-5">
             <h2 className="text-xs font-semibold uppercase tracking-wide text-ink-faint">
               Expected back
             </h2>
@@ -236,7 +236,7 @@ export function CheckOutFlow({ today }: { today: string }) {
                   key={option.value}
                   type="button"
                   onClick={() => setReturnDate(option.value)}
-                  className={`min-h-11 rounded-[--radius-control] border px-4 text-sm font-medium ${
+                  className={`min-h-11 rounded-control border px-4 text-sm font-medium ${
                     returnDate === option.value
                       ? "border-brand bg-brand-soft text-brand"
                       : "border-line bg-surface text-ink-soft"
@@ -255,14 +255,14 @@ export function CheckOutFlow({ today }: { today: string }) {
                 setError(null);
               }}
               aria-label="Expected return date"
-              className="mt-3 min-h-12 w-full rounded-[--radius-control] border border-line bg-surface px-3.5 text-base text-ink"
+              className="mt-3 min-h-12 w-full rounded-control border border-line bg-surface px-3.5 text-base text-ink"
             />
           </section>
 
           {error && (
             <div
               role="alert"
-              className="rounded-[--radius-card] border border-danger/30 bg-danger-soft p-4 text-sm font-medium text-danger"
+              className="rounded-card border border-danger/30 bg-danger-soft p-4 text-sm font-medium text-danger"
             >
               {error}
             </div>
@@ -273,14 +273,14 @@ export function CheckOutFlow({ today }: { today: string }) {
               type="button"
               onClick={confirm}
               disabled={pending || error !== null}
-              className="min-h-14 flex-1 rounded-[--radius-control] bg-brand px-5 text-base font-semibold text-white disabled:opacity-60"
+              className="min-h-14 flex-1 rounded-control bg-brand px-5 text-base font-semibold text-white disabled:opacity-60"
             >
               {pending ? "Confirming…" : "Confirm check-out"}
             </button>
             <button
               type="button"
               onClick={() => setStep("items")}
-              className="min-h-14 rounded-[--radius-control] border border-line px-4 text-base font-medium text-ink-soft"
+              className="min-h-14 rounded-control border border-line px-4 text-base font-medium text-ink-soft"
             >
               Back
             </button>
@@ -304,7 +304,7 @@ function GroupNotice({ group }: { group: GroupPrefill }) {
 
   return (
     <div className="mb-5 space-y-3">
-      <section className="rounded-[--radius-card] border border-brand/30 bg-brand-soft p-4">
+      <section className="rounded-card border border-brand/30 bg-brand-soft p-4">
         <p className="text-sm font-semibold text-brand">
           Group collection · {group.name}
         </p>
@@ -321,7 +321,7 @@ function GroupNotice({ group }: { group: GroupPrefill }) {
       {group.reduced.length > 0 && (
         <section
           role="alert"
-          className="rounded-[--radius-card] border border-warn/30 bg-warn-soft p-4"
+          className="rounded-card border border-warn/30 bg-warn-soft p-4"
         >
           <p className="text-sm font-semibold text-warn">
             {group.reduced.length} line{group.reduced.length === 1 ? "" : "s"}{" "}
@@ -344,7 +344,7 @@ function GroupNotice({ group }: { group: GroupPrefill }) {
       {alreadyOut.length > 0 && (
         <section
           role="alert"
-          className="rounded-[--radius-card] border border-warn/30 bg-warn-soft p-4"
+          className="rounded-card border border-warn/30 bg-warn-soft p-4"
         >
           <p className="text-sm font-semibold text-warn">
             This group already has items out

@@ -79,7 +79,7 @@ export default async function PeoplePage({
           defaultValue={query}
           placeholder="Search SID or name"
           aria-label="Search the directory"
-          className="min-h-12 w-full rounded-[--radius-control] border border-line bg-surface px-4 text-base text-ink placeholder:text-ink-faint"
+          className="min-h-12 w-full rounded-control border border-line bg-surface px-4 text-base text-ink placeholder:text-ink-faint"
         />
 
         <div className="flex flex-wrap gap-2">
@@ -90,7 +90,7 @@ export default async function PeoplePage({
               <select
                 name="gender"
                 defaultValue={gender}
-                className="min-h-11 rounded-[--radius-control] border border-line bg-surface px-3 text-sm text-ink"
+                className="min-h-11 rounded-control border border-line bg-surface px-3 text-sm text-ink"
               >
                 <option value="ALL">Everyone</option>
                 <option value="GENTS">Gents</option>
@@ -101,7 +101,7 @@ export default async function PeoplePage({
 
           <button
             type="submit"
-            className="min-h-11 rounded-[--radius-control] bg-ink px-4 text-sm font-medium text-white"
+            className="min-h-11 rounded-control bg-ink px-4 text-sm font-medium text-white"
           >
             Search
           </button>
@@ -109,7 +109,7 @@ export default async function PeoplePage({
           {filtered && (
             <Link
               href="/admin/people"
-              className="flex min-h-11 items-center rounded-[--radius-control] border border-line px-4 text-sm font-medium text-ink-soft"
+              className="flex min-h-11 items-center rounded-control border border-line px-4 text-sm font-medium text-ink-soft"
             >
               Clear
             </Link>
@@ -145,7 +145,7 @@ export default async function PeoplePage({
           {directory.people.map((person) => (
             <li
               key={person.id}
-              className="rounded-[--radius-card] border border-line bg-surface p-4"
+              className="rounded-card border border-line bg-surface p-4"
             >
               <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
                 <div className="min-w-0">
@@ -196,7 +196,7 @@ export default async function PeoplePage({
           {directory.page > 1 ? (
             <Link
               href={pageHref(directory.page - 1)}
-              className="flex min-h-11 items-center rounded-[--radius-control] border border-line px-4 text-sm font-medium text-ink"
+              className="flex min-h-11 items-center rounded-control border border-line px-4 text-sm font-medium text-ink"
             >
               Previous
             </Link>
@@ -211,7 +211,7 @@ export default async function PeoplePage({
           {directory.page < lastPage ? (
             <Link
               href={pageHref(directory.page + 1)}
-              className="flex min-h-11 items-center rounded-[--radius-control] border border-line px-4 text-sm font-medium text-ink"
+              className="flex min-h-11 items-center rounded-control border border-line px-4 text-sm font-medium text-ink"
             >
               Next
             </Link>

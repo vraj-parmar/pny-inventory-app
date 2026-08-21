@@ -35,7 +35,7 @@ export function CompleteReceiving({
 
   if (!allCounted) {
     return (
-      <div className="rounded-[--radius-card] border border-line bg-surface-sunken p-4 text-sm text-ink-soft">
+      <div className="rounded-card border border-line bg-surface-sunken p-4 text-sm text-ink-soft">
         {remaining} item{remaining === 1 ? "" : "s"} still to count before this
         shipment can be received.
       </div>
@@ -43,7 +43,7 @@ export function CompleteReceiving({
   }
 
   return (
-    <div className="rounded-[--radius-card] border border-brand/30 bg-brand-soft p-5">
+    <div className="rounded-card border border-brand/30 bg-brand-soft p-5">
       <h2 className="font-semibold text-ink">Receive into the tent</h2>
       <p className="mt-1 text-sm text-ink-soft">
         Adds {unitsArriving} units to stock and makes them available to lend.
@@ -54,13 +54,13 @@ export function CompleteReceiving({
         <button
           type="button"
           onClick={() => setConfirming(true)}
-          className="mt-4 flex min-h-12 w-full items-center justify-center rounded-[--radius-control] bg-brand px-5 text-base font-medium text-white"
+          className="mt-4 flex min-h-12 w-full items-center justify-center rounded-control bg-brand px-5 text-base font-medium text-white"
         >
           Review and receive
         </button>
       ) : (
         <div className="mt-4 space-y-4">
-          <div className="rounded-[--radius-control] border border-line bg-surface p-3">
+          <div className="rounded-control border border-line bg-surface p-3">
             <p className="text-xs font-semibold uppercase tracking-wide text-ink-faint">
               Stock after receiving
             </p>
@@ -91,7 +91,7 @@ export function CompleteReceiving({
             <button
               type="button"
               onClick={() => setConfirming(false)}
-              className="min-h-12 rounded-[--radius-control] border border-line bg-surface px-5 text-base font-medium text-ink-soft"
+              className="min-h-12 rounded-control border border-line bg-surface px-5 text-base font-medium text-ink-soft"
             >
               Cancel
             </button>
@@ -108,7 +108,7 @@ function ConfirmButton() {
     <button
       type="submit"
       disabled={pending}
-      className="flex min-h-12 flex-1 items-center justify-center rounded-[--radius-control] bg-brand px-5 text-base font-medium text-white disabled:opacity-60"
+      className="flex min-h-12 flex-1 items-center justify-center rounded-control bg-brand px-5 text-base font-medium text-white disabled:opacity-60"
     >
       {pending ? "Receiving…" : "Confirm — add to stock"}
     </button>

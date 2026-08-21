@@ -60,7 +60,7 @@ export function ImportPanel({
     applied.status !== "applied";
 
   return (
-    <section className="rounded-[--radius-card] border border-line bg-surface p-5">
+    <section className="rounded-card border border-line bg-surface p-5">
       <h2 className="text-lg font-semibold text-ink">{title}</h2>
       <p className="mt-1 text-sm text-ink-soft">{description}</p>
 
@@ -93,7 +93,7 @@ export function ImportPanel({
           accept=".csv,.xlsx,.xlsm,text/csv"
           required
           onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-          className="block w-full text-sm text-ink file:mr-3 file:min-h-11 file:rounded-[--radius-control] file:border-0 file:bg-brand-soft file:px-4 file:text-sm file:font-medium file:text-brand"
+          className="block w-full text-sm text-ink file:mr-3 file:min-h-11 file:rounded-control file:border-0 file:bg-brand-soft file:px-4 file:text-sm file:font-medium file:text-brand"
         />
         <SubmitButton
           label="Preview changes"
@@ -106,7 +106,7 @@ export function ImportPanel({
       {state.status === "error" && (
         <div
           role="alert"
-          className="mt-4 rounded-[--radius-control] border border-danger/30 bg-danger-soft p-3 text-sm text-danger"
+          className="mt-4 rounded-control border border-danger/30 bg-danger-soft p-3 text-sm text-danger"
         >
           {state.message}
         </div>
@@ -115,7 +115,7 @@ export function ImportPanel({
       {applied.status === "applied" && (
         <div
           role="status"
-          className="mt-4 rounded-[--radius-control] border border-ok/30 bg-ok-soft p-3 text-sm text-ok"
+          className="mt-4 rounded-control border border-ok/30 bg-ok-soft p-3 text-sm text-ok"
         >
           <strong>Imported.</strong> {applied.applied?.created} created,{" "}
           {applied.applied?.updated} updated, {applied.applied?.unchanged} unchanged.
@@ -132,7 +132,7 @@ export function ImportPanel({
           </div>
 
           {plan.warnings.length > 0 && (
-            <ul className="space-y-1 rounded-[--radius-control] border border-warn/30 bg-warn-soft p-3 text-sm text-warn">
+            <ul className="space-y-1 rounded-control border border-warn/30 bg-warn-soft p-3 text-sm text-warn">
               {plan.warnings.map((warning) => (
                 <li key={warning}>{warning}</li>
               ))}
@@ -140,7 +140,7 @@ export function ImportPanel({
           )}
 
           {errors.length > 0 && (
-            <div className="rounded-[--radius-control] border border-danger/30 bg-danger-soft p-3">
+            <div className="rounded-control border border-danger/30 bg-danger-soft p-3">
               <p className="text-sm font-semibold text-danger">
                 {errors.length} problem{errors.length === 1 ? "" : "s"} — nothing
                 will be imported until these are fixed.
@@ -281,7 +281,7 @@ function Count({
     danger: value > 0 ? "text-danger" : "text-ink-faint",
   };
   return (
-    <div className="rounded-[--radius-control] border border-line p-3 text-center">
+    <div className="rounded-control border border-line p-3 text-center">
       <p className={`tabular text-2xl font-semibold ${tones[tone]}`}>{value}</p>
       <p className="text-xs text-ink-soft">{label}</p>
     </div>
@@ -304,7 +304,7 @@ function SubmitButton({
     <button
       type="submit"
       disabled={pending || disabled}
-      className={`flex min-h-12 w-full items-center justify-center rounded-[--radius-control] px-5 text-base font-medium disabled:opacity-50 ${
+      className={`flex min-h-12 w-full items-center justify-center rounded-control px-5 text-base font-medium disabled:opacity-50 ${
         variant === "primary"
           ? "bg-brand text-white"
           : "border border-line bg-surface text-ink"

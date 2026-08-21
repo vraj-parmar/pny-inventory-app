@@ -104,7 +104,7 @@ export default async function DashboardPage() {
 
       {hasCapability(user, "backup.runNow") && <BackupStatus backup={backup} />}
 
-      <section className="mt-8 rounded-[--radius-card] border border-line bg-surface p-5">
+      <section className="mt-8 rounded-card border border-line bg-surface p-5">
         <h2 className="text-sm font-semibold text-ink">Build progress</h2>
         <p className="mt-1 text-sm text-ink-soft">
           Week 1 lays the foundation. Check-out and check-in — and the loan
@@ -182,7 +182,7 @@ function BackupStatus({
 }) {
   if (!backup) {
     return (
-      <section className="mt-6 rounded-[--radius-card] border border-warn/30 bg-warn-soft p-4">
+      <section className="mt-6 rounded-card border border-warn/30 bg-warn-soft p-4">
         <h2 className="text-sm font-semibold text-warn">Backup has never run</h2>
         <p className="mt-1 text-sm text-ink-soft">
           There is nothing to fall back to if the app is unavailable. Take one
@@ -206,7 +206,7 @@ function BackupStatus({
 
   return (
     <section
-      className={`mt-6 rounded-[--radius-card] border p-4 ${
+      className={`mt-6 rounded-card border p-4 ${
         failing
           ? "border-danger/30 bg-danger-soft"
           : old

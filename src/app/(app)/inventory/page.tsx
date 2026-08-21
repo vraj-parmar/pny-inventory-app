@@ -74,7 +74,7 @@ export default async function InventoryPage({
         {canManage && (
           <Link
             href="/inventory/new"
-            className="flex min-h-11 items-center rounded-[--radius-control] bg-brand px-4 text-sm font-medium text-white"
+            className="flex min-h-11 items-center rounded-control bg-brand px-4 text-sm font-medium text-white"
           >
             Add item
           </Link>
@@ -89,7 +89,7 @@ export default async function InventoryPage({
             defaultValue={params.q ?? ""}
             placeholder="Search code, name or category"
             aria-label="Search inventory"
-            className="min-h-12 w-full rounded-[--radius-control] border border-line bg-surface px-4 text-base text-ink placeholder:text-ink-faint"
+            className="min-h-12 w-full rounded-control border border-line bg-surface px-4 text-base text-ink placeholder:text-ink-faint"
           />
         </div>
 
@@ -123,7 +123,7 @@ export default async function InventoryPage({
 
           <button
             type="submit"
-            className="min-h-11 rounded-[--radius-control] bg-ink px-4 text-sm font-medium text-white"
+            className="min-h-11 rounded-control bg-ink px-4 text-sm font-medium text-white"
           >
             Apply
           </button>
@@ -131,7 +131,7 @@ export default async function InventoryPage({
           {filtersActive && (
             <Link
               href="/inventory"
-              className="flex min-h-11 items-center rounded-[--radius-control] border border-line px-4 text-sm font-medium text-ink-soft"
+              className="flex min-h-11 items-center rounded-control border border-line px-4 text-sm font-medium text-ink-soft"
             >
               Clear
             </Link>
@@ -157,7 +157,7 @@ export default async function InventoryPage({
             <li key={item.id}>
               <Link
                 href={`/inventory/${item.id}`}
-                className="flex items-start gap-3 rounded-[--radius-card] border border-line bg-surface p-4 transition-colors hover:bg-surface-sunken"
+                className="flex items-start gap-3 rounded-card border border-line bg-surface p-4 transition-colors hover:bg-surface-sunken"
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -211,7 +211,7 @@ function Select({
       name={name}
       aria-label={label}
       defaultValue={defaultValue}
-      className="min-h-11 rounded-[--radius-control] border border-line bg-surface px-3 text-sm text-ink"
+      className="min-h-11 rounded-control border border-line bg-surface px-3 text-sm text-ink"
     >
       {children}
     </select>

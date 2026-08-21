@@ -31,7 +31,7 @@ export function ReconciliationRunner() {
           })
         }
         disabled={pending}
-        className="flex min-h-12 w-full items-center justify-center rounded-[--radius-control] bg-brand px-5 text-base font-medium text-white disabled:opacity-60"
+        className="flex min-h-12 w-full items-center justify-center rounded-control bg-brand px-5 text-base font-medium text-white disabled:opacity-60"
       >
         {pending ? "Checking…" : "Run the checks"}
       </button>
@@ -39,7 +39,7 @@ export function ReconciliationRunner() {
       {result && !result.ok && (
         <p
           role="alert"
-          className="mt-4 rounded-[--radius-card] border border-danger/30 bg-danger-soft p-4 text-sm text-danger"
+          className="mt-4 rounded-card border border-danger/30 bg-danger-soft p-4 text-sm text-danger"
         >
           {result.message}
         </p>
@@ -56,7 +56,7 @@ function Report({ report }: { report: Extract<RunResult, { ok: true }>["report"]
   return (
     <div className="mt-5 space-y-4">
       <section
-        className={`rounded-[--radius-card] border p-4 ${
+        className={`rounded-card border p-4 ${
           clean
             ? "border-ok/30 bg-ok-soft"
             : "border-danger/30 bg-danger-soft"
@@ -79,7 +79,7 @@ function Report({ report }: { report: Extract<RunResult, { ok: true }>["report"]
           {report.mismatches.map((mismatch, index) => (
             <li
               key={`${mismatch.check}-${mismatch.entity}-${index}`}
-              className="rounded-[--radius-card] border border-danger/30 bg-surface p-4"
+              className="rounded-card border border-danger/30 bg-surface p-4"
             >
               <p className="text-sm font-semibold text-danger">
                 {mismatch.check} · {CHECK_DESCRIPTIONS[mismatch.check]}
@@ -96,7 +96,7 @@ function Report({ report }: { report: Extract<RunResult, { ok: true }>["report"]
         </ul>
       )}
 
-      <section className="rounded-[--radius-card] border border-line bg-surface p-4">
+      <section className="rounded-card border border-line bg-surface p-4">
         <h3 className="text-sm font-semibold text-ink">Checks</h3>
         <ul className="mt-2 space-y-1.5">
           {(Object.keys(CHECK_DESCRIPTIONS) as CheckId[]).map((check) => {

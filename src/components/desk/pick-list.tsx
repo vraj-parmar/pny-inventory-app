@@ -121,7 +121,7 @@ export function PickList({
               <button
                 type="button"
                 onClick={() => toggle(line.itemId)}
-                className={`flex w-full items-center gap-3 rounded-[--radius-card] border p-4 text-left transition-colors ${
+                className={`flex w-full items-center gap-3 rounded-card border p-4 text-left transition-colors ${
                   done ? "border-ok bg-ok-soft" : "border-line bg-surface"
                 }`}
               >
@@ -174,7 +174,7 @@ export function PickList({
                 value={reason}
                 onChange={(event) => setReason(event.target.value)}
                 placeholder="e.g. item not on the shelf"
-                className="mt-1 min-h-12 w-full rounded-[--radius-control] border border-line bg-surface px-3.5 text-base text-ink"
+                className="mt-1 min-h-12 w-full rounded-control border border-line bg-surface px-3.5 text-base text-ink"
               />
             </label>
             <p className="text-sm text-ink-soft">
@@ -185,14 +185,14 @@ export function PickList({
                 type="button"
                 onClick={cancel}
                 disabled={pending}
-                className="min-h-12 flex-1 rounded-[--radius-control] bg-danger px-4 text-base font-semibold text-white disabled:opacity-60"
+                className="min-h-12 flex-1 rounded-control bg-danger px-4 text-base font-semibold text-white disabled:opacity-60"
               >
                 {pending ? "Cancelling…" : "Cancel this check-out"}
               </button>
               <button
                 type="button"
                 onClick={() => setCancelling(false)}
-                className="min-h-12 rounded-[--radius-control] border border-line px-4 text-base font-medium text-ink-soft"
+                className="min-h-12 rounded-control border border-line px-4 text-base font-medium text-ink-soft"
               >
                 Keep it
               </button>
@@ -209,14 +209,14 @@ export function PickList({
                 type="button"
                 onClick={complete}
                 disabled={pending}
-                className="min-h-14 flex-1 rounded-[--radius-control] bg-ok px-5 text-base font-semibold text-white disabled:opacity-60"
+                className="min-h-14 flex-1 rounded-control bg-ok px-5 text-base font-semibold text-white disabled:opacity-60"
               >
                 {pending ? "Finishing…" : "Yes, handed over"}
               </button>
               <button
                 type="button"
                 onClick={() => setConfirming(false)}
-                className="min-h-14 rounded-[--radius-control] border border-line px-4 text-base font-medium text-ink-soft"
+                className="min-h-14 rounded-control border border-line px-4 text-base font-medium text-ink-soft"
               >
                 Not yet
               </button>
@@ -228,7 +228,7 @@ export function PickList({
               type="button"
               onClick={() => setConfirming(true)}
               disabled={!allTicked || error !== null}
-              className="min-h-14 w-full rounded-[--radius-control] bg-brand px-5 text-base font-semibold text-white disabled:opacity-50"
+              className="min-h-14 w-full rounded-control bg-brand px-5 text-base font-semibold text-white disabled:opacity-50"
             >
               {allTicked
                 ? "All collected — hand over"

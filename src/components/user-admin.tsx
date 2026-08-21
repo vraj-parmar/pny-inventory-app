@@ -56,7 +56,7 @@ export function UserAdmin({
         <button
           type="button"
           onClick={() => setAdding(true)}
-          className="flex min-h-12 w-full items-center justify-center rounded-[--radius-control] bg-brand px-5 text-base font-medium text-white"
+          className="flex min-h-12 w-full items-center justify-center rounded-control bg-brand px-5 text-base font-medium text-white"
         >
           Add a volunteer
         </button>
@@ -171,7 +171,7 @@ function AddUser({
   return (
     <form
       action={formAction}
-      className="rounded-[--radius-card] border border-line bg-surface p-5"
+      className="rounded-card border border-line bg-surface p-5"
     >
       <h2 className="text-base font-semibold text-ink">Add a volunteer</h2>
       <p className="mt-1 text-sm text-ink-soft">
@@ -182,7 +182,7 @@ function AddUser({
       {state.message && !state.ok && (
         <div
           role="alert"
-          className="mt-4 rounded-[--radius-control] border border-danger/30 bg-danger-soft p-3 text-sm text-danger"
+          className="mt-4 rounded-control border border-danger/30 bg-danger-soft p-3 text-sm text-danger"
         >
           {state.message}
         </div>
@@ -256,7 +256,7 @@ function AddUser({
         <button
           type="button"
           onClick={onDone}
-          className="flex min-h-12 items-center rounded-[--radius-control] border border-line px-5 text-base font-medium text-ink-soft"
+          className="flex min-h-12 items-center rounded-control border border-line px-5 text-base font-medium text-ink-soft"
         >
           Cancel
         </button>
@@ -295,7 +295,7 @@ function UserCard({
       : null;
 
   return (
-    <li className="rounded-[--radius-card] border border-line bg-surface p-4">
+    <li className="rounded-card border border-line bg-surface p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="truncate font-medium text-ink">
@@ -320,7 +320,7 @@ function UserCard({
             type="button"
             onClick={() => setEditing((open) => !open)}
             aria-expanded={editing}
-            className="min-h-11 shrink-0 rounded-[--radius-control] border border-line px-3.5 text-sm font-medium text-ink-soft"
+            className="min-h-11 shrink-0 rounded-control border border-line px-3.5 text-sm font-medium text-ink-soft"
           >
             {editing ? "Close" : "Manage"}
           </button>
@@ -423,7 +423,7 @@ function ActiveToggle({ user }: { user: UserRow }) {
         <button
           type="button"
           onClick={() => setConfirming(true)}
-          className="min-h-11 rounded-[--radius-control] border border-danger/40 px-4 text-sm font-medium text-danger"
+          className="min-h-11 rounded-control border border-danger/40 px-4 text-sm font-medium text-danger"
         >
           Deactivate
         </button>
@@ -452,7 +452,7 @@ function ActiveToggle({ user }: { user: UserRow }) {
             <button
               type="button"
               onClick={() => setConfirming(false)}
-              className="min-h-11 rounded-[--radius-control] border border-line px-4 text-sm font-medium text-ink-soft"
+              className="min-h-11 rounded-control border border-line px-4 text-sm font-medium text-ink-soft"
             >
               Cancel
             </button>
@@ -530,7 +530,7 @@ function AccessFields({
       {blocker && (
         <p
           role="alert"
-          className="rounded-[--radius-control] border border-danger/30 bg-danger-soft p-3 text-sm text-danger"
+          className="rounded-control border border-danger/30 bg-danger-soft p-3 text-sm text-danger"
         >
           {blocker}
         </p>
@@ -546,7 +546,7 @@ function Banner({ state }: { state: FormState }) {
   return (
     <p
       role={state.ok ? "status" : "alert"}
-      className={`my-3 rounded-[--radius-control] p-3 text-sm ${
+      className={`my-3 rounded-control p-3 text-sm ${
         state.ok
           ? "border border-ok/30 bg-ok-soft text-ok"
           : "border border-danger/30 bg-danger-soft text-danger"
@@ -559,7 +559,7 @@ function Banner({ state }: { state: FormState }) {
 
 // 16px minimum — anything smaller makes iOS Safari zoom when focused.
 const inputClass =
-  "min-h-12 w-full rounded-[--radius-control] border border-line bg-surface px-3.5 text-base text-ink placeholder:text-ink-faint";
+  "min-h-12 w-full rounded-control border border-line bg-surface px-3.5 text-base text-ink placeholder:text-ink-faint";
 
 /**
  * A visible blocking error must not leave the primary action clickable
@@ -571,7 +571,7 @@ function Submit({ label, blocked }: { label: string; blocked: boolean }) {
     <button
       type="submit"
       disabled={pending || blocked}
-      className="flex min-h-12 flex-1 items-center justify-center rounded-[--radius-control] bg-brand px-5 text-base font-medium text-white disabled:opacity-50"
+      className="flex min-h-12 flex-1 items-center justify-center rounded-control bg-brand px-5 text-base font-medium text-white disabled:opacity-50"
     >
       {pending ? "Saving…" : label}
     </button>
@@ -584,7 +584,7 @@ function SecondaryButton({ label }: { label: string }) {
     <button
       type="submit"
       disabled={pending}
-      className="mt-3 min-h-11 rounded-[--radius-control] border border-line-strong px-4 text-sm font-medium text-ink disabled:opacity-50"
+      className="mt-3 min-h-11 rounded-control border border-line-strong px-4 text-sm font-medium text-ink disabled:opacity-50"
     >
       {pending ? "Saving…" : label}
     </button>
@@ -597,7 +597,7 @@ function DangerButton({ label }: { label: string }) {
     <button
       type="submit"
       disabled={pending}
-      className="min-h-11 rounded-[--radius-control] bg-danger px-4 text-sm font-medium text-white disabled:opacity-50"
+      className="min-h-11 rounded-control bg-danger px-4 text-sm font-medium text-white disabled:opacity-50"
     >
       {pending ? "Saving…" : label}
     </button>

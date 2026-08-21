@@ -48,7 +48,7 @@ export default async function TransitPage({
       {unlocated > 0 && (
         <Link
           href="/inventory?located=missing"
-          className="mb-5 block rounded-[--radius-card] border border-warn/30 bg-warn-soft p-4"
+          className="mb-5 block rounded-card border border-warn/30 bg-warn-soft p-4"
         >
           <p className="text-sm font-semibold text-warn">
             {unlocated} item{unlocated === 1 ? "" : "s"} have no rack, row or box
@@ -81,7 +81,7 @@ export default async function TransitPage({
             <li key={shipment.id}>
               <Link
                 href={`/transit/${shipment.id}`}
-                className="flex items-center justify-between gap-3 rounded-[--radius-card] border border-line bg-surface p-4 transition-colors hover:bg-surface-sunken"
+                className="flex items-center justify-between gap-3 rounded-card border border-line bg-surface p-4 transition-colors hover:bg-surface-sunken"
               >
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
