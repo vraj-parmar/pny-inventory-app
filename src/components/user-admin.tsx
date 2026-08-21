@@ -12,6 +12,10 @@ import {
   setAuditorAction,
   updateAccessAction,
 } from "@/app/(app)/admin/users/actions";
+import { Button } from "@/components/ui/button";
+import { Notice, cardVariants } from "@/components/ui/card";
+import { Field } from "@/components/ui/field";
+import { Input, Select } from "@/components/ui/input";
 import type { GenderScope, Role } from "@/generated/prisma/client";
 import { ROLE_DETAIL, ROLE_LABELS, SCOPE_LABELS, SCOPE_SHORT } from "@/lib/role-labels";
 import type { UserRow } from "@/lib/services/users";
@@ -53,13 +57,9 @@ export function UserAdmin({
           onDone={() => setAdding(false)}
         />
       ) : (
-        <button
-          type="button"
-          onClick={() => setAdding(true)}
-          className="flex min-h-12 w-full items-center justify-center rounded-control bg-brand px-5 text-base font-medium text-white"
-        >
+        <Button block onClick={() => setAdding(true)}>
           Add a volunteer
-        </button>
+        </Button>
       )}
 
       <section>
@@ -169,10 +169,7 @@ function AddUser({
   }
 
   return (
-    <form
-      action={formAction}
-      className="rounded-card border border-line bg-surface p-5"
-    >
+    <form action={formAction} className={cardVariants({ tone: "plain", padding: "md" })}>
       <h2 className="text-base font-semibold text-ink">Add a volunteer</h2>
       <p className="mt-1 text-sm text-ink-soft">
         They sign in with Google using this exact address. Nothing is emailed —
@@ -180,24 +177,18 @@ function AddUser({
       </p>
 
       {state.message && !state.ok && (
-        <div
-          role="alert"
-          className="mt-4 rounded-control border border-danger/30 bg-danger-soft p-3 text-sm text-danger"
-        >
-          {state.message}
-        </div>
+        <Notice className="mt-4">{state.message}</Notice>
       )}
 
       <div className="mt-4 space-y-4">
         <Field label="Google email address" error={state.fields?.["email"]}>
-          <input
+          <Input
             name="email"
             type="email"
             required
             autoComplete="off"
             inputMode="email"
             placeholder="name@gmail.com"
-            className={inputClass}
           />
         </Field>
 
@@ -207,7 +198,7 @@ function AddUser({
           hint="Only to fill in their name and record who this is. Not required to sign in."
           error={state.fields?.["sid"]}
         >
-          <input
+          <Input
             name="sid"
             value={sid}
             onChange={(event) => {
@@ -217,7 +208,6 @@ function AddUser({
             onBlur={(event) => prefillFromSid(event.target.value)}
             inputMode="numeric"
             maxLength={20}
-            className={inputClass}
           />
           {isLooking && (
             <span className="mt-1 block text-sm text-ink-soft">Looking up…</span>
@@ -231,12 +221,11 @@ function AddUser({
         </Field>
 
         <Field label="Name" error={state.fields?.["name"]} optional>
-          <input
+          <Input
             name="name"
             value={name}
             onChange={(event) => setName(event.target.value)}
             maxLength={120}
-            className={inputClass}
           />
         </Field>
 
@@ -253,13 +242,9 @@ function AddUser({
 
       <div className="mt-5 flex gap-3">
         <Submit label="Add volunteer" blocked={blocker !== null} />
-        <button
-          type="button"
-          onClick={onDone}
-          className="flex min-h-12 items-center rounded-control border border-line px-5 text-base font-medium text-ink-soft"
-        >
+        <Button variant="outline" onClick={onDone}>
           Cancel
-        </button>
+        </Button>
       </div>
 
       <p className="mt-3 text-sm text-ink-faint">
@@ -316,14 +301,15 @@ function UserCard({
         </div>
 
         {!locked && (
-          <button
-            type="button"
+          <Button
+            variant="outline"
+            size="sm"
             onClick={() => setEditing((open) => !open)}
             aria-expanded={editing}
-            className="min-h-11 shrink-0 rounded-control border border-line px-3.5 text-sm font-medium text-ink-soft"
+            className="shrink-0 px-3.5"
           >
             {editing ? "Close" : "Manage"}
-          </button>
+          </Button>
         )}
       </div>
 
@@ -420,13 +406,9 @@ function ActiveToggle({ user }: { user: UserRow }) {
   if (user.isActive && !confirming) {
     return (
       <div className="border-t border-line pt-4">
-        <button
-          type="button"
-          onClick={() => setConfirming(true)}
-          className="min-h-11 rounded-control border border-danger/40 px-4 text-sm font-medium text-danger"
-        >
+        <Button variant="outlineDanger" size="sm" onClick={() => setConfirming(true)}>
           Deactivate
-        </button>
+        </Button>
       </div>
     );
   }
@@ -449,13 +431,9 @@ function ActiveToggle({ user }: { user: UserRow }) {
           </p>
           <div className="mt-3 flex gap-3">
             <DangerButton label="Yes, deactivate" />
-            <button
-              type="button"
-              onClick={() => setConfirming(false)}
-              className="min-h-11 rounded-control border border-line px-4 text-sm font-medium text-ink-soft"
-            >
+            <Button variant="outline" size="sm" onClick={() => setConfirming(false)}>
               Cancel
-            </button>
+            </Button>
           </div>
         </>
       ) : (
@@ -489,37 +467,36 @@ function AccessFields({
   return (
     <>
       <Field label="Role">
-        <select
+        <Select
           name="role"
           value={role}
           onChange={(event) => onRole(event.target.value as Role)}
-          className={inputClass}
         >
           {roles.map((value) => (
             <option key={value} value={value}>
               {ROLE_LABELS[value]}
             </option>
           ))}
-        </select>
+        </Select>
         <span className="mt-1.5 block text-sm text-ink-soft">
           {ROLE_DETAIL[role]}
         </span>
       </Field>
 
       <Field label="Whose records they can see">
-        <select
+        <Select
           name="genderScope"
           value={scope}
           onChange={(event) => onScope(event.target.value as GenderScope)}
           disabled={scopeLocked}
-          className={`${inputClass} disabled:bg-surface-sunken disabled:text-ink-soft`}
+          className="disabled:bg-surface-sunken disabled:text-ink-soft disabled:opacity-100"
         >
           {scopes.map((value) => (
             <option key={value} value={value}>
               {SCOPE_LABELS[value]}
             </option>
           ))}
-        </select>
+        </Select>
         {scopeLocked && (
           <span className="mt-1.5 block text-sm text-ink-soft">
             Fixed for logistics — transit and receiving are not gender-specific.
@@ -528,12 +505,7 @@ function AccessFields({
       </Field>
 
       {blocker && (
-        <p
-          role="alert"
-          className="rounded-control border border-danger/30 bg-danger-soft p-3 text-sm text-danger"
-        >
-          {blocker}
-        </p>
+        <Notice>{blocker}</Notice>
       )}
     </>
   );
@@ -557,10 +529,6 @@ function Banner({ state }: { state: FormState }) {
   );
 }
 
-// 16px minimum — anything smaller makes iOS Safari zoom when focused.
-const inputClass =
-  "min-h-12 w-full rounded-control border border-line bg-surface px-3.5 text-base text-ink placeholder:text-ink-faint";
-
 /**
  * A visible blocking error must not leave the primary action clickable
  * (docs/invariants.md). Disabling is the whole point of the `blocked` prop.
@@ -568,39 +536,27 @@ const inputClass =
 function Submit({ label, blocked }: { label: string; blocked: boolean }) {
   const { pending } = useFormStatus();
   return (
-    <button
-      type="submit"
-      disabled={pending || blocked}
-      className="flex min-h-12 flex-1 items-center justify-center rounded-control bg-brand px-5 text-base font-medium text-white disabled:opacity-50"
-    >
+    <Button type="submit" disabled={pending || blocked} className="flex-1">
       {pending ? "Saving…" : label}
-    </button>
+    </Button>
   );
 }
 
 function SecondaryButton({ label }: { label: string }) {
   const { pending } = useFormStatus();
   return (
-    <button
-      type="submit"
-      disabled={pending}
-      className="mt-3 min-h-11 rounded-control border border-line-strong px-4 text-sm font-medium text-ink disabled:opacity-50"
-    >
+    <Button type="submit" variant="secondary" size="sm" disabled={pending} className="mt-3">
       {pending ? "Saving…" : label}
-    </button>
+    </Button>
   );
 }
 
 function DangerButton({ label }: { label: string }) {
   const { pending } = useFormStatus();
   return (
-    <button
-      type="submit"
-      disabled={pending}
-      className="min-h-11 rounded-control bg-danger px-4 text-sm font-medium text-white disabled:opacity-50"
-    >
+    <Button type="submit" variant="danger" size="sm" disabled={pending}>
       {pending ? "Saving…" : label}
-    </button>
+    </Button>
   );
 }
 
@@ -626,32 +582,3 @@ function Chip({
   );
 }
 
-function Field({
-  label,
-  children,
-  error,
-  hint,
-  optional,
-}: {
-  label: string;
-  children: React.ReactNode;
-  error?: string[];
-  hint?: string;
-  optional?: boolean;
-}) {
-  return (
-    <label className="block">
-      <span className="block text-sm font-medium text-ink">
-        {label}
-        {optional && <span className="ml-1 text-ink-faint">(optional)</span>}
-      </span>
-      {hint && <span className="mt-0.5 block text-sm text-ink-soft">{hint}</span>}
-      <span className="mt-1.5 block">{children}</span>
-      {error && error.length > 0 && (
-        <span role="alert" className="mt-1 block text-sm font-medium text-danger">
-          {error.join(". ")}
-        </span>
-      )}
-    </label>
-  );
-}

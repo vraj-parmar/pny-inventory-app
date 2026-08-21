@@ -8,6 +8,10 @@ import {
   issueTemporarySidAction,
   retireTemporaryAction,
 } from "@/app/(app)/admin/temporary/actions";
+import { Button } from "@/components/ui/button";
+import { Card, Notice, cardVariants } from "@/components/ui/card";
+import { Field } from "@/components/ui/field";
+import { Input, Select, Textarea } from "@/components/ui/input";
 import type { PersonSummary } from "@/lib/services/people";
 
 /**
@@ -32,7 +36,7 @@ export function IssueTemporarySid() {
 
   if (result?.ok) {
     return (
-      <section className="rounded-card border border-ok/30 bg-ok-soft p-5">
+      <Card tone="ok">
         <h2 className="text-sm font-semibold text-ok">
           Temporary ID issued to {result.fullName}
         </h2>
@@ -52,34 +56,23 @@ export function IssueTemporarySid() {
             : "No email was sent — tell them the number now."}
         </p>
 
-        <button
-          type="button"
-          onClick={() => setOpen(false)}
-          className="mt-4 min-h-11 rounded-control bg-brand px-4 text-sm font-medium text-white"
-        >
+        <Button size="sm" onClick={() => setOpen(false)} className="mt-4">
           Done
-        </button>
-      </section>
+        </Button>
+      </Card>
     );
   }
 
   if (!open) {
     return (
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="flex min-h-12 w-full items-center justify-center rounded-control bg-brand px-5 text-base font-medium text-white"
-      >
+      <Button block onClick={() => setOpen(true)}>
         Issue a temporary ID
-      </button>
+      </Button>
     );
   }
 
   return (
-    <form
-      action={formAction}
-      className="rounded-card border border-line bg-surface p-5"
-    >
+    <form action={formAction} className={cardVariants({ tone: "plain", padding: "md" })}>
       <h2 className="text-base font-semibold text-ink">Issue a temporary ID</h2>
       <p className="mt-1 text-sm text-ink-soft">
         For somebody who is not in the directory. The directory is still the
@@ -87,22 +80,15 @@ export function IssueTemporarySid() {
         reason.
       </p>
 
-      {result && !result.ok && (
-        <p
-          role="alert"
-          className="mt-4 rounded-control border border-danger/30 bg-danger-soft p-3 text-sm text-danger"
-        >
-          {result.message}
-        </p>
-      )}
+      {result && !result.ok && <Notice className="mt-4">{result.message}</Notice>}
 
       <div className="mt-4 space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="First name" error={result?.ok ? undefined : result?.fields?.["firstName"]}>
-            <input name="firstName" required maxLength={100} className={input} />
+            <Input name="firstName" required maxLength={100} />
           </Field>
           <Field label="Surname" error={result?.ok ? undefined : result?.fields?.["surname"]}>
-            <input name="surname" required maxLength={100} className={input} />
+            <Input name="surname" required maxLength={100} />
           </Field>
         </div>
 
@@ -110,10 +96,10 @@ export function IssueTemporarySid() {
           label="Gents or Ladies"
           hint="Decides who can serve them. There is no third option, and it cannot be left blank."
         >
-          <select name="gender" defaultValue="GENTS" className={input}>
+          <Select name="gender" defaultValue="GENTS">
             <option value="GENTS">Gents</option>
             <option value="LADIES">Ladies</option>
-          </select>
+          </Select>
         </Field>
 
         <Field
@@ -121,7 +107,7 @@ export function IssueTemporarySid() {
           hint="Required. Without it there is no way to chase anything they take."
           error={result?.ok ? undefined : result?.fields?.["phone"]}
         >
-          <input name="phone" required inputMode="tel" className={input} />
+          <Input name="phone" required inputMode="tel" />
         </Field>
 
         <Field
@@ -129,7 +115,7 @@ export function IssueTemporarySid() {
           hint="Required. They do not know their ID, so this is how they get a copy of it."
           error={result?.ok ? undefined : result?.fields?.["email"]}
         >
-          <input name="email" type="email" required inputMode="email" className={input} />
+          <Input name="email" type="email" required inputMode="email" />
         </Field>
 
         <Field
@@ -137,19 +123,15 @@ export function IssueTemporarySid() {
           hint="Recorded permanently. This is what lets somebody match them to a real record afterwards."
           error={result?.ok ? undefined : result?.fields?.["reason"]}
         >
-          <textarea name="reason" required rows={2} maxLength={500} className={`${input} py-3`} />
+          <Textarea name="reason" required rows={2} maxLength={500} />
         </Field>
       </div>
 
       <div className="mt-5 flex gap-3">
         <Submit />
-        <button
-          type="button"
-          onClick={() => setOpen(false)}
-          className="flex min-h-12 items-center rounded-control border border-line px-5 text-base font-medium text-ink-soft"
-        >
+        <Button variant="outline" onClick={() => setOpen(false)}>
           Cancel
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -162,13 +144,9 @@ export function RetireTemporary({ person }: { person: PersonSummary }) {
 
   if (!confirming) {
     return (
-      <button
-        type="button"
-        onClick={() => setConfirming(true)}
-        className="min-h-11 text-sm font-medium text-danger"
-      >
+      <Button variant="ghostDanger" size="sm" className="px-0" onClick={() => setConfirming(true)}>
         Retire
-      </button>
+      </Button>
     );
   }
 
@@ -187,77 +165,32 @@ export function RetireTemporary({ person }: { person: PersonSummary }) {
         </p>
       )}
 
-      <input
-        name="reason"
-        required
-        placeholder="Why — e.g. matched to SID 1234"
-        className={`${input} mt-2`}
-      />
+      <Input name="reason" required placeholder="Why — e.g. matched to SID 1234" className="mt-2" />
 
       <div className="mt-2 flex gap-2">
         <RetireSubmit />
-        <button
-          type="button"
-          onClick={() => setConfirming(false)}
-          className="min-h-11 rounded-control border border-line px-4 text-sm font-medium text-ink-soft"
-        >
+        <Button variant="outline" size="sm" onClick={() => setConfirming(false)}>
           Cancel
-        </button>
+        </Button>
       </div>
     </form>
   );
 }
 
-const input =
-  "min-h-12 w-full rounded-control border border-line bg-surface px-3.5 text-base text-ink placeholder:text-ink-faint";
-
 function Submit() {
   const { pending } = useFormStatus();
   return (
-    <button
-      type="submit"
-      disabled={pending}
-      className="flex min-h-12 flex-1 items-center justify-center rounded-control bg-brand px-5 text-base font-medium text-white disabled:opacity-60"
-    >
+    <Button type="submit" disabled={pending} className="flex-1">
       {pending ? "Issuing…" : "Issue the ID"}
-    </button>
+    </Button>
   );
 }
 
 function RetireSubmit() {
   const { pending } = useFormStatus();
   return (
-    <button
-      type="submit"
-      disabled={pending}
-      className="min-h-11 rounded-control bg-danger px-4 text-sm font-medium text-white disabled:opacity-60"
-    >
+    <Button type="submit" variant="danger" size="sm" disabled={pending}>
       {pending ? "…" : "Yes, retire"}
-    </button>
-  );
-}
-
-function Field({
-  label,
-  hint,
-  error,
-  children,
-}: {
-  label: string;
-  hint?: string;
-  error?: string[] | undefined;
-  children: React.ReactNode;
-}) {
-  return (
-    <label className="block">
-      <span className="block text-sm font-medium text-ink">{label}</span>
-      {hint && <span className="mt-0.5 block text-sm text-ink-soft">{hint}</span>}
-      <span className="mt-1.5 block">{children}</span>
-      {error && error.length > 0 && (
-        <span role="alert" className="mt-1 block text-sm font-medium text-danger">
-          {error.join(". ")}
-        </span>
-      )}
-    </label>
+    </Button>
   );
 }
