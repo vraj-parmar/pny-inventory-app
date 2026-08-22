@@ -1,3 +1,21 @@
 {
-  "$schema": "https://openapi.vercel.sh/vercel.json"
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+
+  "//": [
+    "Run the functions beside the database.",
+    "",
+    "Neon is in eu-central-1 (Frankfurt). With no region set, Vercel defaults to",
+    "iad1 (Washington DC), so every query crossed the Atlantic and back — about",
+    "90-110ms each, measured against 17.5ms from inside Europe. A page issues 3-13",
+    "queries with several unavoidably sequential (session, then user, then the page",
+    "data), which put 300-900ms of pure network in front of every navigation.",
+    "",
+    "fra1 is Frankfurt: same region as the database, and close to the users, who",
+    "are in Paris. Co-locating with the database matters more than with the users,",
+    "because one navigation makes many queries but only one request.",
+    "",
+    "A single region is deliberate — multi-region would put some functions back",
+    "across the ocean from the data."
+  ],
+  "regions": ["fra1"]
 }
