@@ -2,20 +2,24 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
 
   "//": [
-    "Run the functions beside the database.",
+    "THE FUNCTIONS RUN IN THE WRONG REGION, AND THIS FILE CANNOT FIX IT.",
     "",
-    "Neon is in eu-central-1 (Frankfurt). With no region set, Vercel defaults to",
-    "iad1 (Washington DC), so every query crossed the Atlantic and back — about",
-    "90-110ms each, measured against 17.5ms from inside Europe. A page issues 3-13",
-    "queries with several unavoidably sequential (session, then user, then the page",
-    "data), which put 300-900ms of pure network in front of every navigation.",
+    "Neon is in eu-central-1 (Frankfurt). Vercel defaults to iad1 (Washington DC),",
+    "so every query crosses the Atlantic: ~90-110ms each, against 17.5ms measured",
+    "from inside Europe to that same database. The query itself is free — SELECT 1",
+    "and a COUNT(*) over a join both took 17.5ms — so the whole figure is network.",
+    "A page issues 3-13 queries with several unavoidably sequential, putting",
+    "300-900ms of pure latency in front of every navigation.",
     "",
-    "fra1 is Frankfurt: same region as the database, and close to the users, who",
-    "are in Paris. Co-locating with the database matters more than with the users,",
-    "because one navigation makes many queries but only one request.",
+    "Setting \"regions\": [\"fra1\"] here FAILED THE DEPLOY in two seconds, before any",
+    "build ran (deployment dpl_kETUhbyGKzsvcaR2ZeW3nefHmWN4). The regions key is a",
+    "Pro-plan feature and this project is on Hobby.",
     "",
-    "A single region is deliberate — multi-region would put some functions back",
-    "across the ocean from the data."
-  ],
-  "regions": ["fra1"]
+    "THE FIX IS NOT IN THIS FILE: set it in the Vercel dashboard under",
+    "Settings -> Functions -> Function Region -> Frankfurt (fra1). Hobby allows one",
+    "non-default region chosen there, even though it rejects this key.",
+    "",
+    "Until that is set, no amount of query optimisation will matter much: the",
+    "round trip dominates everything."
+  ]
 }
