@@ -160,7 +160,23 @@ async function importCostumes(file: string) {
     .map((line) => line.split("\t"))
     .filter((cells) => (cells[1] ?? "").trim() !== "");
 
+  /**
+   * Stock is counted on the ITEM, never on the bag, so a costume's totalQty is
+   * the SUM of its quantities across every bag holding it. Worked out up front
+   * because a costume can appear on several lines and each one only knows its
+   * own share.
+   */
+  const totals = new Map<string, { name: string; qty: number }>();
+  for (const cells of rows) {
+    const code = (cells[1] ?? "").trim();
+    const name = (cells[2] ?? "").trim() || code;
+    const qty = int(cells[3]);
+    const current = totals.get(code);
+    totals.set(code, { name: current?.name ?? name, qty: (current?.qty ?? 0) + qty });
+  }
+
   let created = 0;
+  let updated = 0;
   let placements = 0;
   const bagIds = new Map<string, string>();
 
@@ -168,22 +184,29 @@ async function importCostumes(file: string) {
     async (tx) => {
       // Sequential, NOT Promise.all: a transaction is one connection, and
       // concurrent queries on it interleave unpredictably.
-      for (const cells of rows) {
-        const bagLabel = (cells[0] ?? "").trim();
-        const code = (cells[1] ?? "").trim();
-        const name = (cells[2] ?? "").trim() || code;
-        const qty = int(cells[3]);
-
-        let item = await tx.item.findUnique({ where: { code }, select: { id: true } });
-        if (!item) {
+      for (const [code, { name, qty }] of totals) {
+        const existing = await tx.item.findUnique({ where: { code }, select: { id: true } });
+        if (existing) {
+          /**
+           * The file is the truth, including for a costume already on record.
+           * Creating-only left a stale quantity behind — a re-import that was
+           * meant to correct a count silently kept the wrong one.
+           */
+          await tx.item.update({ where: { id: existing.id }, data: { name, totalQty: qty } });
+          updated++;
+        } else {
           const max = await tx.item.aggregate({ where: { type: "COSTUME" }, _max: { seq: true } });
-          item = await tx.item.create({
+          await tx.item.create({
             data: { code, name, type: "COSTUME", seq: (max._max.seq ?? 0) + 1, totalQty: qty },
-            select: { id: true },
           });
           created++;
         }
+      }
 
+      for (const cells of rows) {
+        const bagLabel = (cells[0] ?? "").trim();
+        const code = (cells[1] ?? "").trim();
+        const qty = int(cells[3]);
         if (bagLabel === "") continue;
 
         let bagId = bagIds.get(bagLabel);
@@ -198,6 +221,7 @@ async function importCostumes(file: string) {
           bagIds.set(bagLabel, bagId);
         }
 
+        const item = await tx.item.findUniqueOrThrow({ where: { code }, select: { id: true } });
         await tx.bagItem.upsert({
           where: { bagId_itemId: { bagId, itemId: item.id } },
           create: { bagId, itemId: item.id, qty },
@@ -211,6 +235,7 @@ async function importCostumes(file: string) {
 
   console.log(`  read ${file}`);
   console.log(`    costumes created: ${created}`);
+  console.log(`    costumes updated: ${updated}`);
   console.log(`    placements:       ${placements}`);
   console.log(`    bags:             ${bagIds.size}`);
 }
