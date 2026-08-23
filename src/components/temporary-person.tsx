@@ -11,7 +11,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, Notice, cardVariants } from "@/components/ui/card";
 import { Field } from "@/components/ui/field";
-import { Input, Select, Textarea } from "@/components/ui/input";
+import { Input, Select } from "@/components/ui/input";
 import type { PersonSummary } from "@/lib/services/people";
 
 /**
@@ -27,7 +27,16 @@ import type { PersonSummary } from "@/lib/services/people";
  * that the directory is authoritative, and it is defensible only because the
  * person stays chaseable and the record stays reconcilable.
  */
-export function IssueTemporarySid() {
+/**
+ * Issuing a temporary ID.
+ *
+ * `onIssued` is what makes this usable at the DESK rather than only on an admin
+ * page. Somebody standing at the front door with no SID should be typed in and
+ * served in one movement — so the desk passes a callback that carries straight
+ * on to their new person page, while /people leaves it out and shows the number
+ * to read aloud.
+ */
+export function IssueTemporarySid({ onIssued }: { onIssued?: (sid: string) => void }) {
   const [result, formAction] = useActionState<IssueResult | null, FormData>(
     issueTemporarySidAction,
     null,
@@ -56,9 +65,15 @@ export function IssueTemporarySid() {
             : "No email was sent — tell them the number now."}
         </p>
 
-        <Button size="sm" onClick={() => setOpen(false)} className="mt-4">
-          Done
-        </Button>
+        {onIssued ? (
+          <Button size="sm" onClick={() => onIssued(result.sid)} className="mt-4">
+            Carry on to {result.fullName}
+          </Button>
+        ) : (
+          <Button size="sm" onClick={() => setOpen(false)} className="mt-4">
+            Done
+          </Button>
+        )}
       </Card>
     );
   }

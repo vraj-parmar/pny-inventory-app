@@ -1,5 +1,6 @@
 import { SidEntry } from "@/components/desk/sid-entry";
 import { Card } from "@/components/ui/card";
+import { hasCapability } from "@/lib/capabilities";
 import { requireCapability } from "@/lib/service";
 
 /**
@@ -28,7 +29,7 @@ export default async function DeskPage() {
       </header>
 
       <Card>
-        <SidEntry />
+        <SidEntry canIssueTemporary={hasCapability(actor, "person.createTemporary")} />
       </Card>
 
       <p className="mt-4 text-center text-sm text-ink-faint">
