@@ -67,10 +67,16 @@ export function CollectFlow({ initial, today }: { initial: PersonDesk; today: st
   const [fetchList, setFetchList] = useState<FetchList | null>(null);
   const [error, setError] = useState<string | null>(null);
   /**
-   * Nothing goes out until the number has been checked. A wrong number is an
-   * item nobody can chase, and the desk is the only moment anyone can fix it.
+   * The CONFIRMATION happens on the person screen, which gates the way in here,
+   * so asking again would be the same question twice in one visit.
+   *
+   * What survives is the hard half: nothing goes out to somebody with no number
+   * on record at all. That holds whatever route brought them here — a bookmark,
+   * a back button, a deep link — because an item lent to somebody unreachable
+   * is an item that cannot be chased, and the desk is the last moment anyone
+   * can fix it.
    */
-  const [phoneOk, setPhoneOk] = useState(false);
+  const [phoneOk, setPhoneOk] = useState(initial.person.phone !== null);
   const [pending, startTransition] = useTransition();
 
   /**
@@ -213,13 +219,15 @@ export function CollectFlow({ initial, today }: { initial: PersonDesk; today: st
 
   return (
     <div className="space-y-5">
-      <PhoneCheck
-        sid={desk.person.sid}
-        firstName={desk.person.firstName}
-        phone={desk.person.phone}
-        confirmed={phoneOk}
-        onConfirmed={() => setPhoneOk(true)}
-      />
+      {desk.person.phone === null && (
+        <PhoneCheck
+          sid={desk.person.sid}
+          firstName={desk.person.firstName}
+          phone={null}
+          confirmed={phoneOk}
+          onConfirmed={() => setPhoneOk(true)}
+        />
+      )}
 
       {desk.due.length > 0 && (
         <section>
@@ -290,7 +298,7 @@ export function CollectFlow({ initial, today }: { initial: PersonDesk; today: st
         {pending
           ? "Confirming…"
           : !phoneOk
-            ? "Check their number first"
+            ? "A contact number is needed first"
             : "Confirm and fetch"}
       </Button>
     </div>
