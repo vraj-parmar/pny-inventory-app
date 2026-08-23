@@ -39,7 +39,7 @@ export interface DueBox {
   isPacked: boolean;
   /** Set once a box has been handed over. A box is collected exactly once. */
   collectedAt: Date | null;
-  lines: Array<{ itemId: string; code: string; name: string; plannedQty: number }>;
+  lines: Array<{ itemId: string; code: string; name: string; plannedQty: number; available: number }>;
 }
 
 export interface DueForEvent {
@@ -101,11 +101,17 @@ export async function getEntitlements(sid: string): Promise<Entitlements | null>
 
   // Where each allocated costume physically lives. One costume may sit in
   // several bags, and the desk is shown all of them.
-  const itemIds = [...new Set(allocations.map((a) => a.item.id))];
+  const itemIds = [
+    ...new Set([
+      ...allocations.map((a) => a.item.id),
+      ...boxes.flatMap((b) => b.items.map((i) => i.item.id)),
+    ]),
+  ];
+  const costumeIds = [...new Set(allocations.map((a) => a.item.id))];
   const [bagRows, stock] = await Promise.all([
-    itemIds.length
+    costumeIds.length
       ? db.bagItem.findMany({
-          where: { itemId: { in: itemIds } },
+          where: { itemId: { in: costumeIds } },
           select: { itemId: true, bag: { select: { label: true } } },
         })
       : Promise.resolve([]),
@@ -137,6 +143,7 @@ export async function getEntitlements(sid: string): Promise<Entitlements | null>
           code: line.item.code,
           name: line.item.name,
           plannedQty: line.plannedQty,
+          available: stock.get(line.item.id) ?? 0,
         })),
       })),
     costumes: allocations

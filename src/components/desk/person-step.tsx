@@ -19,10 +19,18 @@ export function PersonStep({
   person,
   onConfirm,
   onBack,
+  children,
 }: {
   person: PersonSummary;
   onConfirm: () => void;
   onBack: () => void;
+  /**
+   * Slotted between the identity card and the confirm button — what they are
+   * due, and which day they have come for. It belongs here rather than after
+   * the button: confirming before choosing the day is the wrong order to read
+   * the screen in.
+   */
+  children?: React.ReactNode;
 }) {
   const [phone, setPhoneValue] = useState<string | null>(null);
   const [editing, setEditing] = useState(!person.hasPhone);
@@ -140,7 +148,7 @@ export function PersonStep({
               }}
               className="min-h-11 rounded-control border border-line px-4 text-sm font-medium text-ink-soft"
             >
-              {hasPhone ? "Correct" : "Add a number"}
+              {hasPhone ? "Edit" : "Add a number"}
             </button>
           </div>
         )}
@@ -157,6 +165,8 @@ export function PersonStep({
           </p>
         )}
       </section>
+
+      {children}
 
       <div className="flex gap-3">
         <button

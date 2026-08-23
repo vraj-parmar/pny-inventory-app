@@ -2,10 +2,8 @@
 
 import { useEffect, useMemo, useState, useTransition } from "react";
 
-import type { GroupPrefill } from "@/app/(app)/desk/check-out/actions";
 import {
   confirmCheckoutAction,
-  findGroupAction,
   lookupEntitlementsAction,
   lookupSidAction,
 } from "@/app/(app)/desk/check-out/actions";
@@ -35,10 +33,10 @@ export function CheckOutFlow({ today }: { today: string }) {
   const [basket, setBasket] = useState<BasketLine[]>([]);
   const [returnDate, setReturnDate] = useState(today);
   const [pickList, setPickList] = useState<PickListData | null>(null);
-  /** Set when the SID turns out to lead a group. Null is the common case. */
-  const [group, setGroup] = useState<GroupPrefill | null>(null);
   /** What this person is due across every event — boxes and costumes. */
   const [due, setDue] = useState<Entitlements | null>(null);
+  /** Which day they have come for. Nobody collects two events in one visit. */
+  const [eventId, setEventId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -60,8 +58,8 @@ export function CheckOutFlow({ today }: { today: string }) {
     setBasket([]);
     setReturnDate(today);
     setPickList(null);
-    setGroup(null);
     setDue(null);
+    setEventId(null);
     setError(null);
     setRequestId(crypto.randomUUID());
   };
@@ -78,24 +76,74 @@ export function CheckOutFlow({ today }: { today: string }) {
       setPerson(result.data);
 
       /**
-       * Group detection happens HERE, on the ordinary path — entering a lead's
-       * SID diverts automatically, so there is no PNY mode to remember (FR-72).
-       * A failure to look it up is not fatal: the desk falls through to an
-       * ordinary check-out rather than stopping.
+       * What this person is due, fetched on the ordinary path. There is no
+       * mode to enter and no event to choose up front — a volunteer under
+       * queue pressure must not have to remember either.
+       *
+       * A failure here is never fatal: the desk falls through to an ordinary
+       * check-out rather than stopping.
        */
       const entitlements = await lookupEntitlementsAction(sid);
-      setDue(entitlements.ok ? entitlements.data : null);
+      const data = entitlements.ok ? entitlements.data : null;
+      setDue(data);
 
-      const found = await findGroupAction(sid);
-      if (found.ok && found.data && found.data.lines.length > 0) {
-        setGroup(found.data);
-        setBasket(found.data.lines.map((line) => ({ item: line.item, qty: line.qty })));
-      } else {
-        setGroup(null);
-      }
+      // One event means there is nothing to choose between — pick it and fill
+      // the basket. More than one is a real question and stays unanswered.
+      if (data && data.events.length === 1) selectEvent(data, data.events[0]!.eventId);
+      else setEventId(null);
 
       setStep("person");
     });
+
+  /**
+   * Choosing the day IS the item selection for the common case: the basket
+   * becomes exactly that event's box contents and costume. Quantities are
+   * capped at what is actually on the shelf — a plan reserves nothing, so it
+   * can outrun stock, and prefilling a doomed quantity lights up a submit
+   * button that cannot succeed. The server re-checks under a lock regardless.
+   */
+  function selectEvent(data: Entitlements, id: string) {
+    setEventId(id);
+    const event = data.events.find((e) => e.eventId === id);
+    if (!event) return;
+
+    const lines: BasketLine[] = [];
+    const push = (
+      itemId: string,
+      code: string,
+      name: string,
+      want: number,
+      available: number,
+    ) => {
+      const qty = Math.min(want, available);
+      if (qty <= 0) return;
+      lines.push({
+        item: {
+          id: itemId,
+          code,
+          name,
+          category: null,
+          available,
+          onLoan: 0,
+          rack: null,
+          rowLetter: null,
+          box: null,
+        },
+        qty,
+      });
+    };
+
+    for (const box of event.boxes) {
+      if (box.collectedAt) continue; // a box is collected exactly once
+      for (const line of box.lines) {
+        push(line.itemId, line.code, line.name, line.plannedQty, line.available);
+      }
+    }
+    for (const costume of event.costumes) {
+      push(costume.itemId, costume.code, costume.name, 1, costume.available);
+    }
+    setBasket(lines);
+  }
 
   const confirm = () =>
     startTransition(async () => {
@@ -104,7 +152,7 @@ export function CheckOutFlow({ today }: { today: string }) {
       const result = await confirmCheckoutAction({
         requestId,
         personId: person.id,
-        groupId: group?.id ?? null,
+        groupId: null,
         lines: basket.map((line) => ({
           itemId: line.item.id,
           qty: line.qty,
@@ -182,20 +230,20 @@ export function CheckOutFlow({ today }: { today: string }) {
         </form>
       )}
 
-      {group && step !== "sid" && <GroupNotice group={group} />}
-
       {step === "person" && person && (
         <PersonStep
           person={person}
           onConfirm={() => setStep("items")}
           onBack={reset}
-        />
-      )}
-
-      {due && step === "person" && (
-        <div className="mb-4">
-          <EntitlementsPanel data={due} />
-        </div>
+        >
+          {due && (
+            <EntitlementsPanel
+              data={due}
+              selectedEventId={eventId}
+              onSelect={(id) => selectEvent(due, id)}
+            />
+          )}
+        </PersonStep>
       )}
 
 
@@ -302,83 +350,6 @@ export function CheckOutFlow({ today }: { today: string }) {
             </button>
           </div>
         </div>
-      )}
-    </div>
-  );
-}
-
-/**
- * What the volunteer needs to know when an SID turned out to lead a group.
- *
- * Three separate facts, deliberately not merged into one line: the plan is
- * already in the basket, some of it may have been capped by real stock, and the
- * group may already be holding things from an earlier collection. Each changes
- * what the volunteer says to the person in front of them.
- */
-function GroupNotice({ group }: { group: GroupPrefill }) {
-  const alreadyOut = group.lines.filter((line) => line.alreadyOut > 0);
-
-  return (
-    <div className="mb-5 space-y-3">
-      <section className="rounded-card border border-brand/30 bg-brand-soft p-4">
-        <p className="text-sm font-semibold text-brand">
-          Group collection · {group.name}
-        </p>
-        <p className="mt-1 text-sm text-ink">
-          Their planned list is already in the basket. Read it back and adjust
-          anything that has changed — edits here affect this collection only, not
-          the stored plan.
-        </p>
-        {group.isPacked && (
-          <p className="mt-1 text-sm text-ink-soft">This group is marked packed.</p>
-        )}
-      </section>
-
-      {group.reduced.length > 0 && (
-        <section
-          role="alert"
-          className="rounded-card border border-warn/30 bg-warn-soft p-4"
-        >
-          <p className="text-sm font-semibold text-warn">
-            {group.reduced.length} line{group.reduced.length === 1 ? "" : "s"}{" "}
-            reduced to what is on the shelf
-          </p>
-          <p className="mt-1 text-sm text-ink-soft">
-            A plan reserves no stock, so the shelf can fall short by the day.
-          </p>
-          <ul className="mt-2 space-y-1">
-            {group.reduced.map((line) => (
-              <li key={line.code} className="text-sm text-ink">
-                <span className="tabular font-mono font-semibold">{line.code}</span>{" "}
-                — planned {line.plannedQty}, {line.available} available
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {alreadyOut.length > 0 && (
-        <section
-          role="alert"
-          className="rounded-card border border-warn/30 bg-warn-soft p-4"
-        >
-          <p className="text-sm font-semibold text-warn">
-            This group already has items out
-          </p>
-          <p className="mt-1 text-sm text-ink-soft">
-            From an earlier collection. Check before handing over again.
-          </p>
-          <ul className="mt-2 space-y-1">
-            {alreadyOut.map((line) => (
-              <li key={line.item.id} className="text-sm text-ink">
-                <span className="tabular font-mono font-semibold">
-                  {line.item.code}
-                </span>{" "}
-                — {line.alreadyOut} still out
-              </li>
-            ))}
-          </ul>
-        </section>
       )}
     </div>
   );
