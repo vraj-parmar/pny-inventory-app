@@ -80,6 +80,7 @@ export interface PickableItem {
 export async function searchItemsAction(
   query: string,
   personId?: string,
+  eventId?: string | null,
 ): Promise<Result<PickableItem[]>> {
   return run(async () => {
     const items = await listItems({ search: query || undefined, sort: "code" });
@@ -92,7 +93,7 @@ export async function searchItemsAction(
      */
     const ids = shown.map((i) => i.id);
     const places = personId
-      ? await whereToFind(personId, ids)
+      ? await whereToFind(personId, ids, eventId)
       : new Map(
           [...(await bagsForItems(ids))].map(([id, bags]) => [id, { boxes: [], bags }]),
         );
@@ -120,6 +121,8 @@ export async function confirmCheckoutAction(input: {
   personId: string;
   /** Present when this collection is a group's, so the loan is identifiable. */
   groupId?: string | null;
+  /** Which day they came for, so the pick-list names the right box. */
+  eventId?: string | null;
   /** The boxes and costume allocations this hand-over settles. */
   boxIds?: string[];
   costumeAllocationIds?: string[];

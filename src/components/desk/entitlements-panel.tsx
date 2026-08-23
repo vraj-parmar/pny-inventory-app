@@ -8,7 +8,9 @@ import { Card } from "@/components/ui/card";
  * are actually taking now.
  *
  * ONE EVENT AT A TIME. Nobody collects for Procession Day and Parade Day in the
- * same visit, so picking the day narrows everything that follows.
+ * same visit, so picking the day narrows everything that follows — and tapping
+ * the chosen day again clears it. Picking the wrong day is the easy mistake to
+ * make at speed, so the way out has to be the control that caused it.
  *
  * WITHIN a day, each box and each costume ticks independently, because they are
  * not always collected together — somebody may take their group's box today and
@@ -94,7 +96,10 @@ export function EntitlementsPanel({
 
             {chosen && (
               <div className="mt-3 space-y-2 border-t border-line pt-3">
-                <p className="text-sm text-ink-soft">Untick anything they are not taking now.</p>
+                <p className="text-sm text-ink-soft">
+                  Untick anything they are not taking now, or tap the day again
+                  to clear it.
+                </p>
 
                 {event.boxes.map((box) => (
                   <Row
@@ -136,7 +141,7 @@ export function EntitlementsPanel({
                     onToggle={() => onToggle(costumeKey(costume.itemId))}
                     title={
                       costume.bags.length > 0
-                        ? costume.bags.map((b) => `Bag ${b}`).join(" · ")
+                        ? costume.bags.map((b) => `Bag ${b}`).join(" or ")
                         : "Not in a bag yet"
                     }
                     detail={`${costume.code} ${costume.name} · ${costume.available} available`}

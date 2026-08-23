@@ -31,7 +31,7 @@ vi.mock("@/lib/auth", () => ({
 
 const { db } = await import("@/lib/db");
 const { getEntitlements } = await import("@/lib/services/entitlements");
-const { confirmCheckout } = await import("@/lib/services/checkout");
+const { confirmCheckout, getPickList } = await import("@/lib/services/checkout");
 const { getOutstanding, submitCheckin } = await import("@/lib/services/checkin");
 
 const SUFFIX = Date.now().toString(36);
@@ -174,6 +174,11 @@ beforeAll(async () => {
   const p11 = await makePerson("11");
   await makeBox("11", eventA, p11, [prop]);
   await allocate("11", eventA, p11, costume);
+
+  // 12 leads a group on BOTH days, and the same prop is in both boxes.
+  const p12 = await makePerson("12");
+  await makeBox("12a", eventA, p12, [prop]);
+  await makeBox("12b", eventB, p12, [prop]);
 });
 
 afterAll(async () => {
@@ -397,6 +402,41 @@ describe("two desks, one box", () => {
 
     const collected = await db.box.count({ where: { id: target.boxId, collectedAt: { not: null } } });
     expect(collected).toBe(1);
+  });
+});
+
+describe("the pick-list names the right shelf", () => {
+  it("12 · a lead with a box on both days is sent to ONE of them", async () => {
+    const due = await getEntitlements(sid("12"));
+    const first = due!.events.find((e) => e.eventId === eventA)!;
+    const target = first.boxes[0]!;
+
+    const result = await confirmCheckout({
+      requestId: randomUUID(),
+      personId: person["12"]!,
+      eventId: eventA,
+      boxIds: [target.boxId],
+      lines: target.lines.map((l) => ({
+        itemId: l.itemId,
+        qty: l.plannedQty,
+        expectedReturnDate: first.date,
+      })),
+    });
+    transactions.push(result.transactionId);
+
+    const list = await getPickList(result.transactionId);
+    const line = list!.lines.find((l) => l.itemId === prop)!;
+
+    // Both boxes hold this prop. Only the one being collected may be named —
+    // otherwise the volunteer opens a box belonging to the other day.
+    expect(line.boxes).toEqual([target.label]);
+    expect(line.boxes).toHaveLength(1);
+  });
+
+  it("12 · the other day's box is still due and still collectable", async () => {
+    const after = await getEntitlements(sid("12"));
+    expect(after?.events.map((e) => e.eventId)).toEqual([eventB]);
+    expect(after?.events[0]?.boxes).toHaveLength(1);
   });
 });
 

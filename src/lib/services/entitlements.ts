@@ -204,17 +204,26 @@ export interface WhereToFind {
  *
  * Boxes are filtered to the person, because a box belongs to the lead it was
  * allocated to. Bags are not: a bag belongs to nobody and is pure storage.
+ *
+ * NARROW TO THE EVENT whenever the caller knows it. A lead who runs a group on
+ * both days owns a box on both days, and the same prop sits in each — so an
+ * unscoped lookup answers "Box 12 · Box 20" for a collection that only concerns
+ * Box 12, and sends the volunteer to a shelf they have no business opening.
  */
 export async function whereToFind(
   personId: string,
   itemIds: readonly string[],
+  eventId?: string | null,
 ): Promise<Map<string, WhereToFind>> {
   const ids = [...new Set(itemIds)];
   if (ids.length === 0) return new Map();
 
   const [boxRows, bagRows] = await Promise.all([
     db.boxItem.findMany({
-      where: { itemId: { in: ids }, box: { leadPersonId: personId } },
+      where: {
+        itemId: { in: ids },
+        box: { leadPersonId: personId, ...(eventId ? { eventId } : {}) },
+      },
       select: { itemId: true, box: { select: { label: true } } },
     }),
     db.bagItem.findMany({

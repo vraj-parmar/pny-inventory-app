@@ -396,6 +396,12 @@ model CheckoutTransaction {
   groupId String?
   group   Group?  @relation(fields: [groupId], references: [id], onDelete: SetNull)
 
+  /// Which day this collection was for. Nobody collects two events in one
+  /// visit, so the transaction knows the day — and the pick-list can then name
+  /// the ONE box to walk to, instead of every box the lead owns all festival.
+  eventId String?
+  event   Event?  @relation(fields: [eventId], references: [id])
+
   status CheckoutStatus @default(AWAITING_HANDOVER)
 
   cancelReason String?
@@ -621,8 +627,9 @@ model Event {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  boxes              Box[]
-  costumeAllocations CostumeAllocation[]
+  boxes                Box[]
+  costumeAllocations   CostumeAllocation[]
+  checkoutTransactions CheckoutTransaction[]
 
   @@index([isActive])
 }

@@ -99,7 +99,7 @@ export function PickList({
     <div className="fixed inset-0 z-50 flex flex-col bg-canvas">
       <header className="border-b border-line bg-surface px-4 py-4">
         <p className="text-xs font-semibold uppercase tracking-wide text-brand">
-          Collect these items
+          Fetch these from storage
         </p>
         <h2 className="mt-0.5 text-xl font-semibold text-ink">
           {pickList.personName}
@@ -107,7 +107,7 @@ export function PickList({
         <p className="tabular mt-0.5 text-sm text-ink-soft">
           SID {pickList.personSid} · {totalUnits} unit{totalUnits === 1 ? "" : "s"} ·{" "}
           <span className={allTicked ? "font-semibold text-ok" : ""}>
-            {ticked.size} of {pickList.lines.length} collected
+            {ticked.size} of {pickList.lines.length} found
           </span>
         </p>
       </header>
@@ -149,7 +149,7 @@ export function PickList({
                   ×{line.qty}
                 </span>
 
-                <span className="sr-only">{done ? "Collected" : "Not collected"}</span>
+                <span className="sr-only">{done ? "Found" : "Not found yet"}</span>
               </button>
             </li>
           );
@@ -230,8 +230,8 @@ export function PickList({
               className="min-h-14 w-full rounded-control bg-brand px-5 text-base font-semibold text-white disabled:opacity-50"
             >
               {allTicked
-                ? "All collected — hand over"
-                : `${pickList.lines.length - ticked.size} still to collect`}
+                ? "All found — hand over"
+                : `${pickList.lines.length - ticked.size} still to find`}
             </button>
             <button
               type="button"
@@ -254,6 +254,12 @@ export function PickList({
  * volunteer holding this list finds a prop by its box and a costume by its bag.
  * Rendered large and dark rather than as a muted caption, because on this
  * screen it is the instruction, not metadata.
+ *
+ * BOXES AND BAGS JOIN DIFFERENTLY, and the difference is not cosmetic. Two
+ * boxes means this line is split across both and the volunteer has to open
+ * each; two bags means the costume is stocked in either and one trip will do.
+ * Joining both with the same "·" tells somebody carrying a queue to make a
+ * second walk they did not need.
  */
 function WhereToFindIt({ boxes, bags }: { boxes: string[]; bags: string[] }) {
   if (boxes.length === 0 && bags.length === 0) {
@@ -263,9 +269,12 @@ function WhereToFindIt({ boxes, bags }: { boxes: string[]; bags: string[] }) {
       </span>
     );
   }
+
+  const parts: string[] = [];
+  if (boxes.length > 0) parts.push(boxes.map((label) => `Box ${label}`).join(" · "));
+  if (bags.length > 0) parts.push(bags.map((label) => `Bag ${label}`).join(" or "));
+
   return (
-    <span className="mt-0.5 block text-base font-semibold text-ink">
-      {boxes.map((label) => `Box ${label}`).concat(bags.map((label) => `Bag ${label}`)).join(" · ")}
-    </span>
+    <span className="mt-0.5 block text-base font-semibold text-ink">{parts.join(" · ")}</span>
   );
 }

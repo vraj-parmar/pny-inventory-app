@@ -112,20 +112,26 @@ export function CheckOutFlow({ today }: { today: string }) {
    * nothing, so it can outrun stock, and prefilling a doomed quantity lights up
    * a submit button that cannot succeed. The server re-checks under a lock.
    */
-  function rebuild(data: Entitlements, id: string, keys: ReadonlySet<string>) {
-    const event = data.events.find((e) => e.eventId === id);
-    if (!event) return;
+  function rebuild(data: Entitlements, id: string | null, keys: ReadonlySet<string>) {
+    const event = id === null ? null : (data.events.find((e) => e.eventId === id) ?? null);
 
     /**
-     * Anything the volunteer added by hand survives a re-tick. Only the lines
-     * this event could have contributed are rebuilt — otherwise going back to
+     * Anything the volunteer added by hand survives a re-tick. Only lines an
+     * ALLOCATION could have contributed are rebuilt — otherwise going back to
      * untick a box would silently throw away the extra dupatta somebody asked
      * for two screens ago.
+     *
+     * Every event is cleared, not just the chosen one. Switching from Procession Day to
+     * Parade Day has to leave Procession Day's props behind: only one day is ever collected
+     * in a visit, and clearing only the day being switched TO would quietly
+     * hand over both.
      */
-    const owned = new Set<string>([
-      ...event.boxes.flatMap((b) => b.lines.map((l) => l.itemId)),
-      ...event.costumes.map((c) => c.itemId),
-    ]);
+    const owned = new Set<string>(
+      data.events.flatMap((e) => [
+        ...e.boxes.flatMap((b) => b.lines.map((l) => l.itemId)),
+        ...e.costumes.map((c) => c.itemId),
+      ]),
+    );
     const lines: BasketLine[] = basket.filter((line) => !owned.has(line.item.id));
     const push = (
       itemId: string,
@@ -154,7 +160,7 @@ export function CheckOutFlow({ today }: { today: string }) {
       });
     };
 
-    for (const box of event.boxes) {
+    for (const box of event?.boxes ?? []) {
       if (!keys.has(boxKey(box.boxId))) continue;
       for (const line of box.lines) {
         push(line.itemId, line.code, line.name, line.plannedQty, line.available, [
@@ -162,7 +168,7 @@ export function CheckOutFlow({ today }: { today: string }) {
         ]);
       }
     }
-    for (const costume of event.costumes) {
+    for (const costume of event?.costumes ?? []) {
       if (!keys.has(costumeKey(costume.itemId))) continue;
       push(
         costume.itemId,
@@ -176,10 +182,28 @@ export function CheckOutFlow({ today }: { today: string }) {
     setBasket(lines);
   }
 
-  /** Picking the day ticks everything in it — taking the lot is the norm. */
+  /**
+   * Choosing the day ticks everything in it — taking the lot is the norm.
+   *
+   * Tapping the chosen day AGAIN clears it, along with every box and costume
+   * inside. Picking the wrong day is the easy mistake to make at speed, and the
+   * way out of it has to be the same control that caused it; otherwise the only
+   * escape is starting the whole person again. Extras somebody typed in survive,
+   * because those were never part of the day.
+   */
   function selectEvent(data: Entitlements, id: string) {
     const event = data.events.find((e) => e.eventId === id);
     if (!event) return;
+
+    if (id === eventId) {
+      const cleared = new Set<string>();
+      setEventId(null);
+      setSelected(cleared);
+      setReturnDate(today);
+      rebuild(data, null, cleared);
+      return;
+    }
+
     const keys = new Set(keysForEvent(event));
     setEventId(id);
     setSelected(keys);
@@ -243,6 +267,7 @@ export function CheckOutFlow({ today }: { today: string }) {
         requestId,
         personId: person.id,
         groupId: null,
+        eventId,
         boxIds: (event?.boxes ?? [])
           .filter((b) => selected.has(boxKey(b.boxId)))
           .map((b) => b.boxId),

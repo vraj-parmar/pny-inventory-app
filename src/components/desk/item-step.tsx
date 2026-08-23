@@ -23,12 +23,15 @@ export interface BasketLine {
  */
 export function ItemStep({
   personId,
+  eventId,
   basket,
   onChange,
   onNext,
   onBack,
 }: {
   personId?: string;
+  /** The chosen day, so a box label names the right one of a lead's boxes. */
+  eventId?: string | null;
   basket: BasketLine[];
   onChange: (basket: BasketLine[]) => void;
   onNext: () => void;
@@ -42,7 +45,7 @@ export function ItemStep({
   useEffect(() => {
     const timer = setTimeout(() => {
       startTransition(async () => {
-        const result = await searchItemsAction(query, personId);
+        const result = await searchItemsAction(query, personId, eventId);
         if (result.ok) {
           setItems(result.data);
           setError(null);
@@ -52,7 +55,7 @@ export function ItemStep({
       });
     }, 200);
     return () => clearTimeout(timer);
-  }, [query, personId]);
+  }, [query, personId, eventId]);
 
   const inBasket = new Map(basket.map((line) => [line.item.id, line.qty]));
 

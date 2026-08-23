@@ -35,6 +35,8 @@ export const confirmCheckoutSchema = z.object({
   requestId: z.uuid(),
   personId: z.string().min(1),
   groupId: z.string().min(1).nullable().optional(),
+  /** Which day they came for, so the pick-list can name the right box. */
+  eventId: z.string().min(1).nullable().optional(),
   /**
    * Boxes and costume allocations being fulfilled by this collection.
    *
@@ -186,6 +188,7 @@ export async function confirmCheckout(
         personId: person.id,
         performedByUserId: actor.id,
         groupId: data.groupId ?? null,
+        eventId: data.eventId ?? null,
         status: "AWAITING_HANDOVER",
         lines: {
           create: [...merged.entries()].map(([itemId, line]) => ({
@@ -232,6 +235,7 @@ export async function getPickList(transactionId: string): Promise<PickList | nul
       id: true,
       status: true,
       personId: true,
+      eventId: true,
       person: { select: { sid: true, firstName: true, surname: true, gender: true } },
       lines: {
         select: {
@@ -255,6 +259,7 @@ export async function getPickList(transactionId: string): Promise<PickList | nul
   const where = await whereToFind(
     transaction.personId,
     transaction.lines.map((line) => line.itemId),
+    transaction.eventId,
   );
 
   const lines: PickListLine[] = transaction.lines.map((line) => ({

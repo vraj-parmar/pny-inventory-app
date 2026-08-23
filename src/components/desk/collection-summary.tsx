@@ -51,7 +51,7 @@ export function CollectionSummary({
           <li key={costume.itemId}>
             <p className="text-base font-semibold text-ink">
               {costume.bags.length > 0
-                ? costume.bags.map((b) => `Bag ${b}`).join(" · ")
+                ? costume.bags.map((b) => `Bag ${b}`).join(" or ")
                 : "Not in a bag yet"}
             </p>
             <p className="text-sm text-ink-soft">
