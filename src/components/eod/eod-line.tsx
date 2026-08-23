@@ -4,7 +4,6 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 
 import { failLineAction, verifyLineAction } from "@/app/(app)/eod/actions";
-import { LocationLabel } from "@/components/location-label";
 import { Chip } from "@/components/status-chip";
 import type { EodFailReason } from "@/generated/prisma/client";
 import { FAIL_REASONS } from "@/lib/eod-reasons";
@@ -122,7 +121,22 @@ export function EodLine({ line }: { line: EodQueueLine }) {
             {line.stale && <Chip tone="warn">Waiting over a day</Chip>}
           </div>
           <p className="truncate font-medium text-ink">{line.name}</p>
-          <LocationLabel parts={line} className="mt-0.5 block" />
+          {/* Where it goes back. The check is done on foot and there are no
+              shelf locations any more, so this is the whole instruction. */}
+          {line.boxLabel || line.bagLabels.length > 0 ? (
+            <p className="mt-0.5 text-sm font-medium text-ink">
+              {[
+                line.boxLabel ? `Box ${line.boxLabel}` : null,
+                line.bagLabels.length > 0
+                  ? line.bagLabels.map((b) => `Bag ${b}`).join(" or ")
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          ) : (
+            <p className="mt-0.5 text-sm text-ink-faint">Not in a box or bag</p>
+          )}
           <p className="mt-0.5 text-sm text-ink-soft">
             Returned by {line.returnedByName ?? line.personName} · SID {line.personSid}
           </p>

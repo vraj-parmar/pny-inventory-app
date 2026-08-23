@@ -212,7 +212,13 @@ function Section({
                 <div className="min-w-0">
                   <p className="font-medium text-ink">{row.personName}</p>
                   <p className="tabular text-sm text-ink-soft">SID {row.sid}</p>
-                  <p className="mt-1 truncate text-sm text-ink">
+                  {/* Chasing an overdue prop means asking for a BOX back, so
+                      the box leads. A code and a name tell the person holding
+                      it nothing about what to go and find. */}
+                  {row.boxLabel && (
+                    <p className="mt-1 text-sm font-semibold text-ink">Box {row.boxLabel}</p>
+                  )}
+                  <p className="mt-0.5 truncate text-sm text-ink-soft">
                     <span className="tabular font-mono font-semibold text-brand">
                       {row.code}
                     </span>{" "}

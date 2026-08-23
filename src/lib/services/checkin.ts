@@ -165,6 +165,39 @@ export async function getOutstanding(personId: string): Promise<OutstandingItem[
  * Boxes lead, in label order, and the loose group goes last: somebody handing
  * back a box wants to deal with the box.
  */
+/**
+ * The drop-off list as stops, exactly as the pick-list groups.
+ *
+ * Handing back is the same shape of job as fetching: a box is one object to
+ * carry to one place. Making the two screens disagree about that would mean a
+ * volunteer learning the layout twice.
+ */
+export function groupDropOff(lines: DropOffLine[]): DropOffGroup[] {
+  const byBox = new Map<string, DropOffGroup>();
+  const loose: DropOffLine[] = [];
+
+  for (const line of lines) {
+    if (!line.boxId) {
+      loose.push(line);
+      continue;
+    }
+    const group = byBox.get(line.boxId) ?? {
+      boxId: line.boxId,
+      boxLabel: line.boxLabel,
+      lines: [],
+    };
+    group.lines.push(line);
+    byBox.set(line.boxId, group);
+  }
+
+  const groups = [...byBox.values()].sort((a, b) =>
+    (a.boxLabel ?? "").localeCompare(b.boxLabel ?? "", undefined, { numeric: true }),
+  );
+  for (const group of groups) group.lines.sort((a, b) => a.code.localeCompare(b.code));
+  if (loose.length > 0) groups.push({ boxId: null, boxLabel: null, lines: loose });
+  return groups;
+}
+
 export function groupOutstanding(items: OutstandingItem[]): OutstandingGroup[] {
   const byBox = new Map<string, OutstandingGroup>();
   const loose: OutstandingItem[] = [];
@@ -216,9 +249,19 @@ export interface DropOffLine {
   name: string;
   qty: number;
   condition: ReturnCondition;
+  /** Which box it came out of, so it goes back where it belongs. */
+  boxId: string | null;
+  boxLabel: string | null;
   rack: number | null;
   rowLetter: string | null;
   box: number | null;
+}
+
+/** A box being put away, or the loose group. Mirrors the pick-list's stops. */
+export interface DropOffGroup {
+  boxId: string | null;
+  boxLabel: string | null;
+  lines: DropOffLine[];
 }
 
 export interface DropOffList {
@@ -228,6 +271,8 @@ export interface DropOffList {
   personName: string;
   returnedByName: string | null;
   lines: DropOffLine[];
+  /** The same lines, as the stops the volunteer walks putting things away. */
+  groups: DropOffGroup[];
 }
 
 interface OpenLine {
@@ -512,6 +557,18 @@ export async function getDropOffList(
           itemId: true,
           qty: true,
           condition: true,
+          /**
+           * The box comes back through the ALLOCATION, because that is the row
+           * recording which check-out this return repays. A line settled across
+           * two boxes reports the first — putting away has to start somewhere,
+           * and the contents are listed right there to sort out the remainder.
+           */
+          allocations: {
+            where: { reversedAt: null },
+            select: {
+              checkoutLine: { select: { boxId: true, box: { select: { label: true } } } },
+            },
+          },
           item: { select: { code: true, name: true, rack: true, rowLetter: true, box: true } },
         },
       },
@@ -521,20 +578,26 @@ export async function getDropOffList(
   if (!transaction) return null;
   requireSubjectInScope(actor, transaction.person.gender);
 
-  const lines: DropOffLine[] = transaction.lines.map((line) => ({
-    itemId: line.itemId,
-    code: line.item.code,
-    name: line.item.name,
-    qty: line.qty,
-    condition: line.condition,
-    rack: line.item.rack,
-    rowLetter: line.item.rowLetter,
-    box: line.item.box,
-  }));
+  const lines: DropOffLine[] = transaction.lines.map((line) => {
+    const origin = line.allocations.find((a) => a.checkoutLine.boxId !== null)?.checkoutLine;
+    return {
+      itemId: line.itemId,
+      code: line.item.code,
+      name: line.item.name,
+      qty: line.qty,
+      condition: line.condition,
+      boxId: origin?.boxId ?? null,
+      boxLabel: origin?.box?.label ?? null,
+      rack: line.item.rack,
+      rowLetter: line.item.rowLetter,
+      box: line.item.box,
+    };
+  });
 
   lines.sort(compareLocation);
 
   return {
+    groups: groupDropOff(lines),
     transactionId: transaction.id,
     status: transaction.status,
     personSid: transaction.person.sid,

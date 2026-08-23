@@ -31,6 +31,12 @@ export interface DueRow {
   itemId: string;
   code: string;
   itemName: string;
+  /**
+   * The box it went out in. Chasing an overdue prop means asking for a box
+   * back, so the box is what the row has to name — "P-003 Garland" tells the
+   * person nothing about what to go and find.
+   */
+  boxLabel: string | null;
   /** The only quantity shown. */
   stillOwed: number;
   /** Handed in, awaiting the EoD check — explains a reduced figure. */
@@ -83,6 +89,7 @@ export async function getReturnsDue(
       itemId: string;
       code: string;
       itemName: string;
+      boxLabel: string | null;
       stillOwed: bigint;
       awaitingEod: bigint;
       dueDate: Date;
@@ -97,6 +104,7 @@ export async function getReturnsDue(
       i.id                                                   AS "itemId",
       i.code                                                 AS "code",
       i.name                                                 AS "itemName",
+      bx.label                                               AS "boxLabel",
       SUM(cl.qty - cl."verifiedReturnedQty" - cl."pendingReturnedQty")::bigint
                                                              AS "stillOwed",
       COALESCE((
@@ -113,6 +121,7 @@ export async function getReturnsDue(
     JOIN "CheckoutTransaction" ct ON ct.id = cl."transactionId"
     JOIN "Person" p ON p.id = cl."personId"
     JOIN "Item" i ON i.id = cl."itemId"
+    LEFT JOIN "Box" bx ON bx.id = cl."boxId"
     LEFT JOIN "PersonContact" pc ON pc."personId" = p.id
     WHERE ct.status IN ('AWAITING_HANDOVER', 'COMPLETED')
       AND p.gender = ANY(${genders}::"Gender"[])
@@ -121,7 +130,7 @@ export async function getReturnsDue(
                         OR p.surname   ILIKE '%' || ${name} || '%')
       AND (${itemId} = '' OR i.id = ${itemId})
     GROUP BY p.id, p.sid, p."firstName", p.surname,
-             i.id, i.code, i.name, cl."expectedReturnDate", pc.phone
+             i.id, i.code, i.name, bx.label, cl."expectedReturnDate", pc.phone
     HAVING SUM(cl.qty - cl."verifiedReturnedQty" - cl."pendingReturnedQty") > 0
     ORDER BY cl."expectedReturnDate" ASC, p.surname ASC
   `;
@@ -135,6 +144,7 @@ export async function getReturnsDue(
       itemId: row.itemId,
       code: row.code,
       itemName: row.itemName,
+      boxLabel: row.boxLabel,
       stillOwed: Number(row.stillOwed),
       awaitingEod: Number(row.awaitingEod),
       dueDate,

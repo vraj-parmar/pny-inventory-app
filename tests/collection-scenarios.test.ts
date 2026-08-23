@@ -32,9 +32,11 @@ vi.mock("@/lib/auth", () => ({
 const { db } = await import("@/lib/db");
 const { getEntitlements } = await import("@/lib/services/entitlements");
 const { confirmCheckout, getPickList } = await import("@/lib/services/checkout");
-const { getOutstanding, groupOutstanding, submitCheckin } = await import(
+const { getOutstanding, groupOutstanding, submitCheckin, getDropOffList } = await import(
   "@/lib/services/checkin"
 );
+const { getEodQueue } = await import("@/lib/services/eod");
+const { getReturnsDue } = await import("@/lib/services/returns-due");
 
 const SUFFIX = Date.now().toString(36);
 const sid = (n: string) => `T-S${n}-${SUFFIX}`;
@@ -178,6 +180,10 @@ beforeAll(async () => {
   const p11 = await makePerson("11");
   await makeBox("11", eventA, p11, [prop]);
   await allocate("11", eventA, p11, costume);
+
+  // 15 is untouched by every other scenario, so the end-to-end box trace can
+  // run its own collection and return without racing them for a box.
+  await makeBox("15", eventA, await makePerson("15"), [prop, prop2]);
 
   // 12 leads a group on BOTH days, and the same prop is in both boxes.
   const p12 = await makePerson("12");
@@ -568,6 +574,77 @@ describe("props are worked at box level", () => {
     for (const group of groups) {
       if (group.boxId === null) expect(group.items.every((i) => i.boxId === null)).toBe(true);
     }
+  });
+});
+
+describe("the box reaches every surface", () => {
+  /**
+   * The box is the unit of work for props, so it has to survive the whole
+   * round trip. Each of these screens lost it once by simply not asking for
+   * it, which is silent — a missing label looks like a prop that is not in a
+   * box, and nobody reports that as a bug.
+   */
+  let boxLabel = "";
+  let returnTransactionId = "";
+
+  it("15 · check-out: the pick-list names the box", async () => {
+    const due = await getEntitlements(sid("15"));
+    const event = due!.events[0]!;
+    const target = event.boxes[0]!;
+    boxLabel = target.label;
+
+    const result = await confirmCheckout({
+      requestId: randomUUID(),
+      personId: person["15"]!,
+      eventId: eventA,
+      boxIds: [target.boxId],
+      lines: target.lines.map((l) => ({
+        itemId: l.itemId,
+        qty: l.plannedQty,
+        boxId: target.boxId,
+        expectedReturnDate: event.date,
+      })),
+    });
+    transactions.push(result.transactionId);
+
+    const list = await getPickList(result.transactionId);
+    expect(list!.groups.some((g) => g.boxLabel === boxLabel)).toBe(true);
+  });
+
+  it("15 · returns due: the row names the box", async () => {
+    const due = await getReturnsDue({});
+    const rows = [...due.overdue, ...due.dueToday, ...due.tomorrow, ...due.later];
+    const mine = rows.filter((r) => r.sid === sid("15"));
+    expect(mine.length).toBeGreaterThan(0);
+    expect(mine.some((r) => r.boxLabel === boxLabel)).toBe(true);
+  });
+
+  it("15 · check-in: it comes back as that box", async () => {
+    const groups = groupOutstanding(await getOutstanding(person["15"]!));
+    const group = groups.find((g) => g.boxLabel === boxLabel);
+    expect(group).toBeDefined();
+
+    const result = await submitCheckin({
+      requestId: randomUUID(),
+      personId: person["15"]!,
+      lines: group!.items.map((item) => ({
+        itemId: item.itemId,
+        qtyGood: item.stillOwed,
+        qtyDamaged: 0,
+        qtyLost: 0,
+      })),
+    });
+    returnTransactionId = result.transactionId;
+  });
+
+  it("15 · drop-off: it goes back to that box", async () => {
+    const dropOff = await getDropOffList(returnTransactionId);
+    expect(dropOff!.groups.some((g) => g.boxLabel === boxLabel)).toBe(true);
+  });
+
+  it("15 · end-of-day: the queue says which box to walk to", async () => {
+    const queue = await getEodQueue();
+    expect(queue.lines.some((line) => line.boxLabel === boxLabel)).toBe(true);
   });
 });
 

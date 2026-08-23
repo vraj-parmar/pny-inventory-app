@@ -6,16 +6,20 @@ import {
   cancelCheckinAction,
   completeCheckinAction,
 } from "@/app/(app)/desk/check-in/actions";
-import { LocationLabel } from "@/components/location-label";
 import { Chip } from "@/components/status-chip";
 import type { DropOffList as DropOffData } from "@/lib/services/checkin";
 
 /**
  * The drop-off list (FR-35, FR-36).
  *
- * Mirrors the check-out pick-list: stays up, sorted into a walking order by the
- * server, ticked off as each item is shelved. Damaged and lost lines are called
- * out so nothing broken goes back into general stock.
+ * Mirrors the check-out pick-list EXACTLY, and deliberately: a box is one stop
+ * with its contents behind a disclosure, loose items get a row each. Putting
+ * away is the same shape of job as fetching, so a volunteer should not have to
+ * learn the layout twice.
+ *
+ * Damaged and lost lines are called out so nothing broken goes back into
+ * general stock, and a box carrying either says so on its header — that is the
+ * one thing this screen must not bury behind a disclosure.
  */
 const tickKey = (id: string) => `pny.dropoff.${id}`;
 
@@ -41,7 +45,7 @@ export function DropOffList({
     }
   }, [dropOff.transactionId]);
 
-  const keyOf = (index: number) => `${index}`;
+  const keyOf = (group: { boxId: string | null }) => group.boxId ?? "loose";
 
   const toggle = (key: string) => {
     setTicked((current) => {
@@ -90,7 +94,8 @@ export function DropOffList({
       onDone();
     });
 
-  const allTicked = dropOff.lines.every((_, index) => ticked.has(keyOf(index)));
+  const stops = dropOff.groups;
+  const allTicked = stops.every((group) => ticked.has(keyOf(group)));
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-canvas">
@@ -103,29 +108,34 @@ export function DropOffList({
           SID {dropOff.personSid}
           {dropOff.returnedByName && ` · returned by ${dropOff.returnedByName}`} ·{" "}
           <span className={allTicked ? "font-semibold text-ok" : ""}>
-            {ticked.size} of {dropOff.lines.length} shelved
+            {ticked.size} of {stops.length} shelved
           </span>
         </p>
       </header>
 
       <ol className="flex-1 space-y-2 overflow-y-auto p-4">
-        {dropOff.lines.map((line, index) => {
-          const key = keyOf(index);
+        {stops.map((group, index) => {
+          const key = keyOf(group);
           const done = ticked.has(key);
-          const problem = line.condition !== "GOOD";
+          const isBox = group.boxId !== null;
+          const units = group.lines.reduce((sum, line) => sum + line.qty, 0);
+          const problems = group.lines.filter((line) => line.condition !== "GOOD");
 
           return (
-            <li key={key}>
+            <li
+              key={key}
+              className={`rounded-card border ${
+                done
+                  ? "border-ok bg-ok-soft"
+                  : problems.length > 0
+                    ? "border-warn bg-warn-soft"
+                    : "border-line bg-surface"
+              }`}
+            >
               <button
                 type="button"
                 onClick={() => toggle(key)}
-                className={`flex w-full items-center gap-3 rounded-card border p-4 text-left transition-colors ${
-                  done
-                    ? "border-ok bg-ok-soft"
-                    : problem
-                      ? "border-warn bg-warn-soft"
-                      : "border-line bg-surface"
-                }`}
+                className="flex w-full items-center gap-3 p-4 text-left"
               >
                 <span
                   aria-hidden="true"
@@ -137,39 +147,42 @@ export function DropOffList({
                 </span>
 
                 <span className="min-w-0 flex-1">
-                  <span className="flex flex-wrap items-center gap-2">
-                    <span className="tabular font-mono text-sm font-semibold text-brand">
-                      {line.code}
-                    </span>
-                    {problem && (
-                      <Chip tone={line.condition === "LOST" ? "danger" : "warn"}>
-                        {line.condition === "LOST" ? "Lost" : "Damaged"}
-                      </Chip>
-                    )}
-                  </span>
                   <span
-                    className={`block truncate font-medium ${done ? "text-ink-soft line-through" : "text-ink"}`}
+                    className={`block text-lg font-semibold ${done ? "text-ink-soft line-through" : "text-ink"}`}
                   >
-                    {line.name}
+                    {isBox ? `Box ${group.boxLabel}` : "Costumes and loose items"}
                   </span>
-                  {line.condition === "LOST" ? (
-                    <span className="mt-0.5 block text-sm text-danger">
-                      Nothing to shelve — recorded as lost
+                  <span className="mt-0.5 block text-sm text-ink-soft">
+                    {group.lines.length} item{group.lines.length === 1 ? "" : "s"} · {units} unit
+                    {units === 1 ? "" : "s"}
+                  </span>
+                  {/* Never behind a disclosure: a broken thing must not be
+                      shelved because nobody expanded the row. */}
+                  {problems.length > 0 && (
+                    <span className="mt-1 flex flex-wrap gap-2">
+                      {problems.some((l) => l.condition === "DAMAGED") && (
+                        <Chip tone="warn">Damage inside — keep separate</Chip>
+                      )}
+                      {problems.some((l) => l.condition === "LOST") && (
+                        <Chip tone="danger">Something recorded lost</Chip>
+                      )}
                     </span>
-                  ) : (
-                    <LocationLabel parts={line} className="mt-0.5 block" />
                   )}
-                  {line.condition === "DAMAGED" && (
-                    <span className="mt-0.5 block text-sm text-warn">
-                      Keep separate — not back into general stock
-                    </span>
-                  )}
-                </span>
-
-                <span className="tabular shrink-0 text-2xl font-semibold text-ink">
-                  ×{line.qty}
                 </span>
               </button>
+
+              <div className="border-t border-line/70 px-4 pb-3 pt-2">
+                {isBox ? (
+                  <details>
+                    <summary className="cursor-pointer py-1 text-sm font-medium text-ink-faint">
+                      What is going back in it
+                    </summary>
+                    <Contents lines={group.lines} />
+                  </details>
+                ) : (
+                  <Contents lines={group.lines} />
+                )}
+              </div>
             </li>
           );
         })}
@@ -226,7 +239,7 @@ export function DropOffList({
                 ? "Finishing…"
                 : allTicked
                   ? "All shelved — done"
-                  : `${dropOff.lines.length - ticked.size} still to shelve`}
+                  : `${stops.length - ticked.size} still to shelve`}
             </button>
             <button
               type="button"
@@ -239,5 +252,30 @@ export function DropOffList({
         )}
       </footer>
     </div>
+  );
+}
+
+/** What is inside a stop. Condition is per line, so it is stated per line. */
+function Contents({ lines }: { lines: DropOffData["lines"] }) {
+  return (
+    <ul className="space-y-1.5 pt-1">
+      {lines.map((line, index) => (
+        <li key={`${line.itemId}-${line.condition}-${index}`} className="flex items-start justify-between gap-3">
+          <span className="min-w-0">
+            <span className="tabular font-mono text-sm font-semibold text-brand">{line.code}</span>{" "}
+            <span className="text-sm text-ink">{line.name}</span>
+            {line.condition === "LOST" && (
+              <span className="block text-sm text-danger">Nothing to shelve — recorded as lost</span>
+            )}
+            {line.condition === "DAMAGED" && (
+              <span className="block text-sm text-warn">
+                Keep separate — not back into general stock
+              </span>
+            )}
+          </span>
+          <span className="tabular shrink-0 text-base font-semibold text-ink">×{line.qty}</span>
+        </li>
+      ))}
+    </ul>
   );
 }

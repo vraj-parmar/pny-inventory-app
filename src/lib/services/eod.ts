@@ -4,7 +4,7 @@ import type { EodFailReason, ReturnCondition } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { ServiceError, notFoundOrOutOfScope } from "@/lib/errors";
 import { visibleGenders } from "@/lib/capabilities";
-import { compareLocation } from "@/lib/location";
+import { bagsForItems } from "@/lib/services/entitlements";
 import { requireCapability, requireSubjectInScope } from "@/lib/service";
 import { auditedTransaction, lockItems } from "@/lib/tx";
 
@@ -30,6 +30,13 @@ export interface EodQueueLine {
   itemId: string;
   code: string;
   name: string;
+  /**
+   * Where this unit belongs, as the tent now describes places. The check is
+   * done on foot and there are no shelf locations any more, so without this the
+   * checker has a code and a name and nowhere to go.
+   */
+  boxLabel: string | null;
+  bagLabels: string[];
   rack: number | null;
   rowLetter: string | null;
   box: number | null;
@@ -85,6 +92,12 @@ export async function getEodQueue(): Promise<EodQueue> {
       qty: true,
       eodStatus: true,
       createdAt: true,
+      // The box arrives through the allocation: that row records which
+      // check-out this return repaid, and therefore which box it left in.
+      allocations: {
+        where: { reversedAt: null },
+        select: { checkoutLine: { select: { box: { select: { label: true } } } } },
+      },
       item: {
         select: { code: true, name: true, totalQty: true, rack: true, rowLetter: true, box: true },
       },
@@ -98,11 +111,15 @@ export async function getEodQueue(): Promise<EodQueue> {
     take: 500,
   });
 
+  const bagsByItem = await bagsForItems(rows.map((row) => row.itemId));
+
   const lines: EodQueueLine[] = rows.map((row) => ({
     lineId: row.id,
     itemId: row.itemId,
     code: row.item.code,
     name: row.item.name,
+    boxLabel: row.allocations.find((a) => a.checkoutLine.box)?.checkoutLine.box?.label ?? null,
+    bagLabels: bagsByItem.get(row.itemId) ?? [],
     rack: row.item.rack,
     rowLetter: row.item.rowLetter,
     box: row.item.box,
@@ -120,8 +137,19 @@ export async function getEodQueue(): Promise<EodQueue> {
     stale: row.eodStatus === "AWAITING_EOD" && row.createdAt < staleBefore,
   }));
 
-  // Walking order — the check is done on foot.
-  lines.sort(compareLocation);
+  /**
+   * Walking order, which is now box order and then bag order.
+   *
+   * This used to sort by rack and row. Those columns no longer describe
+   * anywhere, so the checker was walking a list ordered by a dead field — which
+   * is to say, in no order at all.
+   */
+  const stop = (line: EodQueueLine) => line.boxLabel ?? line.bagLabels[0] ?? "￿";
+  lines.sort(
+    (a, b) =>
+      stop(a).localeCompare(stop(b), undefined, { numeric: true }) ||
+      a.code.localeCompare(b.code),
+  );
 
   return {
     lines,
