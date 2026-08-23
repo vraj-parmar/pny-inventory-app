@@ -13,15 +13,11 @@ import { hasCapability } from "@/lib/capabilities";
 
 export type IconName =
   | "dashboard"
-  | "checkout"
-  | "checkin"
   | "returns"
   | "eod"
   | "inventory"
-  | "groups"
   | "admin"
   | "users"
-  | "exports"
   | "audit";
 
 export interface NavItem {
@@ -35,20 +31,22 @@ export interface NavItem {
   primary?: boolean;
 }
 
+/**
+ * THERE IS NO "CHECK OUT" AND NO "CHECK IN" TAB, and that is the point.
+ *
+ * Choosing between them is a decision made before the app knows who is standing
+ * there — the volunteer has a person, not a task. So the front door is a SID
+ * box, and what that person needs is worked out from what they are due and what
+ * they are holding. Both flows hang off `/person/[sid]`, which is reached by
+ * looking somebody up rather than by navigating to it.
+ */
 export const NAV_ITEMS: readonly NavItem[] = [
-  { href: "/", label: "Dashboard", shortLabel: "Home", capability: "dashboard.view", icon: "dashboard", primary: true },
-  { href: "/desk/check-out", label: "Check Out", shortLabel: "Out", capability: "desk.checkout", icon: "checkout", primary: true },
-  { href: "/desk/check-in", label: "Check In", shortLabel: "In", capability: "desk.checkin", icon: "checkin", primary: true },
-  { href: "/returns", label: "Returns due", shortLabel: "Returns", capability: "overdue.view", icon: "returns", primary: true },
-  { href: "/eod", label: "End-of-day checks", shortLabel: "EoD", capability: "eod.verify", icon: "eod" },
-  { href: "/inventory", label: "Inventory", shortLabel: "Items", capability: "item.view", icon: "inventory" },
-  { href: "/admin/costumes", label: "Costumes", shortLabel: "Costumes", capability: "item.manage", icon: "inventory" },
-  { href: "/groups", label: "Groups", shortLabel: "Groups", capability: "group.manage", icon: "groups" },
-  { href: "/admin", label: "Admin", shortLabel: "Admin", capability: "item.manage", icon: "admin" },
-  { href: "/admin/users", label: "Users", shortLabel: "Users", capability: "user.manage", icon: "users" },
-  // item.view is the lowest bar any export needs, so every role that can export
-  // something sees the tab; the page itself lists only what they can produce.
-  { href: "/exports", label: "Exports", shortLabel: "Export", capability: "item.view", icon: "exports" },
+  { href: "/", label: "Desk", shortLabel: "Desk", capability: "person.lookup", icon: "dashboard", primary: true },
+  { href: "/owed", label: "Still owed", shortLabel: "Owed", capability: "overdue.view", icon: "returns", primary: true },
+  { href: "/eod", label: "End-of-day checks", shortLabel: "EoD", capability: "eod.verify", icon: "eod", primary: true },
+  { href: "/setup", label: "Setup", shortLabel: "Setup", capability: "item.manage", icon: "inventory" },
+  { href: "/people", label: "People", shortLabel: "People", capability: "person.createTemporary", icon: "admin" },
+  { href: "/access", label: "Access", shortLabel: "Access", capability: "user.manage", icon: "users" },
   // Not just capability-gated: the route itself 404s for non-auditors (FR-93).
   { href: "/audit", label: "Audit", shortLabel: "Audit", capability: "audit.view", icon: "audit" },
 ];

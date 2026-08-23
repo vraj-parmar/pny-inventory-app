@@ -1,0 +1,155 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+
+import { PlaceLabel } from "@/components/place-label";
+import { Card } from "@/components/ui/card";
+import { getPersonDesk } from "@/lib/services/desk";
+
+/**
+ * The person hub.
+ *
+ * Both flows start here, and which one is offered is worked out rather than
+ * asked. A volunteer with a queue should not have to classify somebody as a
+ * collector or a returner before the app will help — plenty are both, and the
+ * app already knows which.
+ *
+ * TO COLLECT comes first because it is the commoner errand and the one with a
+ * deadline attached. STILL HOLDING sits under it, overdue first.
+ */
+
+export const metadata = { title: "Person · PNY Inventory" };
+
+export default async function PersonPage({ params }: { params: Promise<{ sid: string }> }) {
+  const { sid } = await params;
+  const desk = await getPersonDesk(decodeURIComponent(sid));
+
+  // Out of scope and not found are the same answer, deliberately: anything else
+  // leaks which list somebody is on.
+  if (!desk) notFound();
+
+  const { person, due, held, alreadyCollected } = desk;
+  const dueCount = due.reduce((n, e) => n + e.boxes.length + e.costumes.length, 0);
+  const heldUnits = held.reduce(
+    (n, g) => n + g.lines.reduce((m, l) => m + l.stillOwed, 0),
+    0,
+  );
+
+  return (
+    <div className="mx-auto max-w-2xl px-4 py-6 md:px-6 md:py-8">
+      <Link href="/" className="text-sm font-medium text-brand">
+        ← Someone else
+      </Link>
+
+      <header className="mb-5 mt-3">
+        <h1 className="text-2xl font-semibold tracking-tight text-ink">
+          {person.firstName} {person.surname}
+        </h1>
+        <p className="tabular mt-1 text-sm text-ink-soft">
+          SID {person.sid} · {person.gender === "GENTS" ? "Gents" : "Ladies"}
+        </p>
+      </header>
+
+      <section className="mb-6">
+        <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-faint">
+          To collect
+        </h2>
+
+        {dueCount === 0 ? (
+          <Card tone={alreadyCollected ? "ok" : "info"}>
+            <p className="text-sm font-medium text-ink">
+              {alreadyCollected
+                ? `${person.firstName} has already collected everything.`
+                : `Nothing is allocated to ${person.firstName}.`}
+            </p>
+            <p className="mt-1 text-sm text-ink-soft">
+              That is not a problem — you can still hand over anything they have come for.
+            </p>
+            <Link
+              href={`/person/${encodeURIComponent(person.sid)}/collect`}
+              className="mt-3 inline-flex min-h-11 items-center rounded-control border border-line px-4 text-sm font-medium text-ink"
+            >
+              Collect something anyway
+            </Link>
+          </Card>
+        ) : (
+          <div className="space-y-3">
+            {due.map((event) => (
+              <Card key={event.eventId} padding="sm">
+                <p className="text-base font-semibold text-ink">{event.eventName}</p>
+                <p className="mt-0.5 text-sm text-ink-soft">Back by {event.date}</p>
+
+                <ul className="mt-3 space-y-2">
+                  {event.boxes.map((box) => (
+                    <li key={box.boxId}>
+                      <p className="text-base font-semibold text-ink">Box {box.label}</p>
+                      <p className="text-sm text-ink-soft">
+                        {box.groupName ? `${box.groupName} · ` : ""}
+                        {box.lines.length} prop{box.lines.length === 1 ? "" : "s"}
+                        {box.isPacked ? "" : " · not packed yet"}
+                      </p>
+                    </li>
+                  ))}
+                  {event.costumes.map((costume) => (
+                    <li key={costume.allocationId}>
+                      <PlaceLabel boxes={[]} bags={costume.bags} tone="loud" className="block" />
+                      <p className="text-sm text-ink-soft">
+                        <span className="tabular font-mono">{costume.code}</span> {costume.name}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            ))}
+
+            <Link
+              href={`/person/${encodeURIComponent(person.sid)}/collect`}
+              className="flex min-h-14 w-full items-center justify-center rounded-control bg-brand px-5 text-base font-semibold text-white"
+            >
+              Collect
+            </Link>
+          </div>
+        )}
+      </section>
+
+      <section>
+        <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-faint">
+          Still holding
+        </h2>
+
+        {held.length === 0 ? (
+          <Card tone="plain" padding="sm">
+            <p className="text-sm text-ink-soft">Nothing out. They owe nothing.</p>
+          </Card>
+        ) : (
+          <div className="space-y-3">
+            {held.map((group) => (
+              <Card key={group.boxId ?? "loose"} padding="sm">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-base font-semibold text-ink">
+                      {group.boxId ? `Box ${group.boxLabel}` : "Costumes and extras"}
+                    </p>
+                    <p className="mt-0.5 text-sm text-ink-soft">
+                      {group.lines.length} item{group.lines.length === 1 ? "" : "s"}
+                      {group.dueDate ? ` · due ${group.dueDate}` : ""}
+                    </p>
+                  </div>
+                  <p className="tabular shrink-0 text-2xl font-semibold leading-none text-ink">
+                    {group.lines.reduce((n, l) => n + l.stillOwed, 0)}
+                  </p>
+                </div>
+              </Card>
+            ))}
+
+            <Link
+              href={`/person/${encodeURIComponent(person.sid)}/return`}
+              className="flex min-h-14 w-full items-center justify-center rounded-control bg-ok px-5 text-base font-semibold text-white"
+            >
+              Return {heldUnits} item{heldUnits === 1 ? "" : "s"}
+            </Link>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

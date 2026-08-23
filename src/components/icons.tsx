@@ -9,26 +9,11 @@ import type { IconName } from "@/lib/nav";
  */
 
 const PATHS: Record<IconName, React.ReactNode> = {
+  // The front door is a SID box, so the glyph is a search, not a grid.
   dashboard: (
     <>
-      <rect x="3" y="3" width="7" height="9" rx="1.5" />
-      <rect x="14" y="3" width="7" height="5" rx="1.5" />
-      <rect x="14" y="12" width="7" height="9" rx="1.5" />
-      <rect x="3" y="16" width="7" height="5" rx="1.5" />
-    </>
-  ),
-  checkout: (
-    <>
-      <path d="M4 7h11l2 5v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7Z" />
-      <path d="M9 11h4" />
-      <path d="M17 4h4m-2-2v4" />
-    </>
-  ),
-  checkin: (
-    <>
-      <path d="M4 7h11l2 5v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7Z" />
-      <path d="M9 11h4" />
-      <path d="M17 4h4" />
+      <circle cx="11" cy="11" r="7" />
+      <path d="M16.5 16.5 21 21" />
     </>
   ),
   returns: (
@@ -49,14 +34,6 @@ const PATHS: Record<IconName, React.ReactNode> = {
       <path d="m3 13 9 4.5L21 13" />
     </>
   ),
-  groups: (
-    <>
-      <circle cx="9" cy="8" r="3" />
-      <path d="M3.5 19a5.5 5.5 0 0 1 11 0" />
-      <path d="M16 6.2a3 3 0 0 1 0 5.6" />
-      <path d="M17.5 19a5.5 5.5 0 0 0-2-4.2" />
-    </>
-  ),
   admin: (
     <>
       <path d="M12 3.5 20 7v5.5c0 4.2-3.2 7.3-8 8.5-4.8-1.2-8-4.3-8-8.5V7l8-3.5Z" />
@@ -67,13 +44,6 @@ const PATHS: Record<IconName, React.ReactNode> = {
     <>
       <circle cx="12" cy="8" r="3.2" />
       <path d="M5.5 19.5a6.5 6.5 0 0 1 13 0" />
-    </>
-  ),
-  exports: (
-    <>
-      <path d="M12 3.5v11" />
-      <path d="M8 10.5 12 14.5l4-4" />
-      <path d="M4.5 15.5v3a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-3" />
     </>
   ),
   audit: (
