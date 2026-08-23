@@ -80,7 +80,9 @@ beforeAll(async () => {
     })
   ).id;
 
-  for (const key of ["01", "02", "03"]) {
+  // 04 and 05 exist only for the untouched-guarantee tests, so those cannot
+  // give another scenario's person an extra box and break it from a distance.
+  for (const key of ["01", "02", "03", "04", "05"]) {
     const row = await db.person.create({
       data: { sid: sid(key), firstName: "Alloc", surname: key, gender: "GENTS" },
     });
@@ -144,6 +146,38 @@ describe("box allocations", () => {
     const box = (await getPersonDesk(sid("01")))!.due[0]!.boxes[0]!;
     expect(box.lines).toHaveLength(1);
     expect(box.lines[0]?.plannedQty).toBe(9);
+  });
+
+  it("a box NOT in the paste is left completely alone", async () => {
+    const a = await codeOf(propA);
+    const b = await codeOf(propB);
+
+    // Two boxes exist...
+    await applyBoxAllocations(
+      tsv(
+        [EVENT, "510", sid("04"), "Keep me", a, "3"],
+        [EVENT, "511", sid("05"), "Touch me", a, "1"],
+      ),
+    );
+
+    // ...and a later paste mentions only one of them.
+    await applyBoxAllocations(tsv([EVENT, "511", sid("05"), "Touched", b, "7"]));
+
+    const kept = await db.box.findFirstOrThrow({
+      where: { eventId, label: "510" },
+      select: { groupName: true, items: { select: { plannedQty: true } } },
+    });
+    // Untouched: same group, same contents, same quantity.
+    expect(kept.groupName).toBe("Keep me");
+    expect(kept.items).toHaveLength(1);
+    expect(kept.items[0]?.plannedQty).toBe(3);
+
+    const touched = await db.box.findFirstOrThrow({
+      where: { eventId, label: "511" },
+      select: { groupName: true, items: { select: { plannedQty: true } } },
+    });
+    expect(touched.groupName).toBe("Touched");
+    expect(touched.items[0]?.plannedQty).toBe(7);
   });
 
   it("can move a box to a different lead", async () => {
@@ -229,6 +263,18 @@ describe("costume allocations", () => {
 
     const desk = await getPersonDesk(sid("01"));
     expect(desk!.due[0]!.costumes[0]?.code).toBe(c);
+  });
+
+  it("a person NOT in the paste keeps their costume", async () => {
+    const c = await codeOf(costume);
+    await applyCostumeAllocations(tsv([EVENT, sid("01"), c]));
+
+    // A paste about somebody else must not disturb them.
+    await applyCostumeAllocations(tsv([EVENT, sid("04"), c]));
+
+    expect(
+      await db.costumeAllocation.count({ where: { eventId, personId: person["01"]! } }),
+    ).toBe(1);
   });
 
   it("re-pasting the same person UPDATES rather than duplicating", async () => {
