@@ -4,7 +4,6 @@ import { useEffect, useState, useTransition } from "react";
 
 import type { PickableItem } from "@/app/(app)/desk/check-out/actions";
 import { searchItemsAction } from "@/app/(app)/desk/check-out/actions";
-import { LocationLabel } from "@/components/location-label";
 
 export interface BasketLine {
   item: PickableItem;
@@ -127,7 +126,13 @@ export function ItemStep({
                     {item.code}
                   </p>
                   <p className="truncate font-medium text-ink">{item.name}</p>
-                  <LocationLabel parts={item} className="mt-0.5 block" />
+                  {item.where.length > 0 ? (
+                    <p className="mt-0.5 text-sm font-medium text-ink">
+                      {item.where.join(" · ")}
+                    </p>
+                  ) : (
+                    <p className="mt-0.5 text-sm text-ink-faint">Not in a box or bag</p>
+                  )}
                 </div>
                 <div className="shrink-0 text-right">
                   <p

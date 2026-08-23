@@ -179,3 +179,73 @@ async function availableByItem(itemIds: string[]): Promise<Map<string, number>> 
   `;
   return new Map(rows.map((r) => [r.itemId, r.available]));
 }
+
+export interface WhereToFind {
+  /** Box labels holding this item for this person. Props. */
+  boxes: string[];
+  /** Bag labels holding this item. Costumes. */
+  bags: string[];
+}
+
+/**
+ * Where to physically find each item — THE navigation system.
+ *
+ * There are no shelf locations any more. A volunteer finds a prop by its box
+ * and a costume by its bag, and nothing else tells them where anything is. So
+ * this has to appear on every surface that names an item, all the way through
+ * to the pick-list somebody walks around holding — a line without it is a line
+ * they cannot act on.
+ *
+ * Boxes are filtered to the person, because a box belongs to the lead it was
+ * allocated to. Bags are not: a bag belongs to nobody and is pure storage.
+ */
+export async function whereToFind(
+  personId: string,
+  itemIds: readonly string[],
+): Promise<Map<string, WhereToFind>> {
+  const ids = [...new Set(itemIds)];
+  if (ids.length === 0) return new Map();
+
+  const [boxRows, bagRows] = await Promise.all([
+    db.boxItem.findMany({
+      where: { itemId: { in: ids }, box: { leadPersonId: personId } },
+      select: { itemId: true, box: { select: { label: true } } },
+    }),
+    db.bagItem.findMany({
+      where: { itemId: { in: ids } },
+      select: { itemId: true, bag: { select: { label: true } } },
+    }),
+  ]);
+
+  const out = new Map<string, WhereToFind>();
+  const at = (id: string) => {
+    const existing = out.get(id);
+    if (existing) return existing;
+    const fresh: WhereToFind = { boxes: [], bags: [] };
+    out.set(id, fresh);
+    return fresh;
+  };
+  for (const row of boxRows) at(row.itemId).boxes.push(row.box.label);
+  for (const row of bagRows) at(row.itemId).bags.push(row.bag.label);
+  for (const value of out.values()) {
+    value.boxes.sort();
+    value.bags.sort();
+  }
+  return out;
+}
+
+/** Bags holding each item. No person filter — a bag belongs to nobody. */
+export async function bagsForItems(itemIds: readonly string[]): Promise<Map<string, string[]>> {
+  const ids = [...new Set(itemIds)];
+  if (ids.length === 0) return new Map();
+
+  const rows = await db.bagItem.findMany({
+    where: { itemId: { in: ids } },
+    select: { itemId: true, bag: { select: { label: true } } },
+  });
+
+  const out = new Map<string, string[]>();
+  for (const row of rows) out.set(row.itemId, [...(out.get(row.itemId) ?? []), row.bag.label]);
+  for (const [, labels] of out) labels.sort();
+  return out;
+}

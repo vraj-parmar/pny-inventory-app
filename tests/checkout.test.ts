@@ -217,15 +217,16 @@ describe("concurrency — S9", () => {
 });
 
 describe("pick list", () => {
-  it("sorts into walking order and carries locations", async () => {
-    await db.item.update({
-      where: { id: ids.plentiful },
-      data: { rack: 9, rowLetter: "B", box: 2 },
-    });
-    await db.item.update({
-      where: { id: ids.scarce },
-      data: { rack: 9, rowLetter: "A", box: 1, totalQty: 20 },
-    });
+  it("tells the volunteer which box or bag to open", async () => {
+    /**
+     * The ONLY navigation the app now offers. Shelf locations are gone, so a
+     * pick-list line without a container is a line nobody can act on — this is
+     * the assertion that stops that regressing.
+     */
+    await db.item.update({ where: { id: ids.scarce }, data: { totalQty: 20 } });
+
+    const bag = await db.bag.create({ data: { label: `T-${randomUUID().slice(0, 6)}` } });
+    await db.bagItem.create({ data: { bagId: bag.id, itemId: ids.scarce, qty: 5 } });
 
     const result = await confirmCheckout({
       requestId: randomUUID(),
@@ -235,8 +236,17 @@ describe("pick list", () => {
     createdTransactions.push(result.transactionId);
 
     const pickList = await getPickList(result.transactionId);
-    // Row A before Row B, whatever order they were selected in.
-    expect(pickList?.lines.map((l) => l.rowLetter)).toEqual(["A", "B"]);
+    const scarce = pickList?.lines.find((l) => l.itemId === ids.scarce);
+    const plentiful = pickList?.lines.find((l) => l.itemId === ids.plentiful);
+
+    expect(scarce?.bags).toEqual([bag.label]);
+    // In no container at all is a real state, and must read as empty rather
+    // than as a missing field.
+    expect(plentiful?.bags).toEqual([]);
+    expect(plentiful?.boxes).toEqual([]);
+
+    await db.bagItem.deleteMany({ where: { bagId: bag.id } });
+    await db.bag.delete({ where: { id: bag.id } });
   });
 });
 

@@ -107,6 +107,13 @@ export function CheckOutFlow({ today }: { today: string }) {
     const event = data.events.find((e) => e.eventId === id);
     if (!event) return;
 
+    /**
+     * The event date IS the return date — everything is handed back at the end
+     * of the event day. Leaving the picker on "today" told the desk that a
+     * costume for the 5th was due back on the 23rd of August.
+     */
+    setReturnDate(event.date);
+
     const lines: BasketLine[] = [];
     const push = (
       itemId: string,
@@ -114,6 +121,7 @@ export function CheckOutFlow({ today }: { today: string }) {
       name: string,
       want: number,
       available: number,
+      where: string[],
     ) => {
       const qty = Math.min(want, available);
       if (qty <= 0) return;
@@ -128,6 +136,7 @@ export function CheckOutFlow({ today }: { today: string }) {
           rack: null,
           rowLetter: null,
           box: null,
+          where,
         },
         qty,
       });
@@ -136,11 +145,21 @@ export function CheckOutFlow({ today }: { today: string }) {
     for (const box of event.boxes) {
       if (box.collectedAt) continue; // a box is collected exactly once
       for (const line of box.lines) {
-        push(line.itemId, line.code, line.name, line.plannedQty, line.available);
+        // A prop is found by its box, so carry the label with the line.
+        push(line.itemId, line.code, line.name, line.plannedQty, line.available, [
+          `Box ${box.label}`,
+        ]);
       }
     }
     for (const costume of event.costumes) {
-      push(costume.itemId, costume.code, costume.name, 1, costume.available);
+      push(
+        costume.itemId,
+        costume.code,
+        costume.name,
+        1,
+        costume.available,
+        costume.bags.map((label) => `Bag ${label}`),
+      );
     }
     setBasket(lines);
   }
@@ -268,11 +287,18 @@ export function CheckOutFlow({ today }: { today: string }) {
             <ul className="mt-4 space-y-2 border-t border-line pt-4">
               {basket.map((line) => (
                 <li key={line.item.id} className="flex justify-between gap-3 text-sm">
-                  <span className="min-w-0 truncate text-ink">
+                  <span className="min-w-0 text-ink">
                     <span className="tabular font-mono font-semibold text-brand">
                       {line.item.code}
                     </span>{" "}
                     {line.item.name}
+                    {/* Carried all the way to the last screen before handover —
+                        this is the only thing that says where to go and get it. */}
+                    {line.item.where.length > 0 && (
+                      <span className="mt-0.5 block font-medium text-ink-soft">
+                        {line.item.where.join(" · ")}
+                      </span>
+                    )}
                   </span>
                   <span className="tabular shrink-0 font-semibold text-ink">
                     ×{line.qty}

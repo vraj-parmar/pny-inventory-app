@@ -1,10 +1,10 @@
 import { z } from "zod";
 
 import { db } from "@/lib/db";
+import { whereToFind } from "@/lib/services/entitlements";
 import { fromDbDate, isValidIsoDate, toDbDate, today } from "@/lib/dates";
 import type { IsoDate } from "@/lib/dates";
 import { ServiceError, notFoundOrOutOfScope } from "@/lib/errors";
-import { compareLocation } from "@/lib/location";
 import { availableForUpdate } from "@/lib/quantities";
 import { requireCapability, requireSubjectInScope } from "@/lib/service";
 import { auditedTransaction, lockItems } from "@/lib/tx";
@@ -45,9 +45,10 @@ export interface PickListLine {
   code: string;
   name: string;
   qty: number;
-  rack: number | null;
-  rowLetter: string | null;
-  box: number | null;
+  /** Box labels holding this prop. THE way a volunteer finds it. */
+  boxes: string[];
+  /** Bag labels holding this costume. Likewise. */
+  bags: string[];
   expectedReturnDate: IsoDate;
 }
 
@@ -183,15 +184,14 @@ export async function getPickList(transactionId: string): Promise<PickList | nul
     select: {
       id: true,
       status: true,
+      personId: true,
       person: { select: { sid: true, firstName: true, surname: true, gender: true } },
       lines: {
         select: {
           itemId: true,
           qty: true,
           expectedReturnDate: true,
-          item: {
-            select: { code: true, name: true, rack: true, rowLetter: true, box: true },
-          },
+          item: { select: { code: true, name: true } },
         },
       },
     },
@@ -200,19 +200,33 @@ export async function getPickList(transactionId: string): Promise<PickList | nul
   if (!transaction) return null;
   requireSubjectInScope(actor, transaction.person.gender);
 
+  /**
+   * Where each line physically is. There are no shelf locations any more — a
+   * prop is found by its box and a costume by its bag, so a pick-list line
+   * without this is a line the volunteer cannot act on.
+   */
+  const where = await whereToFind(
+    transaction.personId,
+    transaction.lines.map((line) => line.itemId),
+  );
+
   const lines: PickListLine[] = transaction.lines.map((line) => ({
     itemId: line.itemId,
     code: line.item.code,
     name: line.item.name,
     qty: line.qty,
-    rack: line.item.rack,
-    rowLetter: line.item.rowLetter,
-    box: line.item.box,
+    boxes: where.get(line.itemId)?.boxes ?? [],
+    bags: where.get(line.itemId)?.bags ?? [],
     expectedReturnDate: fromDbDate(line.expectedReturnDate),
   }));
 
-  // A walking order through the tent, not the order items were selected.
-  lines.sort(compareLocation);
+  /**
+   * Grouped so one container is one stop: everything in Box 12 together, then
+   * everything in Bag 7A, then anything loose. Replaces the rack-row-box
+   * walking order, which no longer exists.
+   */
+  const stop = (l: PickListLine) => l.boxes[0] ?? l.bags[0] ?? "\uffff";
+  lines.sort((a, b) => stop(a).localeCompare(stop(b), undefined, { numeric: true }) || a.code.localeCompare(b.code));
 
   return {
     transactionId: transaction.id,

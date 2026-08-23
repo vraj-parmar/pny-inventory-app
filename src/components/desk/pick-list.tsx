@@ -6,7 +6,6 @@ import {
   cancelCheckoutAction,
   completeCheckoutAction,
 } from "@/app/(app)/desk/check-out/actions";
-import { LocationLabel } from "@/components/location-label";
 import type { PickList as PickListData } from "@/lib/services/checkout";
 
 /**
@@ -143,7 +142,7 @@ export function PickList({
                   >
                     {line.name}
                   </span>
-                  <LocationLabel parts={line} className="mt-0.5 block" />
+                  <WhereToFindIt boxes={line.boxes} bags={line.bags} />
                 </span>
 
                 <span className="tabular shrink-0 text-2xl font-semibold text-ink">
@@ -245,5 +244,28 @@ export function PickList({
         )}
       </footer>
     </div>
+  );
+}
+
+/**
+ * Where to go and get it.
+ *
+ * This is the whole navigation system now — there are no shelf locations, so a
+ * volunteer holding this list finds a prop by its box and a costume by its bag.
+ * Rendered large and dark rather than as a muted caption, because on this
+ * screen it is the instruction, not metadata.
+ */
+function WhereToFindIt({ boxes, bags }: { boxes: string[]; bags: string[] }) {
+  if (boxes.length === 0 && bags.length === 0) {
+    return (
+      <span className="mt-0.5 block text-sm font-medium text-warn">
+        Not in a box or bag — ask
+      </span>
+    );
+  }
+  return (
+    <span className="mt-0.5 block text-base font-semibold text-ink">
+      {boxes.map((label) => `Box ${label}`).concat(bags.map((label) => `Bag ${label}`)).join(" · ")}
+    </span>
   );
 }
