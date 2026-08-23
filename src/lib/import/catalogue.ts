@@ -34,14 +34,6 @@ export interface CatalogueRowPlan {
   codeAssigned: boolean;
   /** Transport route as written, e.g. "AMD - LDN". Blank when not shipping. */
   route: string;
-  /** Departure date for the leg that ends in Paris, `YYYY-MM-DD`. */
-  departureDate: string;
-  /** Expected arrival in Paris, `YYYY-MM-DD`. */
-  arrivalDate: string;
-  /** Whether this item has already left on its container. */
-  dispatched: boolean;
-  /** Whether it has already reached Paris. */
-  arrivedParis: boolean;
 }
 
 export interface ExistingItem {
@@ -73,14 +65,6 @@ const COLUMNS = {
   box: ["Box", "BoxNo", "Box No."],
   photoUrl: ["PhotoUrl", "Photo", "Picture", "Image"],
   route: ["Transport Route", "Route"],
-  departureDate: [
-    "Expected date of departure from London",
-    "Expected Departure",
-    "Departure Date",
-  ],
-  arrivalDate: ["expected date of arrival in paris", "Expected Arrival", "Arrival Date"],
-  dispatched: ["Dispatched from London", "Dispatched"],
-  arrivedParis: ["Arrived in paris", "Arrived"],
 };
 
 const TYPE_ALIASES: Record<string, ItemType> = {
@@ -331,10 +315,6 @@ export function planCatalogueImport(
       warnings: rowWarnings,
       codeAssigned,
       route: rawRoute,
-      departureDate: cell(row, ...COLUMNS.departureDate),
-      arrivalDate: cell(row, ...COLUMNS.arrivalDate),
-      dispatched: /^(true|yes|y|1)$/i.test(cell(row, ...COLUMNS.dispatched)),
-      arrivedParis: /^(true|yes|y|1)$/i.test(cell(row, ...COLUMNS.arrivedParis)),
     });
   }
 

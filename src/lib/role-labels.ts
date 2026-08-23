@@ -22,7 +22,7 @@ export const ROLE_LABELS: Record<Role, string> = {
 export const ROLE_DETAIL: Record<Role, string> = {
   OWNER: "Everything, plus audit access and contact exports. Only an owner can appoint another.",
   ADMIN: "The desk, plus items, imports, groups and volunteers. Cannot read the audit log.",
-  LOGISTICS: "The desk. Retained pending the role review; no duties of its own.",
+  LOGISTICS: "The desk. Grants nothing beyond a volunteer — prefer Volunteer.",
   EOD_CHECKER: "The desk, plus end-of-day verification of returns.",
   VOLUNTEER: "The desk: check out, check in, look people up, see returns due.",
 };

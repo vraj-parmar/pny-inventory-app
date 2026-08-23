@@ -341,7 +341,6 @@ function EditAccess({
 
   function chooseRole(next: Role) {
     setRole(next);
-    if (next === "LOGISTICS" && scopes.includes("BOTH")) setScope("BOTH");
   }
 
   return (
@@ -455,9 +454,6 @@ function AccessFields({
   onScope: (scope: GenderScope) => void;
   blocker: string | null;
 }) {
-  // Locked rather than hidden: seeing "Both, and why" beats a field that
-  // silently vanished.
-
   return (
     <>
       <Field label="Role">

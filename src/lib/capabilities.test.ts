@@ -90,7 +90,18 @@ describe("role hierarchy", () => {
   it("keeps LOGISTICS and EOD_CHECKER as siblings, not a chain", () => {
     // The trap a numeric rank would fall into: neither inherits the other.
     expect(hasCapability(holder("LOGISTICS"), "eod.verify")).toBe(false);
-    expect(hasCapability(holder("EOD_CHECKER"), "item.manage")).toBe(false);
+  });
+
+  it("leaves LOGISTICS holding exactly what a volunteer holds", () => {
+    /**
+     * Transit was its only duty, so the role now grants nothing of its own.
+     * Asserted as set equality rather than by naming a capability it lacks: an
+     * ADMIN-only capability would be absent whatever the tree looked like, so
+     * that test would pass without testing anything.
+     */
+    const logistics = new Set(capabilitiesFor(holder("LOGISTICS")));
+    const volunteer = new Set(capabilitiesFor(holder("VOLUNTEER")));
+    expect([...logistics].sort()).toEqual([...volunteer].sort());
   });
 
   it("gives both siblings everything VOLUNTEER has", () => {

@@ -122,6 +122,23 @@ describe("createUser", () => {
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 
+  it("now allows a gender-scoped logistics user, since transit is gone", async () => {
+    as(OWNER);
+
+    /**
+     * The inverse of a rule this codebase used to enforce. Logistics required
+     * BOTH only because transit was ungendered; with transit removed the role
+     * grants exactly what a volunteer does, and forcing BOTH would hand out
+     * WIDER access than anybody asked for.
+     */
+    const address = newEmail("scoped-log");
+    await createUser({ email: address, role: "LOGISTICS", genderScope: "GENTS" });
+
+    const row = await db.user.findUniqueOrThrow({ where: { email: address } });
+    expect(row.role).toBe("LOGISTICS");
+    expect(row.genderScope).toBe("GENTS");
+  });
+
   it("refuses a duplicate email rather than silently reusing the account", async () => {
     as(OWNER);
     const address = newEmail("dupe");

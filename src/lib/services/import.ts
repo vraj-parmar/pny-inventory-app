@@ -83,7 +83,6 @@ export interface ApplyResult {
   created: number;
   updated: number;
   unchanged: number;
-  skipped: number;
 }
 
 export async function applyDirectoryImport(
@@ -194,7 +193,6 @@ export async function applyDirectoryImport(
         created: toCreate.length,
         updated: toUpdate.length,
         unchanged: plan.counts.unchanged,
-        skipped: 0,
       };
 
       return {
@@ -361,7 +359,6 @@ export async function applyCatalogueImport(
         created: toCreate.length,
         updated: toUpdate.length,
         unchanged: plan.counts.unchanged,
-        skipped: 0,
       };
 
       return {
