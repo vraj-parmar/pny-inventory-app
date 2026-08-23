@@ -45,7 +45,7 @@ const details = {
   gender: "GENTS" as const,
   phone: "+33 6 55 44 33 22",
   email: `walkin-${SUFFIX}@example.invalid`,
-  reason: "Arrived with the coach party, not on the roster",
+  country: "India",
 };
 
 beforeAll(async () => {
@@ -173,11 +173,11 @@ describe("who may issue one", () => {
   it("lets an admin and an owner through", async () => {
     as(ADMIN);
     const first = await issue();
-    expect(first.sid).toMatch(/^T-\d{4}$/);
+    expect(first.sid).toMatch(/^0\d{4}$/);
 
     as(OWNER);
     const second = await issue({ firstName: "Second" });
-    expect(second.sid).toMatch(/^T-\d{4}$/);
+    expect(second.sid).toMatch(/^0\d{4}$/);
     expect(second.sid).not.toBe(first.sid);
   });
 
@@ -190,41 +190,44 @@ describe("who may issue one", () => {
 });
 
 describe("what it demands", () => {
-  it("requires BOTH a phone and an email", async () => {
+  it("requires a phone, because that is what keeps them chaseable", async () => {
     as(ADMIN);
 
-    // The override is defensible only because they stay chaseable — they do
-    // not know their own SID, so there must be a way to reach them.
+    // The override is defensible only because they stay reachable — they do
+    // not know their own SID, so there must be a way to contact them.
     await expect(createTemporaryPerson({ ...details, phone: "" })).rejects.toThrow();
-    await expect(createTemporaryPerson({ ...details, email: "" })).rejects.toThrow();
-    await expect(
-      createTemporaryPerson({ ...details, email: "not-an-address" }),
-    ).rejects.toThrow();
   });
 
-  it("requires a reason, which is what makes it reconcilable", async () => {
+  it("requires a country, which is what makes them reconcilable", async () => {
     as(ADMIN);
-    await expect(createTemporaryPerson({ ...details, reason: "" })).rejects.toThrow();
+
+    // Country replaced a free-text "why are they not in the directory?", which
+    // is the field somebody types "x" into at a busy desk. Asking the fact
+    // rather than the justification gets something true and useful.
+    await expect(createTemporaryPerson({ ...details, country: "" })).rejects.toThrow();
   });
 });
 
 describe("the record it leaves", () => {
-  it("flags the person and stores both contact details", async () => {
+  it("flags the person, and stores the phone and the country", async () => {
     as(ADMIN);
     const result = await issue({ firstName: "Flagged" });
 
     const person = await db.person.findUnique({
       where: { sid: result.sid },
-      select: { isTemporary: true, isActive: true, contact: true },
+      select: { isTemporary: true, isActive: true, country: true, contact: true },
     });
 
     expect(person?.isTemporary).toBe(true);
     expect(person?.isActive).toBe(true);
     expect(person?.contact?.phone).toBe(details.phone);
-    expect(person?.contact?.email).toBe(details.email);
+    expect(person?.country).toBe(details.country);
+    // Email is no longer asked for: it existed for notifications nobody is
+    // sending, and a fifth field at a busy desk buys nothing.
+    expect(person?.contact?.email).toBeNull();
   });
 
-  it("audits the reason but never the contact details", async () => {
+  it("audits the country but never the contact details", async () => {
     as(ADMIN);
     const result = await issue({ firstName: "Audited" });
 
@@ -233,7 +236,7 @@ describe("the record it leaves", () => {
     });
 
     expect(entry?.actorUserId).toBe(ADMIN);
-    expect(entry?.data).toMatchObject({ reason: details.reason });
+    expect(entry?.data).toMatchObject({ country: details.country });
 
     // Why somebody was let through is worth keeping forever. Their phone
     // number and address are not (invariant 20b).
@@ -246,13 +249,19 @@ describe("the record it leaves", () => {
   });
 
   it("produces a format that cannot collide with a directory SID", async () => {
-    expect(isTemporarySidFormat("T-0001")).toBe(true);
-    expect(isTemporarySidFormat("T-9999")).toBe(true);
+    expect(isTemporarySidFormat("00001")).toBe(true);
+    expect(isTemporarySidFormat("09999")).toBe(true);
 
     // Directory SIDs are numeric; fixtures carry a second hyphen.
+    // A directory SID never starts with a zero, which is the whole basis of
+    // the format — these must not be mistaken for temporary ones.
     expect(isTemporarySidFormat("99338")).toBe(false);
+    expect(isTemporarySidFormat("1001")).toBe(false);
+    // Nor may the old format, or a test fixture, sneak through.
+    expect(isTemporarySidFormat("T-0001")).toBe(false);
     expect(isTemporarySidFormat("T-DIR-abc")).toBe(false);
-    expect(isTemporarySidFormat("TEST-MAIL-1")).toBe(false);
+    // Too short to be one: five digits is the minimum this allocator makes.
+    expect(isTemporarySidFormat("0123")).toBe(false);
   });
 
   it("lists them for reconciliation", async () => {
@@ -276,7 +285,8 @@ describe("they can then collect", () => {
     expect(found.sid).toBe(result.sid);
     expect(found.isTemporary).toBe(true);
     expect(found.hasPhone).toBe(true);
-    expect(found.hasEmail).toBe(true);
+    // No email is asked for any more, so there is none to have.
+    expect(found.hasEmail).toBe(false);
   });
 });
 

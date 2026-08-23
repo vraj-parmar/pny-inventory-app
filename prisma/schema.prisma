@@ -277,6 +277,12 @@ model Person {
   /// flag is what code reads.
   isTemporary Boolean @default(false)
 
+  /// Where they are visiting from. Captured only for temporary people, whose
+  /// commonest reason for being absent from a Paris directory is that they are
+  /// not from Paris — so it is the fact that makes them reconcilable later.
+  /// Nullable and unused for directory people, who arrive without it.
+  country String?
+
   importedAt DateTime?
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt

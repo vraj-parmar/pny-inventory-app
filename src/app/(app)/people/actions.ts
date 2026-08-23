@@ -43,8 +43,7 @@ export async function issueTemporarySidAction(
       surname: String(formData.get("surname") ?? ""),
       gender: formData.get("gender") === "LADIES" ? "LADIES" : "GENTS",
       phone: String(formData.get("phone") ?? ""),
-      email: String(formData.get("email") ?? ""),
-      reason: String(formData.get("reason") ?? ""),
+      country: String(formData.get("country") ?? ""),
     });
   } catch (error) {
     const fields = fieldErrors(error);
@@ -102,6 +101,9 @@ export async function retireTemporaryAction(
   try {
     await retirePerson({
       sid: String(formData.get("sid") ?? ""),
+      // Retiring keeps its own free-text reason. Unlike issuing, it is not done
+      // under queue pressure — it is a deliberate reconciliation, and the note
+      // is usually "matched to SID 1234", which nothing else records.
       reason: String(formData.get("reason") ?? ""),
     });
   } catch (error) {

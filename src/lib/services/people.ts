@@ -452,16 +452,20 @@ export const createTemporaryPersonSchema = z.object({
   surname: z.string().trim().min(1, "Enter their surname").max(100),
   gender: z.enum(["GENTS", "LADIES"]),
   /**
-   * Both required, deliberately.
-   *
-   * They do not know their own SID — it is being invented for them — so there
-   * has to be a way to reach them. This is the entire reason the override is
-   * defensible.
+   * Required, deliberately. They do not know their own SID — it is being
+   * invented for them — so there has to be a way to reach them. This is the
+   * entire reason the override is defensible.
    */
   phone: z.string().trim().min(4, "A contact number is required"),
-  email: z.string().trim().email("A valid email address is required"),
-  /** Why this person is not in the directory. Free text, for reconciliation. */
-  reason: z.string().trim().min(1, "Say why they are not in the directory").max(500),
+  /**
+   * Where they are visiting from, and the reason field in disguise.
+   *
+   * A free-text "why are they not in the directory?" is what somebody types "x"
+   * into at a busy desk. The honest answer is almost always that they are not
+   * from Paris, so asking the fact rather than the justification gets something
+   * true AND useful for reconciliation, in one tap fewer.
+   */
+  country: z.string().trim().min(2, "Where are they visiting from?").max(100),
 });
 
 export interface TemporaryPersonResult {
@@ -491,7 +495,8 @@ export async function createTemporaryPerson(
         gender: data.gender,
         isTemporary: true,
         isActive: true,
-        contact: { create: { phone: data.phone, email: data.email } },
+        country: data.country,
+        contact: { create: { phone: data.phone } },
       },
       select: { id: true, sid: true, firstName: true, surname: true },
     });
@@ -507,10 +512,12 @@ export async function createTemporaryPerson(
         entityType: "Person",
         entityId: person.id,
         subjectPersonSid: person.sid,
-        summary: `Issued temporary SID ${person.sid} to ${person.firstName} ${person.surname} (${data.gender})`,
-        // The REASON is recorded; the phone and email are not (invariant 20b).
-        // Why somebody was let through is the thing worth keeping.
-        data: { gender: data.gender, reason: data.reason },
+        summary: `Issued temporary SID ${person.sid} to ${person.firstName} ${person.surname} (${data.gender}, ${data.country})`,
+        // The COUNTRY is recorded; the phone is not (invariant 20b). Why
+        // somebody was let through is worth keeping; how to ring them is not,
+        // because the audit log outlives PersonContact and would otherwise
+        // become the longest-lived copy of what the purge exists to remove.
+        data: { gender: data.gender, country: data.country },
       },
     };
   });

@@ -111,19 +111,11 @@ export function IssueTemporarySid() {
         </Field>
 
         <Field
-          label="Email address"
-          hint="Required. They do not know their ID, so this is how they get a copy of it."
-          error={result?.ok ? undefined : result?.fields?.["email"]}
+          label="Visiting from"
+          hint="Country. Not being from Paris is the usual reason to be absent from a Paris directory, and it is what lets somebody match them to a real record afterwards."
+          error={result?.ok ? undefined : result?.fields?.["country"]}
         >
-          <Input name="email" type="email" required inputMode="email" />
-        </Field>
-
-        <Field
-          label="Why are they not in the directory?"
-          hint="Recorded permanently. This is what lets somebody match them to a real record afterwards."
-          error={result?.ok ? undefined : result?.fields?.["reason"]}
-        >
-          <Textarea name="reason" required rows={2} maxLength={500} />
+          <Input name="country" required autoComplete="country-name" />
         </Field>
       </div>
 

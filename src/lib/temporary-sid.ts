@@ -17,14 +17,29 @@ import type { Prisma } from "@/generated/prisma/client";
  * rolled-back transaction consumes its number and leaves a gap; a gap in
  * T-numbers costs nothing and is far cheaper than a collision.
  *
- * THE FORMAT. `T-` then at least four zero-padded digits, no second hyphen.
- * Directory SIDs are numeric (`1001`, `99338`), so the prefix cannot collide
- * with one; test fixtures carry a second hyphen (`T-DIR-`, `TEST-MAIL-`), so
- * they cannot collide either in a database shared by the whole suite.
+ * THE FORMAT IS ALL DIGITS, LEADING ZERO. `00001`, `00002`, and so on.
+ *
+ * It used to be `T-0001`, which the app could mint but could not accept: the
+ * desk's SID field is a numeric keypad, because every directory SID is a
+ * number, so on a phone there is physically no way to type `T` or `-`. The app
+ * was issuing identifiers its own front door rejected, and the people holding
+ * them could not be looked up at all.
+ *
+ * A leading zero is safe because no directory SID has one — they come from a
+ * spreadsheet, and a spreadsheet strips leading zeros from numbers, so one
+ * could not survive the import even if it existed. Directory SIDs seen so far
+ * are four and five digits (`1001`, `99338`).
+ *
+ * THE PREFIX IS FOR HUMANS ONLY. `Person.isTemporary` is a column precisely so
+ * that no code anywhere infers temporariness from the string, which is why this
+ * format could change at all.
  */
 
+/** Change this and the format changes everywhere. */
+const PREFIX = "0";
+
 /** Matches exactly what this allocator produces, and nothing else. */
-export const TEMPORARY_SID_PATTERN = /^T-\d{4,}$/;
+export const TEMPORARY_SID_PATTERN = /^0\d{4,}$/;
 
 export function isTemporarySidFormat(sid: string): boolean {
   return TEMPORARY_SID_PATTERN.test(sid.trim());
@@ -38,5 +53,7 @@ export async function allocateTemporarySid(
   `;
 
   const next = rows[0]?.next ?? 1n;
-  return `T-${String(next).padStart(4, "0")}`;
+  // Padded to four so the whole thing is five digits: long enough to look like
+  // a SID, short enough to read aloud across a tent.
+  return `${PREFIX}${String(next).padStart(4, "0")}`;
 }
