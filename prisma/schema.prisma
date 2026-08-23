@@ -297,6 +297,8 @@ model Person {
   returnsAsOwner       ReturnTransaction[]   @relation("ReturnLoanOwner")
   returnsAsReturner    ReturnTransaction[]   @relation("ReturnReturnedBy")
   groupsLed            Group[]               @relation("GroupLead")
+  boxesLed             Box[]                 @relation("BoxLead")
+  costumeAllocations   CostumeAllocation[]
 
   @@index([surname, firstName])
   @@index([gender])
@@ -361,9 +363,12 @@ model Item {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  checkoutLines    CheckoutLine[]
-  returnLines      ReturnLine[]
-  groupAllocations GroupAllocation[]
+  checkoutLines      CheckoutLine[]
+  returnLines        ReturnLine[]
+  groupAllocations   GroupAllocation[]
+  bagItems           BagItem[]
+  boxItems           BoxItem[]
+  costumeAllocations CostumeAllocation[]
 
   @@unique([type, seq])
   @@index([rack, rowLetter, box])
@@ -591,6 +596,145 @@ model GroupAllocation {
   packedBy       User?     @relation("GroupPackedBy", fields: [packedByUserId], references: [id], onDelete: SetNull)
 
   @@unique([groupId, itemId])
+  @@index([itemId])
+}
+
+// ===========================================================================
+// Events, boxes and bags
+// ===========================================================================
+
+/// A day the festival hands things out — Procession Day, Parade Day.
+///
+/// A TABLE, not an enum: a third event must be addable without a deploy. The
+/// date is BOTH when it happens and when everything is due back, because
+/// everything is returned at the end of the event day. It orders display and
+/// sets the deadline; it NEVER filters what a person may collect, because
+/// people collect days early.
+model Event {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  name      String   @unique
+  date      DateTime @db.Date
+  sortOrder Int      @default(0)
+  isActive  Boolean  @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  boxes              Box[]
+  costumeAllocations CostumeAllocation[]
+
+  @@index([isActive])
+}
+
+/// STORAGE, and nothing else. A bag holds costumes and belongs to NOBODY.
+///
+/// It is never collected, never charged to a person, never packed and has no
+/// event. Its only job is to answer "where do I find this costume". Inventory
+/// is counted on the item, never here — one costume may sit in several bags.
+model Bag {
+  id    String @id @default(cuid())
+  /// What the team says out loud: "1", "7A", "8D". Unique on its own.
+  label String @unique
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  items BagItem[]
+}
+
+model BagItem {
+  id String @id @default(cuid())
+
+  bagId String
+  bag   Bag    @relation(fields: [bagId], references: [id], onDelete: Cascade)
+
+  itemId String
+  item   Item   @relation(fields: [itemId], references: [id])
+
+  /// How many of this costume the bag holds. Organisational, not the ledger.
+  qty Int
+
+  @@unique([bagId, itemId])
+  @@index([itemId])
+}
+
+/// An ALLOCATION, unlike a bag. Props for one group, for one event, packed
+/// ahead of time and collected as a unit by the person it is allocated to.
+model Box {
+  id String @id @default(cuid())
+
+  eventId String
+  event   Event  @relation(fields: [eventId], references: [id])
+
+  /// "12". Unique within its event; the same number may recur on another day.
+  label String
+
+  /// The group lead. A group is not a person and cannot owe anything, so the
+  /// whole box is charged to whoever is named here.
+  leadPersonId String
+  leadPerson   Person @relation("BoxLead", fields: [leadPersonId], references: [id])
+
+  /// Free text from the source sheet — "Shehnai Players". Not modelled.
+  groupName String?
+
+  isPacked Boolean @default(false)
+
+  /// Set once, never cleared. A box is collected exactly once: it is one
+  /// physical object, and two desks must not both hand it over. Returning its
+  /// contents settles the LINES, never the box.
+  collectedAt         DateTime?
+  collectedByPersonId String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  items BoxItem[]
+
+  @@unique([eventId, label])
+  @@index([leadPersonId])
+  @@index([eventId])
+}
+
+model BoxItem {
+  id String @id @default(cuid())
+
+  boxId String
+  box   Box    @relation(fields: [boxId], references: [id], onDelete: Cascade)
+
+  itemId String
+  item   Item   @relation(fields: [itemId], references: [id])
+
+  plannedQty Int
+  packedQty  Int?
+
+  @@unique([boxId, itemId])
+  @@index([itemId])
+}
+
+/// Which costume a person is due, for one event.
+///
+/// A PLAN, not a loan — it reserves nothing and moves no stock. At most one per
+/// person per event, enforced by the unique key rather than by convention, so a
+/// re-import replaces rather than quietly granting somebody two costumes. This
+/// bounds the allocation only: they may still take out as much extra as they ask for.
+model CostumeAllocation {
+  id String @id @default(cuid())
+
+  eventId String
+  event   Event  @relation(fields: [eventId], references: [id])
+
+  personId String
+  person   Person @relation(fields: [personId], references: [id])
+
+  itemId String
+  item   Item   @relation(fields: [itemId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([eventId, personId])
+  @@index([personId])
   @@index([itemId])
 }
 

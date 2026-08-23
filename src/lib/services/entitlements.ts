@@ -1,0 +1,174 @@
+import { db } from "@/lib/db";
+import { fromDbDate, type IsoDate } from "@/lib/dates";
+import { visibleGenders } from "@/lib/capabilities";
+import { requireCapability } from "@/lib/service";
+
+/**
+ * What a person is due, across every event at once.
+ *
+ * THE ONE QUERY THE DESK EXISTS FOR. A volunteer types a SID and must see
+ * everything that person can collect without asking them a single question —
+ * because most of them do not know what they are supposed to pick up.
+ *
+ * Two shapes come back, and they are deliberately not unified:
+ *
+ *   - a BOX is an allocation. Props for a group, packed ahead, collected as one
+ *     unit by the lead it belongs to.
+ *   - a COSTUME is allocated to the person. The BAG is only storage — it tells
+ *     the volunteer where to find it, owns nothing and is never handed over.
+ *
+ * NOTHING HERE FILTERS BY DATE. People collect days early, on the day, or late.
+ * The event date orders the result and sets the return deadline; it must never
+ * decide whether an entitlement is visible, or somebody arriving on the wrong
+ * day is told they are owed nothing.
+ */
+
+export interface DueCostume {
+  itemId: string;
+  code: string;
+  name: string;
+  /** Every bag holding this costume. More than one is normal. */
+  bags: string[];
+  available: number;
+}
+
+export interface DueBox {
+  boxId: string;
+  label: string;
+  groupName: string | null;
+  isPacked: boolean;
+  /** Set once a box has been handed over. A box is collected exactly once. */
+  collectedAt: Date | null;
+  lines: Array<{ itemId: string; code: string; name: string; plannedQty: number }>;
+}
+
+export interface DueForEvent {
+  eventId: string;
+  eventCode: string;
+  eventName: string;
+  /** Also the return-by date — everything comes back at the end of the day. */
+  date: IsoDate;
+  boxes: DueBox[];
+  costumes: DueCostume[];
+}
+
+export interface Entitlements {
+  person: { id: string; sid: string; firstName: string; surname: string; gender: string };
+  events: DueForEvent[];
+  /** True when the person has nothing planned anywhere — a normal case. */
+  isEmpty: boolean;
+}
+
+export async function getEntitlements(sid: string): Promise<Entitlements | null> {
+  const actor = await requireCapability("desk.checkout");
+
+  /**
+   * Gender scope is applied in the QUERY, not after it. A person outside the
+   * caller's scope must be indistinguishable from one who does not exist —
+   * "exists but not yours" leaks which list somebody is on.
+   */
+  const person = await db.person.findFirst({
+    where: { sid: sid.trim(), gender: { in: visibleGenders(actor.genderScope) } },
+    select: { id: true, sid: true, firstName: true, surname: true, gender: true },
+  });
+  if (!person) return null;
+
+  const [events, boxes, allocations] = await Promise.all([
+    db.event.findMany({
+      where: { isActive: true },
+      orderBy: [{ date: "asc" }, { sortOrder: "asc" }],
+      select: { id: true, code: true, name: true, date: true },
+    }),
+    db.box.findMany({
+      where: { leadPersonId: person.id, event: { isActive: true } },
+      select: {
+        id: true,
+        eventId: true,
+        label: true,
+        groupName: true,
+        isPacked: true,
+        collectedAt: true,
+        items: {
+          select: { plannedQty: true, item: { select: { id: true, code: true, name: true } } },
+        },
+      },
+    }),
+    db.costumeAllocation.findMany({
+      where: { personId: person.id, event: { isActive: true } },
+      select: { eventId: true, item: { select: { id: true, code: true, name: true } } },
+    }),
+  ]);
+
+  // Where each allocated costume physically lives. One costume may sit in
+  // several bags, and the desk is shown all of them.
+  const itemIds = [...new Set(allocations.map((a) => a.item.id))];
+  const [bagRows, stock] = await Promise.all([
+    itemIds.length
+      ? db.bagItem.findMany({
+          where: { itemId: { in: itemIds } },
+          select: { itemId: true, bag: { select: { label: true } } },
+        })
+      : Promise.resolve([]),
+    itemIds.length ? availableByItem(itemIds) : Promise.resolve(new Map<string, number>()),
+  ]);
+
+  const bagsByItem = new Map<string, string[]>();
+  for (const row of bagRows) {
+    const list = bagsByItem.get(row.itemId) ?? [];
+    list.push(row.bag.label);
+    bagsByItem.set(row.itemId, list);
+  }
+
+  const byEvent: DueForEvent[] = events.map((event) => ({
+    eventId: event.id,
+    eventCode: event.code,
+    eventName: event.name,
+    date: fromDbDate(event.date),
+    boxes: boxes
+      .filter((box) => box.eventId === event.id)
+      .map((box) => ({
+        boxId: box.id,
+        label: box.label,
+        groupName: box.groupName,
+        isPacked: box.isPacked,
+        collectedAt: box.collectedAt,
+        lines: box.items.map((line) => ({
+          itemId: line.item.id,
+          code: line.item.code,
+          name: line.item.name,
+          plannedQty: line.plannedQty,
+        })),
+      })),
+    costumes: allocations
+      .filter((a) => a.eventId === event.id)
+      .map((a) => ({
+        itemId: a.item.id,
+        code: a.item.code,
+        name: a.item.name,
+        bags: (bagsByItem.get(a.item.id) ?? []).sort(),
+        available: stock.get(a.item.id) ?? 0,
+      })),
+  }));
+
+  // An event the person has nothing for is dropped, not shown empty — a screen
+  // full of "nothing here" is a screen nobody reads.
+  const events_ = byEvent.filter((e) => e.boxes.length > 0 || e.costumes.length > 0);
+
+  return { person, events: events_, isEmpty: events_.length === 0 };
+}
+
+/** Availability for display only. The desk re-checks under a lock at confirm. */
+async function availableByItem(itemIds: string[]): Promise<Map<string, number>> {
+  const rows = await db.$queryRaw<Array<{ itemId: string; available: number }>>`
+    SELECT i.id AS "itemId",
+           (i."totalQty" - i."damagedQty" - i."lostQty"
+             - COALESCE(SUM(cl.qty - cl."verifiedReturnedQty"), 0))::int AS "available"
+    FROM "Item" i
+    LEFT JOIN "CheckoutLine" cl ON cl."itemId" = i.id
+    LEFT JOIN "CheckoutTransaction" ct ON ct.id = cl."transactionId"
+      AND ct.status IN ('AWAITING_HANDOVER', 'COMPLETED')
+    WHERE i.id = ANY(${itemIds}::text[])
+    GROUP BY i.id, i."totalQty", i."damagedQty", i."lostQty"
+  `;
+  return new Map(rows.map((r) => [r.itemId, r.available]));
+}
