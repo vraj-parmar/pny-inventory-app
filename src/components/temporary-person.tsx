@@ -103,8 +103,8 @@ export function IssueTemporarySid({ onIssued }: { onIssued?: (sid: string) => vo
       <h2 className="text-base font-semibold text-ink">Issue a temporary ID</h2>
       <p className="mt-1 text-sm text-ink-soft">
         For somebody who is not in the directory. The directory is still the
-        authority — this is an exception, it is recorded as one, and it needs a
-        reason.
+        authority — this is an exception and it is recorded as one, with who
+        issued it and when.
       </p>
 
       {result && !result.ok && <Notice className="mt-4">{result.message}</Notice>}
