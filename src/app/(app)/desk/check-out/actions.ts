@@ -120,6 +120,9 @@ export async function confirmCheckoutAction(input: {
   personId: string;
   /** Present when this collection is a group's, so the loan is identifiable. */
   groupId?: string | null;
+  /** The boxes and costume allocations this hand-over settles. */
+  boxIds?: string[];
+  costumeAllocationIds?: string[];
   lines: Array<{ itemId: string; qty: number; expectedReturnDate: string }>;
 }): Promise<Result<PickList>> {
   return run(async () => {

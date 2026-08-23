@@ -155,7 +155,7 @@ export function CheckOutFlow({ today }: { today: string }) {
     };
 
     for (const box of event.boxes) {
-      if (box.collectedAt || !keys.has(boxKey(box.boxId))) continue;
+      if (!keys.has(boxKey(box.boxId))) continue;
       for (const line of box.lines) {
         push(line.itemId, line.code, line.name, line.plannedQty, line.available, [
           `Box ${box.label}`,
@@ -195,14 +195,60 @@ export function CheckOutFlow({ today }: { today: string }) {
     rebuild(data, id, keys);
   }
 
+  /**
+   * Re-read what is still due, and reconcile the ticks with it.
+   *
+   * Two desks serve one queue, so a screen opened a minute ago can be offering
+   * a box somebody else has already handed over. The server refuses that — but
+   * a refusal alone leaves the dead row sitting there, and the volunteer presses
+   * the same doomed button again. Re-reading turns the refusal into a screen
+   * that has repaired itself: whatever went is gone, whatever is left is real,
+   * and the ticks carry over so nobody re-enters a decision they already made.
+   *
+   * Hand-added extras live in the basket, not in `due`, so `rebuild` keeps them.
+   */
+  const refresh = async () => {
+    const fresh = await lookupEntitlementsAction(sid);
+    if (!fresh.ok) return;
+    const data = fresh.data;
+    setDue(data);
+
+    if (!data) return;
+    const stillThere = data.events.find((e) => e.eventId === eventId);
+    if (!stillThere) {
+      // Their whole day has been collected. Anything in the basket now is an
+      // extra somebody typed in, and that survives.
+      setEventId(null);
+      setSelected(new Set());
+      return;
+    }
+
+    const live = new Set(keysForEvent(stillThere));
+    const kept = new Set([...selected].filter((key) => live.has(key)));
+    setSelected(kept);
+    rebuild(data, stillThere.eventId, kept);
+  };
+
   const confirm = () =>
     startTransition(async () => {
       if (!person) return;
       setError(null);
+      /**
+       * Which boxes and costumes this hand-over settles. Sending them is what
+       * makes the collection stick — the server marks them collected in the
+       * same transaction, and they never appear on this screen again.
+       */
+      const event = due?.events.find((e) => e.eventId === eventId) ?? null;
       const result = await confirmCheckoutAction({
         requestId,
         personId: person.id,
         groupId: null,
+        boxIds: (event?.boxes ?? [])
+          .filter((b) => selected.has(boxKey(b.boxId)))
+          .map((b) => b.boxId),
+        costumeAllocationIds: (event?.costumes ?? [])
+          .filter((c) => selected.has(costumeKey(c.itemId)))
+          .map((c) => c.allocationId),
         lines: basket.map((line) => ({
           itemId: line.item.id,
           qty: line.qty,
@@ -211,6 +257,9 @@ export function CheckOutFlow({ today }: { today: string }) {
       });
       if (!result.ok) {
         setError(result.message);
+        // The commonest reason to land here is that the world moved: re-read
+        // so the next attempt is made against what is actually true.
+        await refresh();
         return;
       }
       setPickList(result.data);

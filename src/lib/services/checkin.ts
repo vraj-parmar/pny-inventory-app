@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { fromDbDate } from "@/lib/dates";
 import type { IsoDate } from "@/lib/dates";
 import { ServiceError, notFoundOrOutOfScope } from "@/lib/errors";
+import { whereToFind } from "@/lib/services/entitlements";
 import { compareLocation } from "@/lib/location";
 import { requireCapability, requireSubjectInScope } from "@/lib/service";
 import { auditedTransaction, lockItems } from "@/lib/tx";
@@ -42,6 +43,13 @@ export interface OutstandingItem {
   rack: number | null;
   rowLetter: string | null;
   box: number | null;
+  /**
+   * Box and bag labels for this item, already formatted. The ONLY thing that
+   * says where a physical object lives now that shelf locations are gone, so it
+   * has to reach the return desk too — putting an item away is as much a
+   * find-it problem as fetching it was.
+   */
+  where: string[];
   /** What they genuinely still have to hand back — the check-in cap. */
   stillOwed: number;
   /** Handed in, not yet EoD-verified. Display only. */
@@ -96,6 +104,11 @@ export async function getOutstanding(personId: string): Promise<OutstandingItem[
         OR SUM(cl."pendingReturnedQty") > 0
   `;
 
+  const where = await whereToFind(
+    personId,
+    rows.map((row) => row.itemId),
+  );
+
   const items = rows.map((row) => ({
     itemId: row.itemId,
     code: row.code,
@@ -103,6 +116,10 @@ export async function getOutstanding(personId: string): Promise<OutstandingItem[
     rack: row.rack,
     rowLetter: row.rowLetter,
     box: row.box,
+    where: [
+      ...(where.get(row.itemId)?.boxes ?? []).map((label) => `Box ${label}`),
+      ...(where.get(row.itemId)?.bags ?? []).map((label) => `Bag ${label}`),
+    ],
     stillOwed: Number(row.stillOwed),
     awaitingEod: Number(row.awaitingEod),
     dueDate: row.dueDate ? fromDbDate(row.dueDate) : null,

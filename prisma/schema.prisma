@@ -730,6 +730,12 @@ model CostumeAllocation {
   itemId String
   item   Item   @relation(fields: [itemId], references: [id])
 
+  /// Set the moment it is actually handed over. Terminal for this event, the
+  /// same way a box is: once collected the desk stops offering it, so a person
+  /// who comes back is not shown something they are already holding.
+  collectedAt         DateTime?
+  collectedByPersonId String?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 

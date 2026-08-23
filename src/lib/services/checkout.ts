@@ -35,6 +35,14 @@ export const confirmCheckoutSchema = z.object({
   requestId: z.uuid(),
   personId: z.string().min(1),
   groupId: z.string().min(1).nullable().optional(),
+  /**
+   * Boxes and costume allocations being fulfilled by this collection.
+   *
+   * Passing them is what makes a collection terminal: without it the desk keeps
+   * offering somebody a box they are already carrying.
+   */
+  boxIds: z.array(z.string().min(1)).optional(),
+  costumeAllocationIds: z.array(z.string().min(1)).optional(),
   lines: z.array(checkoutLineSchema).min(1, "Add at least one item"),
 });
 
@@ -131,6 +139,45 @@ export async function confirmCheckout(
           `${item.code} ${item.name}: only ${available} available, ${line.qty} requested.`,
         );
       }
+    }
+
+    /**
+     * Claim the boxes FIRST, and under a lock.
+     *
+     * A box is one physical object: two desks must not both record handing it
+     * over. Locking by id in a consistent order matches how items are locked,
+     * so the two cannot deadlock against each other. Re-reading inside the
+     * transaction is the actual guard — an id alone cannot tell you whether
+     * somebody claimed it while this screen was open.
+     */
+    const boxIds = [...new Set(data.boxIds ?? [])].sort();
+    if (boxIds.length > 0) {
+      await tx.$queryRaw`SELECT id FROM "Box" WHERE id = ANY(${boxIds}::text[]) ORDER BY id FOR UPDATE`;
+
+      const boxes = await tx.box.findMany({
+        where: { id: { in: boxIds } },
+        select: { id: true, label: true, collectedAt: true },
+      });
+      for (const box of boxes) {
+        if (box.collectedAt) {
+          throw new ServiceError(
+            "INVALID_STATE",
+            `Box ${box.label} has already been collected. If that is wrong, it needs returning before it can go out again.`,
+          );
+        }
+      }
+      await tx.box.updateMany({
+        where: { id: { in: boxIds }, collectedAt: null },
+        data: { collectedAt: new Date(), collectedByPersonId: data.personId },
+      });
+    }
+
+    const allocationIds = [...new Set(data.costumeAllocationIds ?? [])];
+    if (allocationIds.length > 0) {
+      await tx.costumeAllocation.updateMany({
+        where: { id: { in: allocationIds }, collectedAt: null },
+        data: { collectedAt: new Date(), collectedByPersonId: data.personId },
+      });
     }
 
     const transaction = await tx.checkoutTransaction.create({

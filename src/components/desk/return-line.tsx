@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 
-import { LocationLabel } from "@/components/location-label";
 import type { OutstandingItem } from "@/lib/services/checkin";
 
 export interface ReturnEntry {
@@ -71,7 +70,11 @@ export function ReturnLine({
         <div className="min-w-0">
           <p className="tabular font-mono text-sm font-semibold text-brand">{item.code}</p>
           <p className="truncate font-medium text-ink">{item.name}</p>
-          <LocationLabel parts={item} className="mt-0.5 block" />
+          {item.where.length > 0 ? (
+            <p className="mt-0.5 text-sm font-medium text-ink">{item.where.join(" · ")}</p>
+          ) : (
+            <p className="mt-0.5 text-sm text-ink-faint">Not in a box or bag</p>
+          )}
           {item.dueDate && (
             <p className="mt-0.5 text-xs text-ink-faint">Due {item.dueDate}</p>
           )}

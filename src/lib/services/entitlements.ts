@@ -17,6 +17,14 @@ import { requireCapability } from "@/lib/service";
  *   - a COSTUME is allocated to the person. The BAG is only storage — it tells
  *     the volunteer where to find it, owns nothing and is never handed over.
  *
+ * ANYTHING ALREADY COLLECTED IS GONE FROM HERE, filtered in the query rather
+ * than dimmed on the screen. A desk list is a list of things to do: a row that
+ * cannot be actioned is a row somebody still has to read, decide about and
+ * ignore, on every single lookup, while a queue waits. Once the last box and
+ * costume for an event have gone out the event itself drops off, and a person
+ * who has collected everything reads as having nothing left — which is the
+ * truth. History lives in the transaction, not on the collection screen.
+ *
  * NOTHING HERE FILTERS BY DATE. People collect days early, on the day, or late.
  * The event date orders the result and sets the return deadline; it must never
  * decide whether an entitlement is visible, or somebody arriving on the wrong
@@ -24,6 +32,7 @@ import { requireCapability } from "@/lib/service";
  */
 
 export interface DueCostume {
+  allocationId: string;
   itemId: string;
   code: string;
   name: string;
@@ -37,8 +46,6 @@ export interface DueBox {
   label: string;
   groupName: string | null;
   isPacked: boolean;
-  /** Set once a box has been handed over. A box is collected exactly once. */
-  collectedAt: Date | null;
   lines: Array<{ itemId: string; code: string; name: string; plannedQty: number; available: number }>;
 }
 
@@ -80,22 +87,21 @@ export async function getEntitlements(sid: string): Promise<Entitlements | null>
       select: { id: true, code: true, name: true, date: true },
     }),
     db.box.findMany({
-      where: { leadPersonId: person.id, event: { isActive: true } },
+      where: { leadPersonId: person.id, event: { isActive: true }, collectedAt: null },
       select: {
         id: true,
         eventId: true,
         label: true,
         groupName: true,
         isPacked: true,
-        collectedAt: true,
         items: {
           select: { plannedQty: true, item: { select: { id: true, code: true, name: true } } },
         },
       },
     }),
     db.costumeAllocation.findMany({
-      where: { personId: person.id, event: { isActive: true } },
-      select: { eventId: true, item: { select: { id: true, code: true, name: true } } },
+      where: { personId: person.id, event: { isActive: true }, collectedAt: null },
+      select: { id: true, eventId: true, item: { select: { id: true, code: true, name: true } } },
     }),
   ]);
 
@@ -137,7 +143,6 @@ export async function getEntitlements(sid: string): Promise<Entitlements | null>
         label: box.label,
         groupName: box.groupName,
         isPacked: box.isPacked,
-        collectedAt: box.collectedAt,
         lines: box.items.map((line) => ({
           itemId: line.item.id,
           code: line.item.code,
@@ -149,6 +154,7 @@ export async function getEntitlements(sid: string): Promise<Entitlements | null>
     costumes: allocations
       .filter((a) => a.eventId === event.id)
       .map((a) => ({
+        allocationId: a.id,
         itemId: a.item.id,
         code: a.item.code,
         name: a.item.name,

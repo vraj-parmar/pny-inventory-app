@@ -16,8 +16,9 @@ import { Card } from "@/components/ui/card";
  * lot is the common case and unticking is the exception; that way the quick
  * path stays two taps and the awkward path is still possible.
  *
- * Only events this person actually has something for are listed. An event
- * showing "nothing here" is a line to read and dismiss on every single lookup.
+ * Everything here is still outstanding. Collected boxes and costumes never
+ * arrive — `getEntitlements` drops them — so this list only ever shrinks as the
+ * day goes on, and an event with nothing left disappears with them.
  */
 
 /** Stable keys so the basket can be rebuilt from a selection. */
@@ -26,7 +27,7 @@ export const costumeKey = (itemId: string) => `costume:${itemId}`;
 
 export function keysForEvent(event: DueForEvent): string[] {
   return [
-    ...event.boxes.filter((b) => !b.collectedAt).map((b) => boxKey(b.boxId)),
+    ...event.boxes.map((b) => boxKey(b.boxId)),
     ...event.costumes.map((c) => costumeKey(c.itemId)),
   ];
 }
@@ -99,16 +100,11 @@ export function EntitlementsPanel({
                   <Row
                     key={box.boxId}
                     on={selected.has(boxKey(box.boxId))}
-                    disabled={Boolean(box.collectedAt)}
                     onToggle={() => onToggle(boxKey(box.boxId))}
                     title={`Box ${box.label}`}
-                    detail={
-                      box.collectedAt
-                        ? "Already collected"
-                        : `${box.groupName ? `${box.groupName} · ` : ""}${box.lines.length} prop${
-                            box.lines.length === 1 ? "" : "s"
-                          }${box.isPacked ? "" : " · not packed yet"}`
-                    }
+                    detail={`${box.groupName ? `${box.groupName} · ` : ""}${box.lines.length} prop${
+                      box.lines.length === 1 ? "" : "s"
+                    }${box.isPacked ? "" : " · not packed yet"}`}
                   >
                     {box.lines.length > 0 && (
                       <details className="mt-1">
