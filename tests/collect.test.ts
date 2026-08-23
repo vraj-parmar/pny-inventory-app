@@ -447,6 +447,49 @@ describe("the cancellation matrix", () => {
   });
 });
 
+describe("two desks settling the same collection", () => {
+  /**
+   * The end-of-day check had this hole and it double-counted units into a
+   * negative pending balance. The same shape of code guards every other
+   * transition, so each one gets the same race run at it.
+   */
+  it("concurrent cancels cannot both land", async () => {
+    const p = await makePerson("20");
+    await makeBox("20", eventA, p, [prop]);
+    const collectionId = await collect("20", eventA);
+
+    const results = await Promise.allSettled([
+      cancelCollection(collectionId, "one"),
+      cancelCollection(collectionId, "two"),
+    ]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+
+    // Released exactly once, not twice.
+    expect(
+      await db.box.count({ where: { collectedTxId: collectionId } }),
+    ).toBe(0);
+    expect((await getPersonDesk(sid("20")))?.due).toHaveLength(1);
+  });
+
+  it("a complete racing a cancel cannot both land", async () => {
+    const p = await makePerson("21");
+    await makeBox("21", eventA, p, [prop]);
+    const collectionId = await collect("21", eventA);
+
+    const results = await Promise.allSettled([
+      completeCollection(collectionId),
+      cancelCollection(collectionId, "raced"),
+    ]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+
+    const row = await db.checkoutTransaction.findUniqueOrThrow({
+      where: { id: collectionId },
+      select: { status: true },
+    });
+    expect(["COMPLETED", "CANCELLED"]).toContain(row.status);
+  });
+});
+
 describe("an abandoned collection is findable", () => {
   it("the next lookup offers it rather than leaving the box stranded", async () => {
     const p13 = await makePerson("13");

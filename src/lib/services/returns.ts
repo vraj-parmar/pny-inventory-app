@@ -455,6 +455,16 @@ export async function completeReturn(returnId: string): Promise<void> {
   await auditedTransaction(actor, async (tx) => {
     // Re-read inside the transaction: an id alone cannot tell you whether
     // another desk has already finished or cancelled this.
+    /**
+     * Lock the row whose STATE is being transitioned, BEFORE reading it.
+     *
+     * Re-reading alone is not enough: two desks acting at the same moment both
+     * see the open status before either writes, and both proceed. The
+     * end-of-day check had exactly this hole and it double-counted units into
+     * a negative pending balance.
+     */
+    await tx.$queryRaw`SELECT id FROM "ReturnTransaction" WHERE id = ${returnId} FOR UPDATE`;
+
     const transaction = await tx.returnTransaction.findUnique({
       where: { id: returnId },
       select: { id: true, status: true, person: { select: { sid: true, gender: true } } },
@@ -502,6 +512,16 @@ export async function cancelReturn(returnId: string, reason: string): Promise<vo
   const actor = await requireCapability("desk.checkin");
 
   await auditedTransaction(actor, async (tx) => {
+    /**
+     * Lock the row whose STATE is being transitioned, BEFORE reading it.
+     *
+     * Re-reading alone is not enough: two desks acting at the same moment both
+     * see the open status before either writes, and both proceed. The
+     * end-of-day check had exactly this hole and it double-counted units into
+     * a negative pending balance.
+     */
+    await tx.$queryRaw`SELECT id FROM "ReturnTransaction" WHERE id = ${returnId} FOR UPDATE`;
+
     const transaction = await tx.returnTransaction.findUnique({
       where: { id: returnId },
       select: {

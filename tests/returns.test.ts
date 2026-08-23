@@ -456,6 +456,73 @@ describe("the cancellation matrix", () => {
   });
 });
 
+describe("two desks settling the same return", () => {
+  it("concurrent cancels cannot both reverse the allocations", async () => {
+    const p = await makePerson("20");
+    await db.checkoutTransaction.create({
+      data: {
+        requestId: randomUUID(),
+        personId: p,
+        performedByUserId: TEST_USER_ID,
+        status: "COMPLETED",
+        lines: {
+          create: [
+            { personId: p, itemId: prop, qty: 3, expectedReturnDate: new Date("2026-09-02") },
+          ],
+        },
+      },
+    });
+    const { returnId } = await submitReturn({
+      requestId: randomUUID(),
+      personId: p,
+      lines: [{ itemId: prop, qtyGood: 3, qtyDamaged: 0, qtyLost: 0 }],
+    });
+
+    const results = await Promise.allSettled([
+      cancelReturn(returnId, "one"),
+      cancelReturn(returnId, "two"),
+    ]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+
+    // Reversed once. Twice would drive the pending counter negative and put
+    // the debt back twice over.
+    const line = await db.checkoutLine.findFirstOrThrow({
+      where: { personId: p, itemId: prop },
+      select: { pendingReturnedQty: true, qty: true, verifiedReturnedQty: true },
+    });
+    expect(line.pendingReturnedQty).toBe(0);
+    expect(line.qty - line.verifiedReturnedQty - line.pendingReturnedQty).toBe(3);
+  });
+
+  it("a complete racing a cancel cannot both land", async () => {
+    const p = await makePerson("21");
+    await db.checkoutTransaction.create({
+      data: {
+        requestId: randomUUID(),
+        personId: p,
+        performedByUserId: TEST_USER_ID,
+        status: "COMPLETED",
+        lines: {
+          create: [
+            { personId: p, itemId: prop, qty: 1, expectedReturnDate: new Date("2026-09-02") },
+          ],
+        },
+      },
+    });
+    const { returnId } = await submitReturn({
+      requestId: randomUUID(),
+      personId: p,
+      lines: [{ itemId: prop, qtyGood: 1, qtyDamaged: 0, qtyLost: 0 }],
+    });
+
+    const results = await Promise.allSettled([
+      completeReturn(returnId),
+      cancelReturn(returnId, "raced"),
+    ]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+  });
+});
+
 describe("an abandoned return is findable", () => {
   it("the next lookup offers it rather than settling the same units twice", async () => {
     const p = await makePerson("09");
