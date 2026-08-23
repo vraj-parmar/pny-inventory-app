@@ -48,10 +48,18 @@ export function EntitlementsPanel({
   onToggle: (key: string) => void;
 }) {
   if (data.isEmpty) {
+    /**
+     * Two different situations, and the desk must not confuse them. Telling
+     * somebody who collected an hour ago that nothing is allocated to them
+     * reads as the system having lost their box, and the volunteer starts
+     * hunting a fault that is not there. Both still allow extras.
+     */
     return (
-      <Card tone="info">
+      <Card tone={data.alreadyCollected ? "ok" : "info"}>
         <p className="text-sm font-medium text-ink">
-          Nothing is allocated to {data.person.firstName}.
+          {data.alreadyCollected
+            ? `${data.person.firstName} has already collected everything.`
+            : `Nothing is allocated to ${data.person.firstName}.`}
         </p>
         <p className="mt-1 text-sm text-ink-soft">
           That is not a problem — carry on and add whatever they have come for.

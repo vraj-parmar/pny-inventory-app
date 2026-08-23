@@ -245,6 +245,8 @@ describe("what a person is due", () => {
     const due = await getEntitlements(sid("05"));
     expect(due).not.toBeNull();
     expect(due?.isEmpty).toBe(true);
+    // Never had anything, as opposed to having been served already.
+    expect(due?.alreadyCollected).toBe(false);
   });
 
   it("06 · out of gender scope is indistinguishable from not existing", async () => {
@@ -283,6 +285,9 @@ describe("collecting removes it from the screen", () => {
     const after = await getEntitlements(sid("01"));
     expect(after?.events).toHaveLength(0);
     expect(after?.isEmpty).toBe(true);
+    // Empty because they were SERVED. The desk says so rather than claiming
+    // nothing was ever theirs, which reads as a lost box.
+    expect(after?.alreadyCollected).toBe(true);
   });
 
   it("02 · a collected costume is gone", async () => {

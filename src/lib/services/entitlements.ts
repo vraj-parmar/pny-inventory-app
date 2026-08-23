@@ -62,8 +62,17 @@ export interface DueForEvent {
 export interface Entitlements {
   person: { id: string; sid: string; firstName: string; surname: string; gender: string };
   events: DueForEvent[];
-  /** True when the person has nothing planned anywhere — a normal case. */
+  /** True when there is nothing LEFT to collect — a normal case. */
   isEmpty: boolean;
+  /**
+   * Empty because they have already been served, rather than because nothing
+   * was ever theirs.
+   *
+   * The desk has to tell these apart. "Nothing is allocated to you" said to
+   * somebody who collected an hour ago reads as the system having lost their
+   * box, and the volunteer starts hunting for a fault that is not there.
+   */
+  alreadyCollected: boolean;
 }
 
 export async function getEntitlements(sid: string): Promise<Entitlements | null> {
@@ -80,7 +89,7 @@ export async function getEntitlements(sid: string): Promise<Entitlements | null>
   });
   if (!person) return null;
 
-  const [events, boxes, allocations] = await Promise.all([
+  const [events, boxes, allocations, collectedCount] = await Promise.all([
     db.event.findMany({
       where: { isActive: true },
       orderBy: [{ date: "asc" }, { sortOrder: "asc" }],
@@ -103,6 +112,15 @@ export async function getEntitlements(sid: string): Promise<Entitlements | null>
       where: { personId: person.id, event: { isActive: true }, collectedAt: null },
       select: { id: true, eventId: true, item: { select: { id: true, code: true, name: true } } },
     }),
+    // Only ever used to choose the wording when there is nothing left.
+    db.box
+      .count({ where: { leadPersonId: person.id, collectedAt: { not: null } } })
+      .then(async (boxes) =>
+        boxes +
+        (await db.costumeAllocation.count({
+          where: { personId: person.id, collectedAt: { not: null } },
+        })),
+      ),
   ]);
 
   // Where each allocated costume physically lives. One costume may sit in
@@ -167,7 +185,8 @@ export async function getEntitlements(sid: string): Promise<Entitlements | null>
   // full of "nothing here" is a screen nobody reads.
   const events_ = byEvent.filter((e) => e.boxes.length > 0 || e.costumes.length > 0);
 
-  return { person, events: events_, isEmpty: events_.length === 0 };
+  const isEmpty = events_.length === 0;
+  return { person, events: events_, isEmpty, alreadyCollected: isEmpty && collectedCount > 0 };
 }
 
 /** Availability for display only. The desk re-checks under a lock at confirm. */
