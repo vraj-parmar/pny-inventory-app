@@ -6,11 +6,21 @@ import type { OutstandingItem } from "@/lib/services/checkin";
 
 export interface ReturnEntry {
   itemId: string;
+  /**
+   * Which box this row came out of. The SERVICE stays item-level — it settles
+   * quantities and allocates FIFO by due date, exactly as before — but the desk
+   * works box by box, so the entry has to remember which row the volunteer
+   * actually touched. Several entries can share an itemId across boxes.
+   */
+  boxId: string | null;
   qtyGood: number;
   qtyDamaged: number;
   qtyLost: number;
   note?: string;
 }
+
+/** Entries are keyed per (box, item): one prop can be owed from two boxes. */
+export const entryKey = (boxId: string | null, itemId: string) => `${boxId ?? ""}\u0000${itemId}`;
 
 /**
  * One outstanding item during check-in (FR-30 to FR-34, FR-40, FR-41).
@@ -27,10 +37,13 @@ export function ReturnLine({
   item,
   entry,
   onChange,
+  showWhere = true,
 }: {
   item: OutstandingItem;
   entry: ReturnEntry | undefined;
   onChange: (entry: ReturnEntry | null) => void;
+  /** Off inside a box, where the heading already says where it came from. */
+  showWhere?: boolean;
 }) {
   const [showProblem, setShowProblem] = useState(
     Boolean(entry && (entry.qtyDamaged > 0 || entry.qtyLost > 0)),
@@ -46,6 +59,7 @@ export function ReturnLine({
   const update = (next: Partial<ReturnEntry>) => {
     const merged: ReturnEntry = {
       itemId: item.itemId,
+      boxId: item.boxId,
       qtyGood: good,
       qtyDamaged: damaged,
       qtyLost: lost,
@@ -70,11 +84,12 @@ export function ReturnLine({
         <div className="min-w-0">
           <p className="tabular font-mono text-sm font-semibold text-brand">{item.code}</p>
           <p className="truncate font-medium text-ink">{item.name}</p>
-          {item.where.length > 0 ? (
-            <p className="mt-0.5 text-sm font-medium text-ink">{item.where.join(" · ")}</p>
-          ) : (
-            <p className="mt-0.5 text-sm text-ink-faint">Not in a box or bag</p>
-          )}
+          {showWhere &&
+            (item.where.length > 0 ? (
+              <p className="mt-0.5 text-sm font-medium text-ink">{item.where.join(" · ")}</p>
+            ) : (
+              <p className="mt-0.5 text-sm text-ink-faint">Not in a box or bag</p>
+            ))}
           {item.dueDate && (
             <p className="mt-0.5 text-xs text-ink-faint">Due {item.dueDate}</p>
           )}

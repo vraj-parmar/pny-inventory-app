@@ -27,6 +27,12 @@ import { auditedTransaction, lockItems } from "@/lib/tx";
 export const checkoutLineSchema = z.object({
   itemId: z.string().min(1),
   qty: z.coerce.number().int().min(1, "Quantity must be at least 1"),
+  /**
+   * Which box this line came out of. Null for anything added loose at the desk.
+   * Kept on the line because props are returned box by box, and the same prop
+   * can sit in several boxes — no read-time lookup can say which was opened.
+   */
+  boxId: z.string().min(1).nullable().optional(),
   expectedReturnDate: z.string().refine(isValidIsoDate, "Invalid date"),
 });
 
@@ -62,12 +68,30 @@ export interface PickListLine {
   expectedReturnDate: IsoDate;
 }
 
+/**
+ * One stop on the walk.
+ *
+ * A box is a single physical object that was packed ahead: the volunteer picks
+ * the whole thing up, and the contents matter only if something looks wrong. So
+ * a box is ONE tickable stop with its items folded inside, not eight stops that
+ * happen to share a label. Loose items and costumes have no box and stay
+ * item-level, which is right — each is its own trip to a different bag.
+ */
+export interface PickGroup {
+  /** Null for the loose group: costumes and anything added at the desk. */
+  boxId: string | null;
+  boxLabel: string | null;
+  lines: PickListLine[];
+}
+
 export interface PickList {
   transactionId: string;
   status: "AWAITING_HANDOVER" | "COMPLETED" | "CANCELLED";
   personSid: string;
   personName: string;
   lines: PickListLine[];
+  /** The same lines, as the stops the volunteer actually walks. */
+  groups: PickGroup[];
 }
 
 /**
@@ -91,10 +115,28 @@ export async function confirmCheckout(
 
   // One line per item — two lines for the same item would each pass the
   // availability check while together exceeding it.
-  const merged = new Map<string, { qty: number; expectedReturnDate: string }>();
+  /**
+   * Merged per (item, box), NOT per item.
+   *
+   * Two boxes holding the same prop stay two lines, because the return desk
+   * settles a box at a time and a single merged line could not say how much of
+   * it belonged to which. Loose additions merge together under a null box.
+   */
+  interface Merged {
+    itemId: string;
+    boxId: string | null;
+    qty: number;
+    expectedReturnDate: string;
+  }
+  const mergeKey = (itemId: string, boxId: string | null) => `${itemId}\u0000${boxId ?? ""}`;
+  const merged = new Map<string, Merged>();
   for (const line of data.lines) {
-    const current = merged.get(line.itemId);
-    merged.set(line.itemId, {
+    const boxId = line.boxId ?? null;
+    const key = mergeKey(line.itemId, boxId);
+    const current = merged.get(key);
+    merged.set(key, {
+      itemId: line.itemId,
+      boxId,
       qty: (current?.qty ?? 0) + line.qty,
       // Earliest date wins: the person is accountable from the soonest deadline.
       expectedReturnDate:
@@ -102,6 +144,16 @@ export async function confirmCheckout(
           ? current.expectedReturnDate
           : line.expectedReturnDate,
     });
+  }
+
+  /**
+   * Stock is checked per ITEM, summed across boxes. Splitting the lines must
+   * not split the availability check — two boxes each wanting five of the last
+   * eight have to fail, and checking them one at a time would let both through.
+   */
+  const wantByItem = new Map<string, number>();
+  for (const line of merged.values()) {
+    wantByItem.set(line.itemId, (wantByItem.get(line.itemId) ?? 0) + line.qty);
   }
 
   return auditedTransaction(actor, async (tx) => {
@@ -115,7 +167,7 @@ export async function confirmCheckout(
       throw new ServiceError("FORBIDDEN", "This person is inactive in the directory.");
     }
 
-    const itemIds = [...merged.keys()];
+    const itemIds = [...wantByItem.keys()];
     // Lock BEFORE reading availability — reading without the lock held is
     // exactly the race that lets two desks oversell the last unit.
     await lockItems(tx, itemIds);
@@ -126,19 +178,19 @@ export async function confirmCheckout(
     });
     const itemsById = new Map(items.map((item) => [item.id, item]));
 
-    for (const [itemId, line] of merged) {
+    for (const [itemId, want] of wantByItem) {
       const item = itemsById.get(itemId);
       if (!item || !item.isActive) {
         throw new ServiceError("NOT_FOUND", "One of those items no longer exists.");
       }
 
       const available = await availableForUpdate(tx, itemId);
-      if (line.qty > available) {
+      if (want > available) {
         // Name the item and the true figure — "insufficient stock" alone leaves
         // the volunteer guessing which of five lines is the problem.
         throw new ServiceError(
           "INSUFFICIENT_STOCK",
-          `${item.code} ${item.name}: only ${available} available, ${line.qty} requested.`,
+          `${item.code} ${item.name}: only ${available} available, ${want} requested.`,
         );
       }
     }
@@ -191,9 +243,10 @@ export async function confirmCheckout(
         eventId: data.eventId ?? null,
         status: "AWAITING_HANDOVER",
         lines: {
-          create: [...merged.entries()].map(([itemId, line]) => ({
+          create: [...merged.values()].map((line) => ({
             personId: person.id,
-            itemId,
+            itemId: line.itemId,
+            boxId: line.boxId,
             qty: line.qty,
             expectedReturnDate: toDbDate(line.expectedReturnDate),
           })),
@@ -241,7 +294,9 @@ export async function getPickList(transactionId: string): Promise<PickList | nul
         select: {
           itemId: true,
           qty: true,
+          boxId: true,
           expectedReturnDate: true,
+          box: { select: { label: true } },
           item: { select: { code: true, name: true } },
         },
       },
@@ -267,8 +322,10 @@ export async function getPickList(transactionId: string): Promise<PickList | nul
     code: line.item.code,
     name: line.item.name,
     qty: line.qty,
-    boxes: where.get(line.itemId)?.boxes ?? [],
-    bags: where.get(line.itemId)?.bags ?? [],
+    // A line that knows its own box says so, rather than listing every box the
+    // prop happens to sit in — it came out of exactly one.
+    boxes: line.box ? [line.box.label] : (where.get(line.itemId)?.boxes ?? []),
+    bags: line.boxId ? [] : (where.get(line.itemId)?.bags ?? []),
     expectedReturnDate: fromDbDate(line.expectedReturnDate),
   }));
 
@@ -280,9 +337,38 @@ export async function getPickList(transactionId: string): Promise<PickList | nul
   const stop = (l: PickListLine) => l.boxes[0] ?? l.bags[0] ?? "\uffff";
   lines.sort((a, b) => stop(a).localeCompare(stop(b), undefined, { numeric: true }) || a.code.localeCompare(b.code));
 
+  /**
+   * Boxes first, in label order, then the loose items. A walk that ends at the
+   * bags is a walk with the heavy, awkward thing already in your arms.
+   */
+  const byBox = new Map<string, PickGroup>();
+  const loose: PickListLine[] = [];
+  for (const [index, line] of transaction.lines.entries()) {
+    const rendered = lines[index]!;
+    if (!line.boxId) {
+      loose.push(rendered);
+      continue;
+    }
+    const group = byBox.get(line.boxId) ?? {
+      boxId: line.boxId,
+      boxLabel: line.box?.label ?? null,
+      lines: [],
+    };
+    group.lines.push(rendered);
+    byBox.set(line.boxId, group);
+  }
+
+  const groups: PickGroup[] = [...byBox.values()].sort((a, b) =>
+    (a.boxLabel ?? "").localeCompare(b.boxLabel ?? "", undefined, { numeric: true }),
+  );
+  for (const group of groups) group.lines.sort((a, b) => a.code.localeCompare(b.code));
+  loose.sort((a, b) => (a.bags[0] ?? "\uffff").localeCompare(b.bags[0] ?? "\uffff", undefined, { numeric: true }) || a.code.localeCompare(b.code));
+  if (loose.length > 0) groups.push({ boxId: null, boxLabel: null, lines: loose });
+
   return {
     transactionId: transaction.id,
     status: transaction.status,
+    groups,
     personSid: transaction.person.sid,
     personName: `${transaction.person.firstName} ${transaction.person.surname}`.trim(),
     lines,

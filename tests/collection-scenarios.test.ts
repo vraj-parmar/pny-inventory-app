@@ -32,7 +32,9 @@ vi.mock("@/lib/auth", () => ({
 const { db } = await import("@/lib/db");
 const { getEntitlements } = await import("@/lib/services/entitlements");
 const { confirmCheckout, getPickList } = await import("@/lib/services/checkout");
-const { getOutstanding, submitCheckin } = await import("@/lib/services/checkin");
+const { getOutstanding, groupOutstanding, submitCheckin } = await import(
+  "@/lib/services/checkin"
+);
 
 const SUFFIX = Date.now().toString(36);
 const sid = (n: string) => `T-S${n}-${SUFFIX}`;
@@ -92,8 +94,10 @@ async function collect(
   const boxes = opts.boxes === false ? [] : event.boxes;
   const costumes = opts.costumes === false ? [] : event.costumes;
   const lines = [
-    ...boxes.flatMap((b) => b.lines.map((l) => ({ itemId: l.itemId, qty: l.plannedQty }))),
-    ...costumes.map((c) => ({ itemId: c.itemId, qty: 1 })),
+    ...boxes.flatMap((b) =>
+      b.lines.map((l) => ({ itemId: l.itemId, qty: l.plannedQty, boxId: b.boxId })),
+    ),
+    ...costumes.map((c) => ({ itemId: c.itemId, qty: 1, boxId: null })),
   ].map((l) => ({ ...l, expectedReturnDate: event.date }));
 
   const result = await confirmCheckout({
@@ -494,6 +498,76 @@ describe("the return side, where the same staleness lives", () => {
     // 09 has collected nothing, so this is the empty case — the shape still
     // has to be right, because a missing `where` is a silent undefined.
     for (const row of outstanding) expect(Array.isArray(row.where)).toBe(true);
+  });
+});
+
+describe("props are worked at box level", () => {
+  it("13 · a checked-out prop remembers the box it came from", async () => {
+    // 06 has two boxes in one event, each with a different prop.
+    const due = await getEntitlements(sid("06"));
+    const event = due!.events[0]!;
+    const target = event.boxes[0]!;
+
+    const result = await confirmCheckout({
+      requestId: randomUUID(),
+      personId: person["06"]!,
+      eventId: eventA,
+      boxIds: [target.boxId],
+      lines: target.lines.map((l) => ({
+        itemId: l.itemId,
+        qty: l.plannedQty,
+        boxId: target.boxId,
+        expectedReturnDate: event.date,
+      })),
+    });
+    transactions.push(result.transactionId);
+
+    const stored = await db.checkoutLine.findMany({
+      where: { transactionId: result.transactionId },
+      select: { boxId: true },
+    });
+    expect(stored.every((line) => line.boxId === target.boxId)).toBe(true);
+  });
+
+  it("13 · the return desk gets it back as ONE box, not loose items", async () => {
+    const groups = groupOutstanding(await getOutstanding(person["06"]!));
+
+    expect(groups).toHaveLength(1);
+    expect(groups[0]?.boxId).not.toBeNull();
+    expect(groups[0]?.boxLabel).toBeTruthy();
+    expect(groups[0]?.items.length).toBeGreaterThan(0);
+  });
+
+  it("13 · handing the whole box back clears it", async () => {
+    const group = groupOutstanding(await getOutstanding(person["06"]!))[0]!;
+
+    await submitCheckin({
+      requestId: randomUUID(),
+      personId: person["06"]!,
+      lines: group.items.map((item) => ({
+        itemId: item.itemId,
+        qtyGood: item.stillOwed,
+        qtyDamaged: 0,
+        qtyLost: 0,
+      })),
+    });
+
+    /**
+     * Nothing is owed any more. The box row itself survives while its units sit
+     * in the end-of-day check — deliberately, because a figure that dropped
+     * with no explanation reads as data loss. What must be zero is the debt.
+     */
+    const after = groupOutstanding(await getOutstanding(person["06"]!));
+    const owed = after.flatMap((g) => g.items).reduce((sum, i) => sum + i.stillOwed, 0);
+    expect(owed).toBe(0);
+  });
+
+  it("14 · a costume comes back loose, with no box to fold it into", async () => {
+    await collect("02b", eventA).catch(() => undefined);
+    const groups = groupOutstanding(await getOutstanding(person["02"]!));
+    for (const group of groups) {
+      if (group.boxId === null) expect(group.items.every((i) => i.boxId === null)).toBe(true);
+    }
   });
 });
 

@@ -92,7 +92,17 @@ export function PickList({
       onDone();
     });
 
-  const allTicked = pickList.lines.every((line) => ticked.has(line.itemId));
+  /**
+   * A BOX IS ONE STOP. It was packed ahead and is picked up whole, so ticking
+   * it means "I have the box", not "I have verified eight props". The contents
+   * fold away behind a disclosure for the times something looks wrong.
+   *
+   * Ticking is therefore per GROUP, not per line — which also means the count
+   * in the header matches the number of things the volunteer physically carries.
+   */
+  const groupKey = (group: { boxId: string | null }) => group.boxId ?? "loose";
+  const stops = pickList.groups;
+  const allTicked = stops.every((group) => ticked.has(groupKey(group)));
   const totalUnits = pickList.lines.reduce((sum, line) => sum + line.qty, 0);
 
   return (
@@ -107,22 +117,27 @@ export function PickList({
         <p className="tabular mt-0.5 text-sm text-ink-soft">
           SID {pickList.personSid} · {totalUnits} unit{totalUnits === 1 ? "" : "s"} ·{" "}
           <span className={allTicked ? "font-semibold text-ok" : ""}>
-            {ticked.size} of {pickList.lines.length} found
+            {ticked.size} of {stops.length} found
           </span>
         </p>
       </header>
 
       <ol className="flex-1 space-y-2 overflow-y-auto p-4">
-        {pickList.lines.map((line, index) => {
-          const done = ticked.has(line.itemId);
+        {stops.map((group, index) => {
+          const key = groupKey(group);
+          const done = ticked.has(key);
+          const units = group.lines.reduce((sum, line) => sum + line.qty, 0);
+          const isBox = group.boxId !== null;
+
           return (
-            <li key={line.itemId}>
+            <li
+              key={key}
+              className={`rounded-card border ${done ? "border-ok bg-ok-soft" : "border-line bg-surface"}`}
+            >
               <button
                 type="button"
-                onClick={() => toggle(line.itemId)}
-                className={`flex w-full items-center gap-3 rounded-card border p-4 text-left transition-colors ${
-                  done ? "border-ok bg-ok-soft" : "border-line bg-surface"
-                }`}
+                onClick={() => toggle(key)}
+                className="flex w-full items-center gap-3 p-4 text-left"
               >
                 <span
                   aria-hidden="true"
@@ -134,23 +149,32 @@ export function PickList({
                 </span>
 
                 <span className="min-w-0 flex-1">
-                  <span className="tabular block font-mono text-sm font-semibold text-brand">
-                    {line.code}
-                  </span>
                   <span
-                    className={`block truncate font-medium ${done ? "text-ink-soft line-through" : "text-ink"}`}
+                    className={`block text-lg font-semibold ${done ? "text-ink-soft line-through" : "text-ink"}`}
                   >
-                    {line.name}
+                    {isBox ? `Box ${group.boxLabel}` : "Costumes and extras"}
                   </span>
-                  <WhereToFindIt boxes={line.boxes} bags={line.bags} />
-                </span>
-
-                <span className="tabular shrink-0 text-2xl font-semibold text-ink">
-                  ×{line.qty}
+                  <span className="mt-0.5 block text-sm text-ink-soft">
+                    {group.lines.length} item{group.lines.length === 1 ? "" : "s"} · {units} unit
+                    {units === 1 ? "" : "s"}
+                  </span>
                 </span>
 
                 <span className="sr-only">{done ? "Found" : "Not found yet"}</span>
               </button>
+
+              <div className="border-t border-line/70 px-4 pb-3 pt-2">
+                {isBox ? (
+                  <details>
+                    <summary className="cursor-pointer py-1 text-sm font-medium text-ink-faint">
+                      What is in it
+                    </summary>
+                    <Contents lines={group.lines} showWhere={false} />
+                  </details>
+                ) : (
+                  <Contents lines={group.lines} showWhere />
+                )}
+              </div>
             </li>
           );
         })}
@@ -200,8 +224,7 @@ export function PickList({
         ) : confirming ? (
           <div className="space-y-3">
             <p className="text-base font-medium text-ink">
-              Confirm all {pickList.lines.length} items were handed to{" "}
-              {pickList.personName}?
+              Confirm everything was handed to {pickList.personName}?
             </p>
             <div className="flex gap-3">
               <button
@@ -231,7 +254,7 @@ export function PickList({
             >
               {allTicked
                 ? "All found — hand over"
-                : `${pickList.lines.length - ticked.size} still to find`}
+                : `${stops.length - ticked.size} still to find`}
             </button>
             <button
               type="button"
@@ -244,6 +267,30 @@ export function PickList({
         )}
       </footer>
     </div>
+  );
+}
+
+/**
+ * What is inside a stop.
+ *
+ * For a box this is reference material behind a disclosure — the volunteer
+ * carries the box, and only opens this when a count looks wrong. For the loose
+ * group it is the list itself, so each line keeps its bag label.
+ */
+function Contents({ lines, showWhere }: { lines: PickListData["lines"]; showWhere: boolean }) {
+  return (
+    <ul className="space-y-1.5 pt-1">
+      {lines.map((line) => (
+        <li key={line.itemId} className="flex items-start justify-between gap-3">
+          <span className="min-w-0">
+            <span className="tabular font-mono text-sm font-semibold text-brand">{line.code}</span>{" "}
+            <span className="text-sm text-ink">{line.name}</span>
+            {showWhere && <WhereToFindIt boxes={line.boxes} bags={line.bags} />}
+          </span>
+          <span className="tabular shrink-0 text-base font-semibold text-ink">×{line.qty}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 

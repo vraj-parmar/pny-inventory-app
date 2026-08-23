@@ -3,12 +3,13 @@
 import { revalidatePath } from "next/cache";
 
 import { toResult } from "@/lib/errors";
-import type { DropOffList, OutstandingItem } from "@/lib/services/checkin";
+import type { DropOffList, OutstandingGroup, OutstandingItem } from "@/lib/services/checkin";
 import {
   cancelCheckin,
   completeCheckin,
   getDropOffList,
   getOutstanding,
+  groupOutstanding,
   submitCheckin,
 } from "@/lib/services/checkin";
 import type { PersonSummary } from "@/lib/services/people";
@@ -32,12 +33,15 @@ async function run<T>(fn: () => Promise<T>): Promise<Result<T>> {
 export interface LoanView {
   person: PersonSummary;
   items: OutstandingItem[];
+  /** The same items as the desk settles them: a box at a time. */
+  groups: OutstandingGroup[];
 }
 
 export async function loadLoanAction(sid: string): Promise<Result<LoanView>> {
   return run(async () => {
     const person = await lookupBySid(sid);
-    return { person, items: await getOutstanding(person.id) };
+    const items = await getOutstanding(person.id);
+    return { person, items, groups: groupOutstanding(items) };
   });
 }
 
@@ -47,7 +51,8 @@ export async function loadLoanByIdAction(
 ): Promise<Result<LoanView>> {
   return run(async () => {
     const person = await lookupBySid(sid);
-    return { person, items: await getOutstanding(personId) };
+    const items = await getOutstanding(personId);
+    return { person, items, groups: groupOutstanding(items) };
   });
 }
 

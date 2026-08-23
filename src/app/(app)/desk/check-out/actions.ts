@@ -126,7 +126,12 @@ export async function confirmCheckoutAction(input: {
   /** The boxes and costume allocations this hand-over settles. */
   boxIds?: string[];
   costumeAllocationIds?: string[];
-  lines: Array<{ itemId: string; qty: number; expectedReturnDate: string }>;
+  lines: Array<{
+    itemId: string;
+    qty: number;
+    boxId?: string | null;
+    expectedReturnDate: string;
+  }>;
 }): Promise<Result<PickList>> {
   return run(async () => {
     const { transactionId } = await confirmCheckout(input);

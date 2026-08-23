@@ -8,6 +8,14 @@ import { searchItemsAction } from "@/app/(app)/desk/check-out/actions";
 export interface BasketLine {
   item: PickableItem;
   qty: number;
+  /**
+   * The box this line came out of, when it came from one. Props are settled
+   * box by box at the return desk, so the origin has to survive the basket.
+   * Null for anything the volunteer added loose.
+   */
+  boxId?: string | null;
+  /** The box's label, so the basket can group without another lookup. */
+  boxLabel?: string | null;
 }
 
 /**

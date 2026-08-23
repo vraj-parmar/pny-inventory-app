@@ -10,12 +10,34 @@ import {
 import type { LoanView } from "@/app/(app)/desk/check-in/actions";
 import { DropOffList } from "@/components/desk/drop-off-list";
 import type { ReturnEntry } from "@/components/desk/return-line";
-import { ReturnLine } from "@/components/desk/return-line";
+import { ReturnLine, entryKey } from "@/components/desk/return-line";
+import { ReturnBox } from "@/components/desk/return-box";
 import { EmptyState } from "@/components/states";
 import type { DropOffList as DropOffData } from "@/lib/services/checkin";
 import type { PersonSummary } from "@/lib/services/people";
 
 type Mode = "self" | "onBehalf";
+
+/**
+ * Several box rows can name the same prop, and the service takes one line per
+ * item. Summing here keeps the desk box-shaped and the service item-shaped,
+ * without either having to know about the other.
+ */
+function aggregate(entries: ReturnEntry[]) {
+  const byItem = new Map<string, { itemId: string; qtyGood: number; qtyDamaged: number; qtyLost: number; note?: string }>();
+  for (const entry of entries) {
+    const current = byItem.get(entry.itemId);
+    const note = entry.note ?? current?.note;
+    byItem.set(entry.itemId, {
+      itemId: entry.itemId,
+      qtyGood: (current?.qtyGood ?? 0) + entry.qtyGood,
+      qtyDamaged: (current?.qtyDamaged ?? 0) + entry.qtyDamaged,
+      qtyLost: (current?.qtyLost ?? 0) + entry.qtyLost,
+      ...(note ? { note } : {}),
+    });
+  }
+  return [...byItem.values()];
+}
 
 /**
  * Check-in, end to end (docs/07-flow-check-in.md).
@@ -83,7 +105,14 @@ export function CheckInFlow() {
         requestId,
         personId: loan.person.id,
         returnedByPersonId: returnedBy?.id ?? null,
-        lines: [...entries.values()],
+        /**
+         * Summed back to one line per ITEM. The desk works box by box, but the
+         * service settles quantities and allocates FIFO by due date exactly as
+         * it always has — splitting a return by box would mean a second
+         * allocation rule, and the FIFO one is an invariant with a production
+         * bug behind it.
+         */
+        lines: aggregate([...entries.values()]),
       });
       if (!result.ok) {
         setError(result.message);
@@ -99,8 +128,8 @@ export function CheckInFlow() {
     0,
   );
   const overCap = loan
-    ? [...entries.values()].some((entry) => {
-        const item = loan.items.find((i) => i.itemId === entry.itemId);
+    ? [...entries.entries()].some(([key, entry]) => {
+        const item = loan.items.find((i) => entryKey(i.boxId, i.itemId) === key);
         return (
           item !== undefined &&
           entry.qtyGood + entry.qtyDamaged + entry.qtyLost > item.stillOwed
@@ -315,22 +344,42 @@ export function CheckInFlow() {
             />
           ) : (
             <ul className="space-y-3">
-              {loan.items.map((item) => (
-                <ReturnLine
-                  key={item.itemId}
-                  item={item}
-                  entry={entries.get(item.itemId)}
-                  onChange={(entry) => {
-                    setError(null);
-                    setEntries((current) => {
-                      const next = new Map(current);
-                      if (entry) next.set(item.itemId, entry);
-                      else next.delete(item.itemId);
-                      return next;
-                    });
-                  }}
-                />
-              ))}
+              {loan.groups.map((group) =>
+                /**
+                 * A box is one row with one button. Anything taken loose stays
+                 * item-level, because it never belonged to a box and there is
+                 * nothing to fold it into.
+                 */
+                group.boxId ? (
+                  <ReturnBox
+                    key={group.boxId}
+                    group={group}
+                    entries={entries}
+                    onChange={(next) => {
+                      setError(null);
+                      setEntries(next);
+                    }}
+                  />
+                ) : (
+                  group.items.map((item) => (
+                    <ReturnLine
+                      key={entryKey(item.boxId, item.itemId)}
+                      item={item}
+                      entry={entries.get(entryKey(item.boxId, item.itemId))}
+                      onChange={(entry) => {
+                        setError(null);
+                        setEntries((current) => {
+                          const next = new Map(current);
+                          const key = entryKey(item.boxId, item.itemId);
+                          if (entry) next.set(key, entry);
+                          else next.delete(key);
+                          return next;
+                        });
+                      }}
+                    />
+                  ))
+                ),
+              )}
             </ul>
           )}
 

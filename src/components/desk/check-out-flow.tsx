@@ -140,10 +140,13 @@ export function CheckOutFlow({ today }: { today: string }) {
       want: number,
       available: number,
       where: string[],
+      box?: { id: string; label: string },
     ) => {
       const qty = Math.min(want, available);
       if (qty <= 0) return;
       lines.push({
+        boxId: box?.id ?? null,
+        boxLabel: box?.label ?? null,
         item: {
           id: itemId,
           code,
@@ -163,9 +166,15 @@ export function CheckOutFlow({ today }: { today: string }) {
     for (const box of event?.boxes ?? []) {
       if (!keys.has(boxKey(box.boxId))) continue;
       for (const line of box.lines) {
-        push(line.itemId, line.code, line.name, line.plannedQty, line.available, [
-          `Box ${box.label}`,
-        ]);
+        push(
+          line.itemId,
+          line.code,
+          line.name,
+          line.plannedQty,
+          line.available,
+          [`Box ${box.label}`],
+          { id: box.boxId, label: box.label },
+        );
       }
     }
     for (const costume of event?.costumes ?? []) {
@@ -277,6 +286,7 @@ export function CheckOutFlow({ today }: { today: string }) {
         lines: basket.map((line) => ({
           itemId: line.item.id,
           qty: line.qty,
+          boxId: line.boxId ?? null,
           expectedReturnDate: returnDate,
         })),
       });

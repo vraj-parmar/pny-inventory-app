@@ -435,6 +435,16 @@ model CheckoutLine {
   /// Units taken. Immutable once written.
   qty Int
 
+  /// Which box this line came out of, when it came out of one.
+  ///
+  /// Props are worked at BOX level end to end: a lead takes Box 12 and brings
+  /// Box 12 back, and the desk should tick one thing, not eight. Deriving the
+  /// box at read time cannot do it — the same prop sits in several boxes, so
+  /// only the line itself knows which one was opened. Null for anything added
+  /// loose at the desk, which stays item-level because it never had a box.
+  boxId String?
+  box   Box?    @relation(fields: [boxId], references: [id], onDelete: SetNull)
+
   expectedReturnDate DateTime @db.Date
 
   /// Running totals of non-reversed allocations pointing at this line. They make
@@ -697,6 +707,7 @@ model Box {
   updatedAt DateTime @updatedAt
 
   items BoxItem[]
+  lines CheckoutLine[]
 
   @@unique([eventId, label])
   @@index([leadPersonId])

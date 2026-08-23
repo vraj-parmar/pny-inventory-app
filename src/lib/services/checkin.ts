@@ -36,7 +36,25 @@ import { auditedTransaction, lockItems } from "@/lib/tx";
 /** Transactions whose lines still count as lent out. */
 const OPEN_STATUSES = ["AWAITING_HANDOVER", "COMPLETED"] as const;
 
+/** A box being handed back, or the loose group. One row on the return desk. */
+export interface OutstandingGroup {
+  boxId: string | null;
+  boxLabel: string | null;
+  items: OutstandingItem[];
+}
+
 export interface OutstandingItem {
+  /**
+   * Rows are per (BOX, item), not per item.
+   *
+   * Props go out box by box and come back box by box, so the desk settles a
+   * box, not a shopping list. When the same prop is owed from two boxes those
+   * are two rows — a single summed row could not say how much of it belonged
+   * to which, and the volunteer holding one box would have to do the division
+   * themselves. Null for anything taken loose.
+   */
+  boxId: string | null;
+  boxLabel: string | null;
   itemId: string;
   code: string;
   name: string;
@@ -70,6 +88,8 @@ export async function getOutstanding(personId: string): Promise<OutstandingItem[
 
   const rows = await db.$queryRaw<
     Array<{
+      boxId: string | null;
+      boxLabel: string | null;
       itemId: string;
       code: string;
       name: string;
@@ -82,6 +102,8 @@ export async function getOutstanding(personId: string): Promise<OutstandingItem[
     }>
   >`
     SELECT
+      cl."boxId"                                                    AS "boxId",
+      bx.label                                                      AS "boxLabel",
       i.id                                                          AS "itemId",
       i.code                                                        AS "code",
       i.name                                                        AS "name",
@@ -97,9 +119,10 @@ export async function getOutstanding(personId: string): Promise<OutstandingItem[
     FROM "CheckoutLine" cl
     JOIN "CheckoutTransaction" ct ON ct.id = cl."transactionId"
     JOIN "Item" i ON i.id = cl."itemId"
+    LEFT JOIN "Box" bx ON bx.id = cl."boxId"
     WHERE cl."personId" = ${personId}
       AND ct.status = ANY(${OPEN_STATUSES}::"CheckoutStatus"[])
-    GROUP BY i.id, i.code, i.name, i.rack, i."rowLetter", i.box
+    GROUP BY cl."boxId", bx.label, i.id, i.code, i.name, i.rack, i."rowLetter", i.box
     HAVING SUM(cl.qty - cl."verifiedReturnedQty" - cl."pendingReturnedQty") > 0
         OR SUM(cl."pendingReturnedQty") > 0
   `;
@@ -110,6 +133,8 @@ export async function getOutstanding(personId: string): Promise<OutstandingItem[
   );
 
   const items = rows.map((row) => ({
+    boxId: row.boxId,
+    boxLabel: row.boxLabel,
     itemId: row.itemId,
     code: row.code,
     name: row.name,
@@ -128,6 +153,42 @@ export async function getOutstanding(personId: string): Promise<OutstandingItem[
   // Most urgent first — the desk works through what is overdue.
   items.sort((a, b) => (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999"));
   return items;
+}
+
+/**
+ * The same outstanding items, as the things the desk actually settles.
+ *
+ * A box comes back as one object, so it is one row with its contents folded
+ * inside. Loose items keep their own row each, because they were taken one at
+ * a time and there is nothing to fold them into.
+ *
+ * Boxes lead, in label order, and the loose group goes last: somebody handing
+ * back a box wants to deal with the box.
+ */
+export function groupOutstanding(items: OutstandingItem[]): OutstandingGroup[] {
+  const byBox = new Map<string, OutstandingGroup>();
+  const loose: OutstandingItem[] = [];
+
+  for (const item of items) {
+    if (!item.boxId) {
+      loose.push(item);
+      continue;
+    }
+    const group = byBox.get(item.boxId) ?? {
+      boxId: item.boxId,
+      boxLabel: item.boxLabel,
+      items: [],
+    };
+    group.items.push(item);
+    byBox.set(item.boxId, group);
+  }
+
+  const groups = [...byBox.values()].sort((a, b) =>
+    (a.boxLabel ?? "").localeCompare(b.boxLabel ?? "", undefined, { numeric: true }),
+  );
+  for (const group of groups) group.items.sort((a, b) => a.code.localeCompare(b.code));
+  if (loose.length > 0) groups.push({ boxId: null, boxLabel: null, items: loose });
+  return groups;
 }
 
 export const checkinLineSchema = z.object({
