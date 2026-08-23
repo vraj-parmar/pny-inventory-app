@@ -1,6 +1,11 @@
 "use server";
 
-import { bagsForItems, getEntitlements, type Entitlements } from "@/lib/services/entitlements";
+import {
+  bagsForItems,
+  getEntitlements,
+  whereToFind,
+  type Entitlements,
+} from "@/lib/services/entitlements";
 import { revalidatePath } from "next/cache";
 
 import { toResult } from "@/lib/errors";
@@ -72,7 +77,10 @@ export interface PickableItem {
   where: string[];
 }
 
-export async function searchItemsAction(query: string): Promise<Result<PickableItem[]>> {
+export async function searchItemsAction(
+  query: string,
+  personId?: string,
+): Promise<Result<PickableItem[]>> {
   return run(async () => {
     const items = await listItems({ search: query || undefined, sort: "code" });
     const shown = items.slice(0, 40);
@@ -82,7 +90,12 @@ export async function searchItemsAction(query: string): Promise<Result<PickableI
      * volunteer cannot place is one they cannot fetch — this rides along with
      * the search results, not only with the pick-list.
      */
-    const bags = await bagsForItems(shown.map((i) => i.id));
+    const ids = shown.map((i) => i.id);
+    const places = personId
+      ? await whereToFind(personId, ids)
+      : new Map(
+          [...(await bagsForItems(ids))].map(([id, bags]) => [id, { boxes: [], bags }]),
+        );
 
     return shown.map((item) => ({
       id: item.id,
@@ -94,7 +107,10 @@ export async function searchItemsAction(query: string): Promise<Result<PickableI
       rack: item.rack,
       rowLetter: item.rowLetter,
       box: item.box,
-      where: (bags.get(item.id) ?? []).map((label) => `Bag ${label}`),
+      where: [
+        ...(places.get(item.id)?.boxes ?? []).map((label) => `Box ${label}`),
+        ...(places.get(item.id)?.bags ?? []).map((label) => `Bag ${label}`),
+      ],
     }));
   });
 }

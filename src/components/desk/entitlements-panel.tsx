@@ -1,33 +1,48 @@
 "use client";
 
-import type { Entitlements } from "@/lib/services/entitlements";
+import type { DueForEvent, Entitlements } from "@/lib/services/entitlements";
 import { Card } from "@/components/ui/card";
 
 /**
- * What this person is owed, and which day they have come for.
+ * What this person is owed, which day they have come for, and which of it they
+ * are actually taking now.
  *
- * The screen the desk exists for. A volunteer types a SID and reads this out
- * without asking a question, because most people do not know what they are
- * supposed to collect.
+ * ONE EVENT AT A TIME. Nobody collects for Procession Day and Parade Day in the
+ * same visit, so picking the day narrows everything that follows.
  *
- * ONE EVENT AT A TIME. Somebody collects for Procession Day or for Parade Day,
- * never both in one visit, so picking the day fills the basket with exactly
- * that day's things. Showing everything at once would mean the volunteer had to
- * delete the other day's items back out again, one at a time, under queue
- * pressure.
+ * WITHIN a day, each box and each costume ticks independently, because they are
+ * not always collected together — somebody may take their group's box today and
+ * come back for their own costume. Everything starts ticked, since taking the
+ * lot is the common case and unticking is the exception; that way the quick
+ * path stays two taps and the awkward path is still possible.
  *
- * Every event stays visible and choosable whatever today's date is. Collecting
- * four days early is ordinary; a date filter would tell them they are owed
- * nothing.
+ * Only events this person actually has something for are listed. An event
+ * showing "nothing here" is a line to read and dismiss on every single lookup.
  */
+
+/** Stable keys so the basket can be rebuilt from a selection. */
+export const boxKey = (boxId: string) => `box:${boxId}`;
+export const costumeKey = (itemId: string) => `costume:${itemId}`;
+
+export function keysForEvent(event: DueForEvent): string[] {
+  return [
+    ...event.boxes.filter((b) => !b.collectedAt).map((b) => boxKey(b.boxId)),
+    ...event.costumes.map((c) => costumeKey(c.itemId)),
+  ];
+}
+
 export function EntitlementsPanel({
   data,
   selectedEventId,
-  onSelect,
+  selected,
+  onSelectEvent,
+  onToggle,
 }: {
   data: Entitlements;
   selectedEventId: string | null;
-  onSelect: (eventId: string) => void;
+  selected: ReadonlySet<string>;
+  onSelectEvent: (eventId: string) => void;
+  onToggle: (key: string) => void;
 }) {
   if (data.isEmpty) {
     return (
@@ -51,64 +66,50 @@ export function EntitlementsPanel({
       </p>
 
       {data.events.map((event) => {
-        const selected = event.eventId === selectedEventId;
-        const count =
-          event.boxes.reduce((n, b) => n + b.lines.length, 0) + event.costumes.length;
+        const chosen = event.eventId === selectedEventId;
+        const count = event.boxes.length + event.costumes.length;
 
         return (
           <Card
             key={event.eventId}
             padding="sm"
-            tone={selected ? "brand" : "plain"}
-            className={selected ? "border-brand" : ""}
+            tone={chosen ? "brand" : "plain"}
+            className={chosen ? "border-brand" : ""}
           >
-            {/* The whole card is the target — a 44px radio is not enough with
-                cold hands, and the contents are what somebody is aiming at. */}
             <button
               type="button"
-              onClick={() => onSelect(event.eventId)}
-              aria-pressed={selected}
+              onClick={() => onSelectEvent(event.eventId)}
+              aria-pressed={chosen}
               className="flex w-full items-start gap-3 text-left"
             >
-              <span
-                aria-hidden="true"
-                className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 text-xs font-bold ${
-                  selected
-                    ? "border-brand bg-brand text-white"
-                    : "border-line-strong bg-surface text-transparent"
-                }`}
-              >
-                ✓
-              </span>
+              <Tick on={chosen} round />
               <span className="min-w-0 flex-1">
-                <span className="block text-base font-semibold text-ink">
-                  {event.eventName}
-                </span>
+                <span className="block text-base font-semibold text-ink">{event.eventName}</span>
                 <span className="mt-0.5 block text-sm text-ink-soft">
-                  {count} item{count === 1 ? "" : "s"} · back by {event.date}
+                  {count} thing{count === 1 ? "" : "s"} · back by {event.date}
                 </span>
               </span>
             </button>
 
-            {selected && (
+            {chosen && (
               <div className="mt-3 space-y-2 border-t border-line pt-3">
+                <p className="text-sm text-ink-soft">Untick anything they are not taking now.</p>
+
                 {event.boxes.map((box) => (
-                  <div key={box.boxId}>
-                    <p className="text-base font-semibold text-ink">
-                      Box {box.label}
-                      {box.collectedAt && (
-                        <span className="ml-2 rounded-full bg-warn-soft px-2 py-0.5 text-xs font-medium text-warn">
-                          Already collected
-                        </span>
-                      )}
-                    </p>
-                    <p className="text-sm text-ink-soft">
-                      {box.groupName ? `${box.groupName} · ` : ""}
-                      {box.lines.length} prop{box.lines.length === 1 ? "" : "s"}
-                      {!box.isPacked && (
-                        <span className="font-medium text-warn"> · not packed yet</span>
-                      )}
-                    </p>
+                  <Row
+                    key={box.boxId}
+                    on={selected.has(boxKey(box.boxId))}
+                    disabled={Boolean(box.collectedAt)}
+                    onToggle={() => onToggle(boxKey(box.boxId))}
+                    title={`Box ${box.label}`}
+                    detail={
+                      box.collectedAt
+                        ? "Already collected"
+                        : `${box.groupName ? `${box.groupName} · ` : ""}${box.lines.length} prop${
+                            box.lines.length === 1 ? "" : "s"
+                          }${box.isPacked ? "" : " · not packed yet"}`
+                    }
+                  >
                     {box.lines.length > 0 && (
                       <details className="mt-1">
                         <summary className="cursor-pointer text-sm text-ink-faint">
@@ -118,9 +119,7 @@ export function EntitlementsPanel({
                           {box.lines.map((line) => (
                             <li key={line.itemId} className="flex justify-between gap-3">
                               <span className="text-ink">
-                                <span className="tabular font-mono text-ink-faint">
-                                  {line.code}
-                                </span>{" "}
+                                <span className="tabular font-mono text-ink-faint">{line.code}</span>{" "}
                                 {line.name}
                               </span>
                               <span className="tabular shrink-0 text-ink-soft">
@@ -131,27 +130,21 @@ export function EntitlementsPanel({
                         </ul>
                       </details>
                     )}
-                  </div>
+                  </Row>
                 ))}
 
                 {event.costumes.map((costume) => (
-                  <div key={costume.itemId}>
-                    <p className="font-medium text-ink">
-                      <span className="tabular font-mono text-brand">{costume.code}</span>{" "}
-                      {costume.name}
-                    </p>
-                    <p className="text-sm">
-                      {costume.bags.length > 0 ? (
-                        <span className="font-medium text-ink">
-                          {costume.bags.length === 1 ? "Bag " : "Bags "}
-                          {costume.bags.join(", ")}
-                        </span>
-                      ) : (
-                        <span className="text-warn">Not in a bag yet</span>
-                      )}
-                      <span className="text-ink-faint"> · {costume.available} available</span>
-                    </p>
-                  </div>
+                  <Row
+                    key={costume.itemId}
+                    on={selected.has(costumeKey(costume.itemId))}
+                    onToggle={() => onToggle(costumeKey(costume.itemId))}
+                    title={
+                      costume.bags.length > 0
+                        ? costume.bags.map((b) => `Bag ${b}`).join(" · ")
+                        : "Not in a bag yet"
+                    }
+                    detail={`${costume.code} ${costume.name} · ${costume.available} available`}
+                  />
                 ))}
               </div>
             )}
@@ -159,5 +152,71 @@ export function EntitlementsPanel({
         );
       })}
     </div>
+  );
+}
+
+/**
+ * One tickable thing. The whole row is the target — a bare checkbox is a poor
+ * aim with cold hands, and the label is what somebody is looking at anyway.
+ */
+function Row({
+  on,
+  disabled,
+  onToggle,
+  title,
+  detail,
+  children,
+}: {
+  on: boolean;
+  disabled?: boolean;
+  onToggle: () => void;
+  title: string;
+  detail: string;
+  children?: React.ReactNode;
+}) {
+  return (
+    <div
+      className={`rounded-control border p-3 ${
+        disabled
+          ? "border-line bg-surface-sunken"
+          : on
+            ? "border-brand/40 bg-surface"
+            : "border-line bg-surface"
+      }`}
+    >
+      <button
+        type="button"
+        onClick={onToggle}
+        disabled={disabled}
+        aria-pressed={on}
+        className="flex w-full items-start gap-3 text-left disabled:cursor-not-allowed"
+      >
+        <Tick on={on} />
+        <span className="min-w-0 flex-1">
+          <span
+            className={`block text-base font-semibold ${
+              disabled ? "text-ink-faint" : on ? "text-ink" : "text-ink-soft"
+            }`}
+          >
+            {title}
+          </span>
+          <span className="mt-0.5 block text-sm text-ink-soft">{detail}</span>
+        </span>
+      </button>
+      {children}
+    </div>
+  );
+}
+
+function Tick({ on, round }: { on: boolean; round?: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center border-2 text-xs font-bold ${
+        round ? "rounded-full" : "rounded"
+      } ${on ? "border-brand bg-brand text-white" : "border-line-strong bg-surface text-transparent"}`}
+    >
+      ✓
+    </span>
   );
 }

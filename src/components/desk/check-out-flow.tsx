@@ -9,7 +9,13 @@ import {
 } from "@/app/(app)/desk/check-out/actions";
 import type { BasketLine } from "@/components/desk/item-step";
 import { ItemStep } from "@/components/desk/item-step";
-import { EntitlementsPanel } from "@/components/desk/entitlements-panel";
+import { CollectionSummary } from "@/components/desk/collection-summary";
+import {
+  EntitlementsPanel,
+  boxKey,
+  costumeKey,
+  keysForEvent,
+} from "@/components/desk/entitlements-panel";
 import { PersonStep } from "@/components/desk/person-step";
 import { PickList } from "@/components/desk/pick-list";
 import { addDays } from "@/lib/dates";
@@ -37,6 +43,8 @@ export function CheckOutFlow({ today }: { today: string }) {
   const [due, setDue] = useState<Entitlements | null>(null);
   /** Which day they have come for. Nobody collects two events in one visit. */
   const [eventId, setEventId] = useState<string | null>(null);
+  /** Which boxes and costumes they are taking NOW — they may not take it all. */
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -60,6 +68,7 @@ export function CheckOutFlow({ today }: { today: string }) {
     setPickList(null);
     setDue(null);
     setEventId(null);
+    setSelected(new Set());
     setError(null);
     setRequestId(crypto.randomUUID());
   };
@@ -96,25 +105,28 @@ export function CheckOutFlow({ today }: { today: string }) {
     });
 
   /**
-   * Choosing the day IS the item selection for the common case: the basket
-   * becomes exactly that event's box contents and costume. Quantities are
-   * capped at what is actually on the shelf — a plan reserves nothing, so it
-   * can outrun stock, and prefilling a doomed quantity lights up a submit
-   * button that cannot succeed. The server re-checks under a lock regardless.
+   * The basket is derived from what is ticked, never edited in parallel with
+   * it. Two places holding the same decision is how they end up disagreeing.
+   *
+   * Quantities are capped at what is actually on the shelf: a plan reserves
+   * nothing, so it can outrun stock, and prefilling a doomed quantity lights up
+   * a submit button that cannot succeed. The server re-checks under a lock.
    */
-  function selectEvent(data: Entitlements, id: string) {
-    setEventId(id);
+  function rebuild(data: Entitlements, id: string, keys: ReadonlySet<string>) {
     const event = data.events.find((e) => e.eventId === id);
     if (!event) return;
 
     /**
-     * The event date IS the return date — everything is handed back at the end
-     * of the event day. Leaving the picker on "today" told the desk that a
-     * costume for the 5th was due back on the 23rd of August.
+     * Anything the volunteer added by hand survives a re-tick. Only the lines
+     * this event could have contributed are rebuilt — otherwise going back to
+     * untick a box would silently throw away the extra dupatta somebody asked
+     * for two screens ago.
      */
-    setReturnDate(event.date);
-
-    const lines: BasketLine[] = [];
+    const owned = new Set<string>([
+      ...event.boxes.flatMap((b) => b.lines.map((l) => l.itemId)),
+      ...event.costumes.map((c) => c.itemId),
+    ]);
+    const lines: BasketLine[] = basket.filter((line) => !owned.has(line.item.id));
     const push = (
       itemId: string,
       code: string,
@@ -143,15 +155,15 @@ export function CheckOutFlow({ today }: { today: string }) {
     };
 
     for (const box of event.boxes) {
-      if (box.collectedAt) continue; // a box is collected exactly once
+      if (box.collectedAt || !keys.has(boxKey(box.boxId))) continue;
       for (const line of box.lines) {
-        // A prop is found by its box, so carry the label with the line.
         push(line.itemId, line.code, line.name, line.plannedQty, line.available, [
           `Box ${box.label}`,
         ]);
       }
     }
     for (const costume of event.costumes) {
+      if (!keys.has(costumeKey(costume.itemId))) continue;
       push(
         costume.itemId,
         costume.code,
@@ -162,6 +174,25 @@ export function CheckOutFlow({ today }: { today: string }) {
       );
     }
     setBasket(lines);
+  }
+
+  /** Picking the day ticks everything in it — taking the lot is the norm. */
+  function selectEvent(data: Entitlements, id: string) {
+    const event = data.events.find((e) => e.eventId === id);
+    if (!event) return;
+    const keys = new Set(keysForEvent(event));
+    setEventId(id);
+    setSelected(keys);
+    setReturnDate(event.date);
+    rebuild(data, id, keys);
+  }
+
+  function toggle(data: Entitlements, id: string, key: string) {
+    const keys = new Set(selected);
+    if (keys.has(key)) keys.delete(key);
+    else keys.add(key);
+    setSelected(keys);
+    rebuild(data, id, keys);
   }
 
   const confirm = () =>
@@ -259,15 +290,27 @@ export function CheckOutFlow({ today }: { today: string }) {
             <EntitlementsPanel
               data={due}
               selectedEventId={eventId}
-              onSelect={(id) => selectEvent(due, id)}
+              selected={selected}
+              onSelectEvent={(id) => selectEvent(due, id)}
+              onToggle={(key) => eventId && toggle(due, eventId, key)}
             />
           )}
         </PersonStep>
       )}
 
 
+      {step === "items" && due && eventId && (
+        <div className="mb-4">
+          <CollectionSummary
+            event={due.events.find((e) => e.eventId === eventId)!}
+            selected={selected}
+          />
+        </div>
+      )}
+
       {step === "items" && (
         <ItemStep
+          personId={person?.id}
           basket={basket}
           onChange={setBasket}
           onNext={() => setStep("review")}

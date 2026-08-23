@@ -22,11 +22,13 @@ export interface BasketLine {
  * last one.
  */
 export function ItemStep({
+  personId,
   basket,
   onChange,
   onNext,
   onBack,
 }: {
+  personId?: string;
   basket: BasketLine[];
   onChange: (basket: BasketLine[]) => void;
   onNext: () => void;
@@ -40,7 +42,7 @@ export function ItemStep({
   useEffect(() => {
     const timer = setTimeout(() => {
       startTransition(async () => {
-        const result = await searchItemsAction(query);
+        const result = await searchItemsAction(query, personId);
         if (result.ok) {
           setItems(result.data);
           setError(null);
@@ -50,7 +52,7 @@ export function ItemStep({
       });
     }, 200);
     return () => clearTimeout(timer);
-  }, [query]);
+  }, [query, personId]);
 
   const inBasket = new Map(basket.map((line) => [line.item.id, line.qty]));
 
