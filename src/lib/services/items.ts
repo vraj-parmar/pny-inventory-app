@@ -66,10 +66,14 @@ export async function listItems(input: ListItemsInput = {}): Promise<ItemListEnt
   if (input.type && input.type !== "all") where.type = input.type;
   if (input.category) where.category = input.category;
 
+  /**
+   * Findable now means "in a container". Racks and rows are gone, so an item
+   * is locatable exactly when some box or bag holds it.
+   */
   if (input.located === "missing") {
-    where.OR = [{ rack: null }, { rowLetter: null }, { box: null }];
+    where.AND = [{ bagItems: { none: {} } }, { boxItems: { none: {} } }];
   } else if (input.located === "set") {
-    where.AND = [{ rack: { not: null } }, { rowLetter: { not: null } }, { box: { not: null } }];
+    where.OR = [{ bagItems: { some: {} } }, { boxItems: { some: {} } }];
   }
 
   const search = input.search?.trim();

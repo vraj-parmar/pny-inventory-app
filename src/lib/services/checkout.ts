@@ -86,6 +86,8 @@ export interface PickGroup {
 
 export interface PickList {
   transactionId: string;
+  /** When it was confirmed. An old one is an abandoned one. */
+  createdAt: Date;
   status: "AWAITING_HANDOVER" | "COMPLETED" | "CANCELLED";
   personSid: string;
   personName: string;
@@ -300,6 +302,29 @@ export async function confirmCheckout(
 }
 
 /** The pick-list: what to collect and where, in walking order (FR-19). */
+/**
+ * An unfinished check-out for this person, if there is one.
+ *
+ * A confirmed check-out commits stock and claims the box BEFORE the volunteer
+ * walks the tent (invariant 13) — otherwise a second desk promises the same
+ * units while the first is still at the rack. The cost of that is real: close
+ * the tab, drop the phone, or walk off mid-pick-list, and the collection sits
+ * in AWAITING_HANDOVER holding a box that nothing on any screen can release.
+ *
+ * So every SID lookup asks whether one is already open. Recovery beats
+ * prevention here, because a flat battery does not care how careful anybody was.
+ */
+export async function getOpenCheckoutFor(personId: string): Promise<PickList | null> {
+  await requireCapability("desk.checkout");
+
+  const open = await db.checkoutTransaction.findFirst({
+    where: { personId, status: "AWAITING_HANDOVER" },
+    orderBy: { createdAt: "asc" },
+    select: { id: true },
+  });
+  return open ? getPickList(open.id) : null;
+}
+
 export async function getPickList(transactionId: string): Promise<PickList | null> {
   const actor = await requireCapability("desk.checkout");
 
@@ -308,6 +333,7 @@ export async function getPickList(transactionId: string): Promise<PickList | nul
     select: {
       id: true,
       status: true,
+      createdAt: true,
       personId: true,
       eventId: true,
       person: { select: { sid: true, firstName: true, surname: true, gender: true } },
@@ -388,6 +414,7 @@ export async function getPickList(transactionId: string): Promise<PickList | nul
 
   return {
     transactionId: transaction.id,
+    createdAt: transaction.createdAt,
     status: transaction.status,
     groups,
     personSid: transaction.person.sid,

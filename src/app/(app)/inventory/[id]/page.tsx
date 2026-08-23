@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { LocationLabel } from "@/components/location-label";
+import { PlaceLabel } from "@/components/place-label";
+import { placesForItems } from "@/lib/services/entitlements";
 import { StockStatusChip } from "@/components/status-chip";
 import { hasCapability } from "@/lib/capabilities";
 import { getItem } from "@/lib/services/items";
@@ -19,6 +20,9 @@ export default async function ItemDetailPage({
   const item = await getItem(id);
 
   if (!item) notFound();
+
+  // Where it physically is. Racks and rows are gone; a container is the answer.
+  const places = (await placesForItems([item.id])).get(item.id) ?? { boxes: [], bags: [] };
 
   const canManage = hasCapability(user, "item.manage");
   const q = item.quantities;
@@ -82,7 +86,7 @@ export default async function ItemDetailPage({
           Location
         </h2>
         <p className="mt-2">
-          <LocationLabel parts={item} className="text-base" />
+          <PlaceLabel boxes={places.boxes} bags={places.bags} className="text-base" />
         </p>
         {canManage && (
           <Link

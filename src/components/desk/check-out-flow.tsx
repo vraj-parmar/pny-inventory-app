@@ -6,6 +6,7 @@ import {
   confirmCheckoutAction,
   lookupEntitlementsAction,
   lookupSidAction,
+  openCheckoutAction,
 } from "@/app/(app)/desk/check-out/actions";
 import type { BasketLine } from "@/components/desk/item-step";
 import { ItemStep } from "@/components/desk/item-step";
@@ -83,6 +84,18 @@ export function CheckOutFlow({ today }: { today: string }) {
         return;
       }
       setPerson(result.data);
+
+      /**
+       * An unfinished check-out for this person takes priority over everything
+       * else. It is already holding their box, so starting a second one would
+       * offer them nothing and leave the first stuck. Drop straight into it.
+       */
+      const open = await openCheckoutAction(result.data.id);
+      if (open.ok && open.data) {
+        setPickList(open.data);
+        setStep("person");
+        return;
+      }
 
       /**
        * What this person is due, fetched on the ordinary path. There is no

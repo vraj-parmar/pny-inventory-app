@@ -36,6 +36,24 @@ export function PickList({
   const [reason, setReason] = useState("");
   const [pending, startTransition] = useTransition();
 
+  /**
+   * Warn before the tab closes.
+   *
+   * By this point the stock is committed and the box is claimed, so walking
+   * away does not undo anything — it leaves a collection nobody is holding.
+   * The browser only allows this on a real close or reload, which is exactly
+   * the accident worth catching; an in-app navigation still needs the SID
+   * lookup to find it again, and it does.
+   */
+  useEffect(() => {
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, []);
+
   useEffect(() => {
     try {
       const stored = window.localStorage.getItem(tickKey(pickList.transactionId));
@@ -100,6 +118,8 @@ export function PickList({
    * Ticking is therefore per GROUP, not per line — which also means the count
    * in the header matches the number of things the volunteer physically carries.
    */
+  // Anything more than a few minutes old was abandoned, not just started.
+  const resumed = Date.now() - new Date(pickList.createdAt).getTime() > 5 * 60_000;
   const groupKey = (group: { boxId: string | null }) => group.boxId ?? "loose";
   const stops = pickList.groups;
   const allTicked = stops.every((group) => ticked.has(groupKey(group)));
@@ -111,6 +131,14 @@ export function PickList({
         <p className="text-xs font-semibold uppercase tracking-wide text-brand">
           Fetch these from storage
         </p>
+        {/* Picked up again rather than started now. Saying so stops a volunteer
+            wondering why a list appeared for somebody they just looked up. */}
+        {resumed && (
+          <p className="mt-1 rounded-control bg-warn-soft px-3 py-2 text-sm font-medium text-warn">
+            Still open from earlier — this collection was never finished. Carry
+            on, or cancel it at the bottom to put everything back.
+          </p>
+        )}
         <h2 className="mt-0.5 text-xl font-semibold text-ink">
           {pickList.personName}
         </h2>

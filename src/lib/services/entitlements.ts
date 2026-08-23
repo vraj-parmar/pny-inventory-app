@@ -283,3 +283,45 @@ export async function bagsForItems(itemIds: readonly string[]): Promise<Map<stri
   for (const [, labels] of out) labels.sort();
   return out;
 }
+
+/**
+ * Every box and bag holding each item, with no person in the picture.
+ *
+ * The catalogue view of "where is it". `whereToFind` answers for ONE person
+ * mid-collection and narrows boxes to theirs; this answers for somebody looking
+ * an item up cold, who wants every place it currently sits. Replaces the rack
+ * and row columns, which no longer describe anywhere.
+ */
+export async function placesForItems(
+  itemIds: readonly string[],
+): Promise<Map<string, WhereToFind>> {
+  const ids = [...new Set(itemIds)];
+  if (ids.length === 0) return new Map();
+
+  const [boxRows, bagRows] = await Promise.all([
+    db.boxItem.findMany({
+      where: { itemId: { in: ids } },
+      select: { itemId: true, box: { select: { label: true } } },
+    }),
+    db.bagItem.findMany({
+      where: { itemId: { in: ids } },
+      select: { itemId: true, bag: { select: { label: true } } },
+    }),
+  ]);
+
+  const out = new Map<string, WhereToFind>();
+  const at = (id: string) => {
+    const existing = out.get(id);
+    if (existing) return existing;
+    const fresh: WhereToFind = { boxes: [], bags: [] };
+    out.set(id, fresh);
+    return fresh;
+  };
+  for (const row of boxRows) at(row.itemId).boxes.push(row.box.label);
+  for (const row of bagRows) at(row.itemId).bags.push(row.bag.label);
+  for (const value of out.values()) {
+    value.boxes.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    value.bags.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  }
+  return out;
+}

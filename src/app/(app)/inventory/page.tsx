@@ -1,6 +1,7 @@
 import Link from "next/link";
 
-import { LocationLabel } from "@/components/location-label";
+import { PlaceLabel } from "@/components/place-label";
+import { placesForItems } from "@/lib/services/entitlements";
 import { EmptyState } from "@/components/states";
 import { StockStatusChip } from "@/components/status-chip";
 import type { ItemType } from "@/generated/prisma/client";
@@ -42,9 +43,9 @@ export default async function InventoryPage({
   const located = (["missing", "set"].includes(params.located ?? "")
     ? params.located
     : "all") as LocationFilter;
-  const sort = (["name", "code", "location"].includes(params.sort ?? "")
+  const sort = (["name", "code"].includes(params.sort ?? "")
     ? params.sort
-    : "name") as "name" | "code" | "location";
+    : "name") as "name" | "code";
 
   const [items, categories] = await Promise.all([
     listItems({
@@ -56,6 +57,9 @@ export default async function InventoryPage({
     }),
     listCategories(),
   ]);
+
+  // Where each one physically is, now that racks and rows are gone.
+  const places = await placesForItems(items.map((item) => item.id));
 
   const canManage = hasCapability(user, "item.manage");
   const filtersActive =
@@ -109,16 +113,16 @@ export default async function InventoryPage({
             ))}
           </Select>
 
-          <Select name="located" label="Location" defaultValue={located}>
-            <option value="all">Any location</option>
-            <option value="missing">Location not set</option>
-            <option value="set">Located</option>
+          <Select name="located" label="Where" defaultValue={located}>
+            <option value="all">Anywhere</option>
+            <option value="missing">Not in a box or bag</option>
+            <option value="set">In a box or bag</option>
           </Select>
 
           <Select name="sort" label="Sort" defaultValue={sort}>
             <option value="name">By name</option>
             <option value="code">By code</option>
-            <option value="location">Walking order</option>
+
           </Select>
 
           <button
@@ -167,8 +171,9 @@ export default async function InventoryPage({
                     <StockStatusChip status={item.status} />
                   </div>
                   <p className="mt-1 truncate font-medium text-ink">{item.name}</p>
-                  <LocationLabel
-                    parts={item}
+                  <PlaceLabel
+                    boxes={places.get(item.id)?.boxes ?? []}
+                    bags={places.get(item.id)?.bags ?? []}
                     className="mt-0.5 block"
                   />
                 </div>

@@ -15,7 +15,7 @@ import {
   confirmCheckout,
 } from "@/lib/services/checkout";
 import type { PickList } from "@/lib/services/checkout";
-import { getPickList } from "@/lib/services/checkout";
+import { getOpenCheckoutFor, getPickList } from "@/lib/services/checkout";
 import { listItems } from "@/lib/services/items";
 import type { PersonSummary } from "@/lib/services/people";
 import { lookupBySid, revealPhone, setPhone } from "@/lib/services/people";
@@ -142,6 +142,17 @@ export async function confirmCheckoutAction(input: {
     revalidatePath("/");
     return pickList;
   });
+}
+
+/**
+ * Is there already an unfinished check-out for this person?
+ *
+ * Asked on every lookup. A confirmed check-out holds its box from the moment it
+ * is confirmed, so one abandoned halfway is invisible damage — the box is gone
+ * from the desk and no screen admits it exists.
+ */
+export async function openCheckoutAction(personId: string): Promise<Result<PickList | null>> {
+  return run(() => getOpenCheckoutFor(personId));
 }
 
 export async function completeCheckoutAction(

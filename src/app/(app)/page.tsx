@@ -34,7 +34,7 @@ export default async function DashboardPage() {
    * The capability checks stay inside the array: `hasCapability` is pure and
    * synchronous, so a tile the user cannot see still costs nothing.
    */
-  const [items, unlocatedItems, people, users, auditEntries, backup, criticalMismatches] =
+  const [items, unplacedItems, people, users, auditEntries, backup, criticalMismatches] =
     await Promise.all([
       db.item.count({ where: { isActive: true } }),
       // Stock that exists but cannot be found — it would appear on a pick-list
@@ -78,10 +78,10 @@ export default async function DashboardPage() {
           href="/inventory"
         />
         <StatTile
-          label="No location set"
-          value={unlocatedItems}
-          hint={unlocatedItems > 0 ? "Cannot be found in the tent" : "All located"}
-          tone={unlocatedItems > 0 ? "warn" : "ok"}
+          label="Not in a box or bag"
+          value={unplacedItems}
+          hint={unplacedItems > 0 ? "Cannot be found in the tent" : "All findable"}
+          tone={unplacedItems > 0 ? "warn" : "ok"}
           href="/inventory?located=missing"
         />
         <StatTile label="People in directory" value={people} href="/admin/people" />
