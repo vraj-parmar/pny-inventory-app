@@ -1,0 +1,567 @@
+"use client";
+
+import { useEffect, useState, useTransition } from "react";
+import { useFormStatus } from "react-dom";
+import { useActionState } from "react";
+
+import type { FormState } from "@/app/(app)/access/actions";
+import {
+  createUserAction,
+  lookupPersonAction,
+  setActiveAction,
+  setAuditorAction,
+  updateAccessAction,
+} from "@/app/(app)/access/actions";
+import { Button } from "@/components/ui/button";
+import { Notice, cardVariants } from "@/components/ui/card";
+import { Field } from "@/components/ui/field";
+import { Input, Select } from "@/components/ui/input";
+import type { GenderScope, Role } from "@/generated/prisma/client";
+import { ROLE_DETAIL, ROLE_LABELS, SCOPE_LABELS, SCOPE_SHORT } from "@/lib/role-labels";
+import type { UserRow } from "@/lib/services/users";
+
+/**
+ * Volunteer administration (docs/12-access-control.md).
+ *
+ * Every restriction shown here is enforced again in the service. What this
+ * layer adds is EXPLANATION: a locked control says why it is locked, because
+ * "why can't I change this?" at 9am in a tent is a support call.
+ */
+
+const IDLE: FormState = { ok: true };
+
+export function UserAdmin({
+  users,
+  roles,
+  scopes,
+  canGrantAuditor,
+  actorRole,
+}: {
+  users: UserRow[];
+  roles: Role[];
+  scopes: GenderScope[];
+  canGrantAuditor: boolean;
+  actorRole: Role;
+}) {
+  const [adding, setAdding] = useState(false);
+
+  const active = users.filter((user) => user.isActive);
+  const inactive = users.filter((user) => !user.isActive);
+
+  return (
+    <div className="space-y-6">
+      {adding ? (
+        <AddUser
+          roles={roles}
+          scopes={scopes}
+          onDone={() => setAdding(false)}
+        />
+      ) : (
+        <Button block onClick={() => setAdding(true)}>
+          Add a volunteer
+        </Button>
+      )}
+
+      <section>
+        <h2 className="mb-2 text-sm font-semibold text-ink">
+          Active ({active.length})
+        </h2>
+        <ul className="space-y-2">
+          {active.map((user) => (
+            <UserCard
+              key={user.id}
+              user={user}
+              roles={roles}
+              scopes={scopes}
+              canGrantAuditor={canGrantAuditor}
+              actorRole={actorRole}
+            />
+          ))}
+        </ul>
+      </section>
+
+      {inactive.length > 0 && (
+        <section>
+          <h2 className="mb-2 text-sm font-semibold text-ink">
+            Deactivated ({inactive.length})
+          </h2>
+          <p className="mb-2 text-sm text-ink-soft">
+            They cannot sign in. Their records stay exactly as they were — the
+            transactions they handled still name them.
+          </p>
+          <ul className="space-y-2">
+            {inactive.map((user) => (
+              <UserCard
+                key={user.id}
+                user={user}
+                roles={roles}
+                scopes={scopes}
+                canGrantAuditor={canGrantAuditor}
+                actorRole={actorRole}
+              />
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Why an assignment is impossible, or null.
+ *
+ * Mirrors the service rather than replacing it. Nothing blocks an assignment
+ * today — the one rule that did was transit's, and transit is gone. Kept as the
+ * seam the service can push a reason through.
+ */
+function blockerFor(_role: Role, _scopes: GenderScope[]): string | null {
+  return null;
+}
+
+function AddUser({
+  roles,
+  scopes,
+  onDone,
+}: {
+  roles: Role[];
+  scopes: GenderScope[];
+  onDone: () => void;
+}) {
+  const [state, formAction] = useActionState(createUserAction, IDLE);
+  const [role, setRole] = useState<Role>(roles.includes("VOLUNTEER") ? "VOLUNTEER" : (roles[0] ?? "VOLUNTEER"));
+  const [scope, setScope] = useState<GenderScope>(scopes[0] ?? "BOTH");
+  const [name, setName] = useState("");
+  const [sid, setSid] = useState("");
+  const [lookup, setLookup] = useState<"idle" | "missing" | "found">("idle");
+  const [isLooking, startLookup] = useTransition();
+
+  const blocker = blockerFor(role, scopes);
+
+  // Collapse once the volunteer exists, so the list below is what you look at.
+  useEffect(() => {
+    if (state.ok && state.message) onDone();
+  }, [state, onDone]);
+
+  function chooseRole(next: Role) {
+    setRole(next);
+  }
+
+  function prefillFromSid(value: string) {
+    const trimmed = value.trim();
+    if (trimmed === "") {
+      setLookup("idle");
+      return;
+    }
+    startLookup(async () => {
+      const person = await lookupPersonAction(trimmed);
+      if (person) {
+        setLookup("found");
+        if (name.trim() === "") setName(person.name);
+      } else {
+        setLookup("missing");
+      }
+    });
+  }
+
+  return (
+    <form action={formAction} className={cardVariants({ tone: "plain", padding: "md" })}>
+      <h2 className="text-base font-semibold text-ink">Add a volunteer</h2>
+      <p className="mt-1 text-sm text-ink-soft">
+        They sign in with Google using this exact address. Nothing is emailed —
+        tell them yourself.
+      </p>
+
+      {state.message && !state.ok && (
+        <Notice className="mt-4">{state.message}</Notice>
+      )}
+
+      <div className="mt-4 space-y-4">
+        <Field label="Google email address" error={state.fields?.["email"]}>
+          <Input
+            name="email"
+            type="email"
+            required
+            autoComplete="off"
+            inputMode="email"
+            placeholder="name@gmail.com"
+          />
+        </Field>
+
+        <Field
+          label="SID"
+          optional
+          hint="Only to fill in their name and record who this is. Not required to sign in."
+          error={state.fields?.["sid"]}
+        >
+          <Input
+            name="sid"
+            value={sid}
+            onChange={(event) => {
+              setSid(event.target.value);
+              setLookup("idle");
+            }}
+            onBlur={(event) => prefillFromSid(event.target.value)}
+            inputMode="numeric"
+            maxLength={20}
+          />
+          {isLooking && (
+            <span className="mt-1 block text-sm text-ink-soft">Looking up…</span>
+          )}
+          {!isLooking && lookup === "missing" && (
+            <span className="mt-1 block text-sm text-ink-soft">
+              No one in the directory has that SID. You can still add them — type
+              the name yourself.
+            </span>
+          )}
+        </Field>
+
+        <Field label="Name" error={state.fields?.["name"]} optional>
+          <Input
+            name="name"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            maxLength={120}
+          />
+        </Field>
+
+        <AccessFields
+          roles={roles}
+          scopes={scopes}
+          role={role}
+          scope={scope}
+          onRole={chooseRole}
+          onScope={setScope}
+          blocker={blocker}
+        />
+      </div>
+
+      <div className="mt-5 flex gap-3">
+        <Submit label="Add volunteer" blocked={blocker !== null} />
+        <Button variant="outline" onClick={onDone}>
+          Cancel
+        </Button>
+      </div>
+
+      <p className="mt-3 text-sm text-ink-faint">
+        Audit access is never granted here — it is a separate decision, and only
+        the owner can make it.
+      </p>
+    </form>
+  );
+}
+
+function UserCard({
+  user,
+  roles,
+  scopes,
+  canGrantAuditor,
+  actorRole,
+}: {
+  user: UserRow;
+  roles: Role[];
+  scopes: GenderScope[];
+  canGrantAuditor: boolean;
+  actorRole: Role;
+}) {
+  const [editing, setEditing] = useState(false);
+
+  // Both of these are re-checked in the service; here they decide what is even
+  // offered, and — more usefully — what the explanation says.
+  const isElevated = user.role === "OWNER" || user.role === "ADMIN";
+  const locked = user.isSelf
+    ? "This is you. Nobody edits their own access — ask another owner."
+    : isElevated && actorRole !== "OWNER"
+      ? "Only an owner can change an owner or admin."
+      : null;
+
+  return (
+    <li className="rounded-card border border-line bg-surface p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="truncate font-medium text-ink">
+            {user.name ?? user.email}
+            {user.isSelf && (
+              <span className="ml-2 text-sm font-normal text-ink-faint">you</span>
+            )}
+          </p>
+          {user.name && (
+            <p className="truncate text-sm text-ink-soft">{user.email}</p>
+          )}
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            <Chip>{ROLE_LABELS[user.role]}</Chip>
+            <Chip>{SCOPE_SHORT[user.genderScope]}</Chip>
+            {user.isAuditor && <Chip tone="warn">Auditor</Chip>}
+            {!user.isActive && <Chip tone="danger">Deactivated</Chip>}
+          </div>
+        </div>
+
+        {!locked && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setEditing((open) => !open)}
+            aria-expanded={editing}
+            className="shrink-0 px-3.5"
+          >
+            {editing ? "Close" : "Manage"}
+          </Button>
+        )}
+      </div>
+
+      {locked && <p className="mt-3 text-sm text-ink-faint">{locked}</p>}
+
+      {editing && !locked && (
+        <div className="mt-4 space-y-4 border-t border-line pt-4">
+          <EditAccess user={user} roles={roles} scopes={scopes} />
+
+          {canGrantAuditor && <AuditorToggle user={user} />}
+
+          <ActiveToggle user={user} />
+        </div>
+      )}
+    </li>
+  );
+}
+
+function EditAccess({
+  user,
+  roles,
+  scopes,
+}: {
+  user: UserRow;
+  roles: Role[];
+  scopes: GenderScope[];
+}) {
+  const [state, formAction] = useActionState(updateAccessAction, IDLE);
+  const [role, setRole] = useState<Role>(user.role);
+  const [scope, setScope] = useState<GenderScope>(user.genderScope);
+
+  const blocker = blockerFor(role, scopes);
+  const unchanged = role === user.role && scope === user.genderScope;
+
+  function chooseRole(next: Role) {
+    setRole(next);
+  }
+
+  return (
+    <form action={formAction} className="space-y-4">
+      <input type="hidden" name="userId" value={user.id} />
+
+      <Banner state={state} />
+
+      <AccessFields
+        roles={roles}
+        scopes={scopes}
+        role={role}
+        scope={scope}
+        onRole={chooseRole}
+        onScope={setScope}
+        blocker={blocker}
+      />
+
+      <Submit
+        label={unchanged ? "No changes" : "Save access"}
+        blocked={blocker !== null || unchanged}
+      />
+    </form>
+  );
+}
+
+function AuditorToggle({ user }: { user: UserRow }) {
+  const [state, formAction] = useActionState(setAuditorAction, IDLE);
+  const next = !user.isAuditor;
+
+  return (
+    <form action={formAction} className="border-t border-line pt-4">
+      <input type="hidden" name="userId" value={user.id} />
+      <input type="hidden" name="isAuditor" value={String(next)} />
+
+      <p className="text-sm font-medium text-ink">Audit access</p>
+      <p className="mt-1 text-sm text-ink-soft">
+        {user.isAuditor
+          ? "They can read the audit log, including every phone number reveal."
+          : "The audit log records who looked up whose contact details. Grant this only if they need to review it."}
+      </p>
+
+      <Banner state={state} />
+
+      <SecondaryButton
+        label={user.isAuditor ? "Revoke audit access" : "Grant audit access"}
+      />
+    </form>
+  );
+}
+
+function ActiveToggle({ user }: { user: UserRow }) {
+  const [state, formAction] = useActionState(setActiveAction, IDLE);
+  const [confirming, setConfirming] = useState(false);
+  const next = !user.isActive;
+
+  if (user.isActive && !confirming) {
+    return (
+      <div className="border-t border-line pt-4">
+        <Button variant="outlineDanger" size="sm" onClick={() => setConfirming(true)}>
+          Deactivate
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <form action={formAction} className="border-t border-line pt-4">
+      <input type="hidden" name="userId" value={user.id} />
+      <input type="hidden" name="isActive" value={String(next)} />
+
+      <Banner state={state} />
+
+      {user.isActive ? (
+        <>
+          <p className="text-sm text-ink">
+            Deactivate {user.name ?? user.email}? They are signed out on their
+            next request and cannot sign back in.
+          </p>
+          <p className="mt-1 text-sm text-ink-soft">
+            Everything they recorded stays. This can be undone.
+          </p>
+          <div className="mt-3 flex gap-3">
+            <DangerButton label="Yes, deactivate" />
+            <Button variant="outline" size="sm" onClick={() => setConfirming(false)}>
+              Cancel
+            </Button>
+          </div>
+        </>
+      ) : (
+        <SecondaryButton label="Reactivate" />
+      )}
+    </form>
+  );
+}
+
+function AccessFields({
+  roles,
+  scopes,
+  role,
+  scope,
+  onRole,
+  onScope,
+  blocker,
+}: {
+  roles: Role[];
+  scopes: GenderScope[];
+  role: Role;
+  scope: GenderScope;
+  onRole: (role: Role) => void;
+  onScope: (scope: GenderScope) => void;
+  blocker: string | null;
+}) {
+  return (
+    <>
+      <Field label="Role">
+        <Select
+          name="role"
+          value={role}
+          onChange={(event) => onRole(event.target.value as Role)}
+        >
+          {roles.map((value) => (
+            <option key={value} value={value}>
+              {ROLE_LABELS[value]}
+            </option>
+          ))}
+        </Select>
+        <span className="mt-1.5 block text-sm text-ink-soft">
+          {ROLE_DETAIL[role]}
+        </span>
+      </Field>
+
+      <Field label="Whose records they can see">
+        <Select
+          name="genderScope"
+          value={scope}
+          onChange={(event) => onScope(event.target.value as GenderScope)}
+        >
+          {scopes.map((value) => (
+            <option key={value} value={value}>
+              {SCOPE_LABELS[value]}
+            </option>
+          ))}
+        </Select>
+      </Field>
+
+      {blocker && (
+        <Notice>{blocker}</Notice>
+      )}
+    </>
+  );
+}
+
+/** Shows the result of a row-level action, success or failure. */
+function Banner({ state }: { state: FormState }) {
+  if (!state.message) return null;
+
+  return (
+    <p
+      role={state.ok ? "status" : "alert"}
+      className={`my-3 rounded-control p-3 text-sm ${
+        state.ok
+          ? "border border-ok/30 bg-ok-soft text-ok"
+          : "border border-danger/30 bg-danger-soft text-danger"
+      }`}
+    >
+      {state.message}
+    </p>
+  );
+}
+
+/**
+ * A visible blocking error must not leave the primary action clickable
+ * (docs/invariants.md). Disabling is the whole point of the `blocked` prop.
+ */
+function Submit({ label, blocked }: { label: string; blocked: boolean }) {
+  const { pending } = useFormStatus();
+  return (
+    <Button type="submit" disabled={pending || blocked} className="flex-1">
+      {pending ? "Saving…" : label}
+    </Button>
+  );
+}
+
+function SecondaryButton({ label }: { label: string }) {
+  const { pending } = useFormStatus();
+  return (
+    <Button type="submit" variant="secondary" size="sm" disabled={pending} className="mt-3">
+      {pending ? "Saving…" : label}
+    </Button>
+  );
+}
+
+function DangerButton({ label }: { label: string }) {
+  const { pending } = useFormStatus();
+  return (
+    <Button type="submit" variant="danger" size="sm" disabled={pending}>
+      {pending ? "Saving…" : label}
+    </Button>
+  );
+}
+
+function Chip({
+  children,
+  tone = "neutral",
+}: {
+  children: React.ReactNode;
+  tone?: "neutral" | "warn" | "danger";
+}) {
+  const tones = {
+    neutral: "border-line bg-surface-sunken text-ink-soft",
+    warn: "border-warn/30 bg-warn-soft text-warn",
+    danger: "border-danger/30 bg-danger-soft text-danger",
+  } as const;
+
+  return (
+    <span
+      className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${tones[tone]}`}
+    >
+      {children}
+    </span>
+  );
+}
+
