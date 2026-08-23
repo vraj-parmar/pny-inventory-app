@@ -45,6 +45,8 @@ interface BasketLine {
   bags: string[];
   /** True when a volunteer typed it in rather than it coming from an event. */
   extra: boolean;
+  /** Ceiling for the stepper. Only meaningful for hand-added lines. */
+  available: number;
 }
 
 const boxKey = (id: string) => `box:${id}`;
@@ -93,6 +95,7 @@ export function CollectFlow({ initial, today }: { initial: PersonDesk; today: st
           boxLabel: box.label,
           bags: [],
           extra: false,
+          available: line.available,
         });
       }
     }
@@ -108,6 +111,7 @@ export function CollectFlow({ initial, today }: { initial: PersonDesk; today: st
         boxLabel: null,
         bags: costume.bags,
         extra: false,
+        available: costume.available,
       });
     }
     return [...lines, ...extras];
@@ -231,9 +235,22 @@ export function CollectFlow({ initial, today }: { initial: PersonDesk; today: st
         onAdd={(line) => {
           setError(null);
           setExtras((current) =>
-            current.some((l) => l.itemId === line.itemId) ? current : [...current, line],
+            // Adding the same thing twice bumps the count rather than making a
+            // second row somebody has to notice and reconcile.
+            current.some((l) => l.itemId === line.itemId)
+              ? current.map((l) =>
+                  l.itemId === line.itemId
+                    ? { ...l, qty: Math.min(l.qty + 1, l.available) }
+                    : l,
+                )
+              : [...current, line],
           );
         }}
+        onQty={(itemId, qty) =>
+          setExtras((current) =>
+            current.map((l) => (l.itemId === itemId ? { ...l, qty } : l)),
+          )
+        }
         onRemove={(itemId) => setExtras((current) => current.filter((l) => l.itemId !== itemId))}
       />
 
@@ -366,10 +383,12 @@ function EventCard({
 function Extras({
   lines,
   onAdd,
+  onQty,
   onRemove,
 }: {
   lines: BasketLine[];
   onAdd: (line: BasketLine) => void;
+  onQty: (itemId: string, qty: number) => void;
   onRemove: (itemId: string) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -394,13 +413,25 @@ function Extras({
               key={line.itemId}
               className="flex items-center justify-between gap-3 rounded-control border border-line bg-surface px-3 py-2"
             >
-              <span className="min-w-0">
+              <span className="min-w-0 flex-1">
                 <span className="tabular font-mono text-sm font-semibold text-brand">
                   {line.code}
                 </span>{" "}
                 <span className="text-sm text-ink">{line.name}</span>
-                <PlaceLabel boxes={[]} bags={line.bags} className="block" />
+                <PlaceLabel
+                  boxes={[]}
+                  bags={line.bags}
+                  warnWhenNowhere={false}
+                  className="block"
+                />
               </span>
+
+              <Stepper
+                value={line.qty}
+                max={line.available}
+                onChange={(qty) => onQty(line.itemId, qty)}
+              />
+
               <button
                 type="button"
                 onClick={() => onRemove(line.itemId)}
@@ -449,6 +480,7 @@ function Extras({
                       boxLabel: null,
                       bags: item.bags,
                       extra: true,
+                      available: item.available,
                     })
                   }
                   className="flex w-full items-center justify-between gap-3 rounded-control px-2 py-2 text-left disabled:opacity-50"
@@ -458,7 +490,12 @@ function Extras({
                       {item.code}
                     </span>{" "}
                     <span className="text-sm text-ink">{item.name}</span>
-                    <PlaceLabel boxes={[]} bags={item.bags} className="block" />
+                    <PlaceLabel
+                      boxes={[]}
+                      bags={item.bags}
+                      warnWhenNowhere={false}
+                      className="block"
+                    />
                   </span>
                   <span className="tabular shrink-0 text-sm text-ink-soft">
                     {item.available} left
@@ -473,6 +510,49 @@ function Extras({
         </Card>
       )}
     </section>
+  );
+}
+
+/**
+ * How many of an extra.
+ *
+ * Plus and minus rather than a text field: somebody wants three garlands, not
+ * to open a keypad and type. Capped at what is on the shelf, because a plan
+ * reserves nothing and a quantity that cannot succeed should not be reachable.
+ */
+function Stepper({
+  value,
+  max,
+  onChange,
+}: {
+  value: number;
+  max: number;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <span className="flex shrink-0 items-center gap-1">
+      <button
+        type="button"
+        onClick={() => onChange(Math.max(1, value - 1))}
+        disabled={value <= 1}
+        aria-label="One fewer"
+        className="flex h-11 w-11 items-center justify-center rounded-control border border-line text-lg font-semibold text-ink disabled:opacity-40"
+      >
+        −
+      </button>
+      <span className="tabular w-8 text-center text-base font-semibold text-ink" aria-live="polite">
+        {value}
+      </span>
+      <button
+        type="button"
+        onClick={() => onChange(Math.min(max, value + 1))}
+        disabled={value >= max}
+        aria-label="One more"
+        className="flex h-11 w-11 items-center justify-center rounded-control border border-line text-lg font-semibold text-ink disabled:opacity-40"
+      >
+        +
+      </button>
+    </span>
   );
 }
 

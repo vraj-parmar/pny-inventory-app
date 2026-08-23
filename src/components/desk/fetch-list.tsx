@@ -26,6 +26,12 @@ import type { FetchList } from "@/lib/services/collect";
  *
  * Tick state is per-viewer in localStorage keyed by collection, so a locked
  * phone mid-walk does not lose progress. The LIST always comes from the server.
+ *
+ * NOT A MODAL. It was a fixed full-screen overlay, which fought the app shell
+ * for the viewport and left the nav showing through a page-height gap. It is a
+ * step in a flow, not something layered over one — so it lays out like every
+ * other screen, and the action bar sticks to the bottom rather than the page
+ * being pinned to it.
  */
 
 const tickKey = (id: string) => `pny.fetch.${id}`;
@@ -122,8 +128,8 @@ export function FetchListView({
   const allTicked = stops.every((group) => ticked.has(keyOf(group)));
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-canvas">
-      <header className="border-b border-line bg-surface px-4 py-4">
+    <div>
+      <header className="rounded-card border border-line bg-surface p-4">
         <p className="text-xs font-semibold uppercase tracking-wide text-brand">
           Fetch these from storage
         </p>
@@ -145,7 +151,7 @@ export function FetchListView({
         )}
       </header>
 
-      <ol className="flex-1 space-y-2 overflow-y-auto p-4">
+      <ol className="mt-4 space-y-2">
         {stops.map((group, index) => {
           const key = keyOf(group);
           const done = ticked.has(key);
@@ -203,7 +209,9 @@ export function FetchListView({
         })}
       </ol>
 
-      <footer className="space-y-3 border-t border-line bg-surface p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+      {/* Sticky, not fixed: it stays in reach while the list scrolls without
+          taking the viewport away from the list. */}
+      <footer className="sticky bottom-0 mt-4 space-y-3 rounded-card border border-line bg-surface p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-lg">
         {error && (
           <p role="alert" className="text-sm font-medium text-danger">
             {error}

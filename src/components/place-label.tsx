@@ -20,14 +20,25 @@ export function PlaceLabel({
   bags,
   className = "",
   tone = "normal",
+  warnWhenNowhere = true,
 }: {
   boxes: readonly string[];
   bags: readonly string[];
   className?: string;
-  /** "loud" where finding it IS the instruction — pick-lists, drop-off lists. */
+  /** "loud" where finding it IS the instruction — fetch lists, shelving lists. */
   tone?: "normal" | "loud";
+  /**
+   * Off where being in no container is unremarkable.
+   *
+   * On a fetch list an unplaceable item is a real problem and must shout. In a
+   * catalogue search it is just a fact about most props — shouting it on every
+   * row turns the whole list orange and teaches people to ignore the colour
+   * that is supposed to mean "you cannot find this".
+   */
+  warnWhenNowhere?: boolean;
 }) {
   if (boxes.length === 0 && bags.length === 0) {
+    if (!warnWhenNowhere) return null;
     return (
       <span className={`text-sm font-medium text-warn ${className}`}>Not in a box or bag</span>
     );

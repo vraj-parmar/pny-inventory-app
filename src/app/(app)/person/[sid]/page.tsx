@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { PlaceLabel } from "@/components/place-label";
 import { Card } from "@/components/ui/card";
 import { getPersonDesk } from "@/lib/services/desk";
 
@@ -89,11 +88,17 @@ export default async function PersonPage({ params }: { params: Promise<{ sid: st
                       </p>
                     </li>
                   ))}
+                  {/* Led by the ITEM, not the place. Leading with the place
+                      meant a costume in no bag announced itself as "Not in a box
+                      or bag" where its name should have been. */}
                   {event.costumes.map((costume) => (
                     <li key={costume.allocationId}>
-                      <PlaceLabel boxes={[]} bags={costume.bags} tone="loud" className="block" />
+                      <p className="text-base font-semibold text-ink">{costume.name}</p>
                       <p className="text-sm text-ink-soft">
-                        <span className="tabular font-mono">{costume.code}</span> {costume.name}
+                        <span className="tabular font-mono">{costume.code}</span>
+                        {costume.bags.length > 0
+                          ? ` · ${costume.bags.map((b) => `Bag ${b}`).join(" or ")}`
+                          : " · not in a bag yet"}
                       </p>
                     </li>
                   ))}
