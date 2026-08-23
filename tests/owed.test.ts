@@ -256,12 +256,14 @@ describe("rows are boxes, because that is the conversation", () => {
 });
 
 describe("privacy and scope", () => {
-  it("says whether a number exists, and never what it is", async () => {
+  it("carries the number, because ringing them is the whole point", async () => {
     const rows = rowsFor(await getStillOwed(), "LATE");
     const row = rows[0]!;
-    expect(row.hasPhone).toBe(false);
-    // The shape must not carry one at all — a reveal is a separate, audited act.
-    expect(Object.keys(row)).not.toContain("phone");
+    // The number IS carried now: chasing is the only action this list offers,
+    // and a tap-to-reveal put a step in front of it. Access to the screen is
+    // the control, and CHANGING a number is still audited.
+    expect(row.phone).toBeNull();
+    expect(Object.keys(row)).toContain("phone");
   });
 
   it("shows only the caller's gender scope", async () => {

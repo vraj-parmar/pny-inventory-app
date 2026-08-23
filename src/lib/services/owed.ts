@@ -41,8 +41,12 @@ export interface OwedRow {
   daysOverdue: number;
   units: number;
   lines: OwedLine[];
-  /** Whether a number exists to reveal. The number itself never comes here. */
-  hasPhone: boolean;
+  /**
+   * The number itself. Chasing IS the purpose of this list, so hiding it behind
+   * a tap put a step between the volunteer and the only action the screen
+   * offers. Access to the screen is the control.
+   */
+  phone: string | null;
 }
 
 export interface StillOwed {
@@ -88,7 +92,7 @@ export async function getStillOwed(filters: OwedFilters = {}): Promise<StillOwed
       name: string;
       stillOwed: bigint;
       dueDate: Date;
-      hasPhone: boolean;
+      phone: string | null;
     }>
   >`
     SELECT
@@ -106,7 +110,7 @@ export async function getStillOwed(filters: OwedFilters = {}): Promise<StillOwed
       SUM(cl.qty - cl."verifiedReturnedQty" - cl."pendingReturnedQty")::bigint
                                                                      AS "stillOwed",
       MIN(cl."expectedReturnDate")                                   AS "dueDate",
-      (pc.phone IS NOT NULL)                                         AS "hasPhone"
+      pc.phone                                                       AS "phone"
     FROM "CheckoutLine" cl
     JOIN "CheckoutTransaction" ct ON ct.id = cl."transactionId"
     JOIN "Person" p ON p.id = cl."personId"
@@ -158,7 +162,7 @@ export async function getStillOwed(filters: OwedFilters = {}): Promise<StillOwed
       lines: [
         { itemId: row.itemId, code: row.code, name: row.name, stillOwed: Number(row.stillOwed) },
       ],
-      hasPhone: row.hasPhone,
+      phone: row.phone,
     });
   }
 

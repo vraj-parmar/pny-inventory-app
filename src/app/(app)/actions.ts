@@ -2,7 +2,7 @@
 
 import { toResult } from "@/lib/errors";
 import type { PersonSummary } from "@/lib/services/people";
-import { lookupBySid } from "@/lib/services/people";
+import { lookupBySid, setPhone } from "@/lib/services/people";
 
 /**
  * Desk actions shared by the front door.
@@ -36,4 +36,17 @@ async function run<T>(fn: () => Promise<T>): Promise<Result<T>> {
  */
 export async function findPersonAction(sid: string): Promise<Result<PersonSummary>> {
   return run(() => lookupBySid(sid));
+}
+
+/**
+ * Recording a contact number.
+ *
+ * Audited, because it CHANGES the database. Reading one is not, since desk
+ * access is the control now and the collection already records who served whom.
+ */
+export async function setPhoneAction(sid: string, phone: string): Promise<Result<null>> {
+  return run(async () => {
+    await setPhone({ sid, phone });
+    return null;
+  });
 }

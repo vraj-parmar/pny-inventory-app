@@ -11,6 +11,7 @@ import {
   type ExtraItem,
 } from "@/app/(app)/person/[sid]/collect/actions";
 import { FetchListView } from "@/components/desk/fetch-list";
+import { PhoneCheck } from "@/components/desk/phone-check";
 import { PlaceLabel } from "@/components/place-label";
 import { Button } from "@/components/ui/button";
 import { Card, Notice } from "@/components/ui/card";
@@ -65,6 +66,11 @@ export function CollectFlow({ initial, today }: { initial: PersonDesk; today: st
   const [extras, setExtras] = useState<BasketLine[]>([]);
   const [fetchList, setFetchList] = useState<FetchList | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /**
+   * Nothing goes out until the number has been checked. A wrong number is an
+   * item nobody can chase, and the desk is the only moment anyone can fix it.
+   */
+  const [phoneOk, setPhoneOk] = useState(false);
   const [pending, startTransition] = useTransition();
 
   /**
@@ -207,6 +213,14 @@ export function CollectFlow({ initial, today }: { initial: PersonDesk; today: st
 
   return (
     <div className="space-y-5">
+      <PhoneCheck
+        sid={desk.person.sid}
+        firstName={desk.person.firstName}
+        phone={desk.person.phone}
+        confirmed={phoneOk}
+        onConfirmed={() => setPhoneOk(true)}
+      />
+
       {desk.due.length > 0 && (
         <section>
           <h2 className="mb-2 text-sm font-medium text-ink">
@@ -271,9 +285,13 @@ export function CollectFlow({ initial, today }: { initial: PersonDesk; today: st
         onClick={confirm}
         // A visible blocking error disables the primary action: a live button
         // invites a click that will fail.
-        disabled={pending || basket.length === 0 || error !== null}
+        disabled={pending || basket.length === 0 || !phoneOk || error !== null}
       >
-        {pending ? "Confirming…" : "Confirm and fetch"}
+        {pending
+          ? "Confirming…"
+          : !phoneOk
+            ? "Check their number first"
+            : "Confirm and fetch"}
       </Button>
     </div>
   );

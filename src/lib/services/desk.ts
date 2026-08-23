@@ -97,6 +97,17 @@ export interface PersonDesk {
     /** Issued at the desk. Their SID is the one thing they cannot look up. */
     isTemporary: boolean;
     country: string | null;
+    /**
+     * Shown, not revealed.
+     *
+     * The desk must CHECK this number on every collection — a wrong number is
+     * an item nobody can chase — so it cannot sit behind a tap. Access to the
+     * desk is now the access control, and viewing is no longer audited: the
+     * check-out transaction already records who served whom, so a "viewed" row
+     * per collection would add no fact and bury the entries that matter.
+     * CHANGING it is still audited, because that changes the database.
+     */
+    phone: string | null;
   };
   /** Still to collect, by day. Empty is normal. */
   due: DueForEvent[];
@@ -141,6 +152,7 @@ export async function getPersonDesk(sid: string): Promise<PersonDesk | null> {
       gender: true,
       isTemporary: true,
       country: true,
+      contact: { select: { phone: true } },
     },
   });
   if (!person) return null;
@@ -246,7 +258,7 @@ export async function getPersonDesk(sid: string): Promise<PersonDesk | null> {
     .reduce((sum, line) => sum + line.awaitingEod, 0);
 
   return {
-    person,
+    person: { ...person, phone: person.contact?.phone ?? null },
     due,
     held: owed,
     awaitingEod,

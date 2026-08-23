@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { PhoneReveal } from "@/components/phone-reveal";
+import { PhoneNumber } from "@/components/phone-number";
 import { EmptyState } from "@/components/states";
 import { getStillOwed, type OwedRow } from "@/lib/services/owed";
 
@@ -179,11 +179,10 @@ function Section({
               </ul>
             </details>
 
-            {/* One deliberate, logged reveal per person. There is no bulk
-                option: a screen that hands over twenty numbers at once is a
-                contact export wearing a different hat. */}
+            {/* A tel: link, because chasing somebody on a phone should be one
+                tap and that is the only action this screen offers. */}
             <div className="mt-2 border-t border-line/70 pt-2">
-              <PhoneReveal sid={row.sid} hasPhone={row.hasPhone} context="overdue" />
+              <PhoneNumber phone={row.phone} />
             </div>
           </li>
         ))}

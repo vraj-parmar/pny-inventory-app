@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { PhoneReveal } from "@/components/phone-reveal";
 import { EmptyState } from "@/components/states";
 import { Chip } from "@/components/status-chip";
 import { IssueTemporarySid, RetireTemporary } from "@/components/temporary-person";
@@ -187,11 +186,19 @@ export default async function PeoplePage({
                   )}
                 </div>
 
-                <PhoneReveal
-                  sid={person.sid}
-                  hasPhone={person.hasPhone}
-                  context="directory"
-                />
+                {/*
+                  The directory says WHETHER there is a number, never what it is.
+                
+                  Deliberately different from the desk and the chase list, which both
+                  show it outright. Those are one person at a time, for a reason that
+                  is on screen. This is about 50,000 people, twenty-five at a time, with no
+                  reason attached — a list of every number in the directory that
+                  somebody can page through is a contact export with a search box, and
+                  no access tier makes that a thing worth building.
+                */}
+                <span className="shrink-0 text-xs text-ink-faint">
+                  {person.hasPhone ? "Number on record" : "No number"}
+                </span>
               </div>
             </li>
           ))}
