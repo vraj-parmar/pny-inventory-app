@@ -14,9 +14,9 @@ import { PrismaClient } from "../src/generated/prisma/client";
  *   npx tsx prisma/seed-scenarios.ts          seed or refresh them
  *   npx tsx prisma/seed-scenarios.ts --clear  remove them again
  *
- * SAFETY. It only ever touches SIDs in the D-xxx range and containers labelled
- * DEMO-*. The member directory and the real prop catalogue are read, never
- * written — nothing here can reach a real person or a real item.
+ * SAFETY. It only ever touches SIDs in the D-xxx range and the boxes those
+ * people lead. The member directory and the real prop catalogue are read,
+ * never written — nothing here can reach a real person or a real item.
  *
  * Re-running is safe: it clears its own rows first, so the scenarios go back to
  * their starting state and a demo can be run twice.
@@ -27,7 +27,14 @@ const db = new PrismaClient({
 });
 
 const DEMO_SID = "D-";
-const DEMO_LABEL = "DEMO-";
+
+/**
+ * Box labels start here. Demo boxes have to READ like real ones — "Box 901" is
+ * a box number, "Box DEMO-01" is a reminder that you are looking at a fixture —
+ * so they are numbered out of the way of the real ones rather than prefixed.
+ * Nothing keys off the number: cleanup finds them through their lead.
+ */
+const FIRST_BOX = 901;
 
 interface Scenario {
   sid: string;
@@ -140,8 +147,10 @@ async function clear() {
   await db.checkoutLine.deleteMany({ where: { transactionId: { in: txIds } } });
   await db.checkoutTransaction.deleteMany({ where: { id: { in: txIds } } });
   await db.costumeAllocation.deleteMany({ where: { personId: { in: ids } } });
-  await db.boxItem.deleteMany({ where: { box: { label: { startsWith: DEMO_LABEL } } } });
-  await db.box.deleteMany({ where: { label: { startsWith: DEMO_LABEL } } });
+  // Through the lead, not the label — that is what makes a realistic box
+  // number safe to use without it becoming a thing cleanup has to recognise.
+  await db.boxItem.deleteMany({ where: { box: { leadPersonId: { in: ids } } } });
+  await db.box.deleteMany({ where: { leadPersonId: { in: ids } } });
   await db.person.deleteMany({ where: { id: { in: ids } } });
 
   return { people: ids.length, transactions: txIds.length };
@@ -193,7 +202,7 @@ async function main() {
   });
   if (!actor) throw new Error("No active OWNER to attribute the pre-collected demos to.");
 
-  let boxNumber = 1;
+  let boxNumber = FIRST_BOX;
   let costumeCursor = 0;
 
   for (const scenario of SCENARIOS) {
@@ -212,7 +221,7 @@ async function main() {
       const box = await db.box.create({
         data: {
           eventId: eventOf[spec.event].id,
-          label: `${DEMO_LABEL}${String(boxNumber++).padStart(2, "0")}`,
+          label: String(boxNumber++),
           leadPersonId: person.id,
           groupName: spec.group,
           isPacked: true,
