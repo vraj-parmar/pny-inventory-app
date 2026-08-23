@@ -6,14 +6,17 @@ import type { GroupPrefill } from "@/app/(app)/desk/check-out/actions";
 import {
   confirmCheckoutAction,
   findGroupAction,
+  lookupEntitlementsAction,
   lookupSidAction,
 } from "@/app/(app)/desk/check-out/actions";
 import type { BasketLine } from "@/components/desk/item-step";
 import { ItemStep } from "@/components/desk/item-step";
+import { EntitlementsPanel } from "@/components/desk/entitlements-panel";
 import { PersonStep } from "@/components/desk/person-step";
 import { PickList } from "@/components/desk/pick-list";
 import { addDays } from "@/lib/dates";
 import type { PickList as PickListData } from "@/lib/services/checkout";
+import type { Entitlements } from "@/lib/services/entitlements";
 import type { PersonSummary } from "@/lib/services/people";
 
 type Step = "sid" | "person" | "items" | "review";
@@ -34,6 +37,8 @@ export function CheckOutFlow({ today }: { today: string }) {
   const [pickList, setPickList] = useState<PickListData | null>(null);
   /** Set when the SID turns out to lead a group. Null is the common case. */
   const [group, setGroup] = useState<GroupPrefill | null>(null);
+  /** What this person is due across every event — boxes and costumes. */
+  const [due, setDue] = useState<Entitlements | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -56,6 +61,7 @@ export function CheckOutFlow({ today }: { today: string }) {
     setReturnDate(today);
     setPickList(null);
     setGroup(null);
+    setDue(null);
     setError(null);
     setRequestId(crypto.randomUUID());
   };
@@ -77,6 +83,9 @@ export function CheckOutFlow({ today }: { today: string }) {
        * A failure to look it up is not fatal: the desk falls through to an
        * ordinary check-out rather than stopping.
        */
+      const entitlements = await lookupEntitlementsAction(sid);
+      setDue(entitlements.ok ? entitlements.data : null);
+
       const found = await findGroupAction(sid);
       if (found.ok && found.data && found.data.lines.length > 0) {
         setGroup(found.data);
@@ -182,6 +191,13 @@ export function CheckOutFlow({ today }: { today: string }) {
           onBack={reset}
         />
       )}
+
+      {due && step === "person" && (
+        <div className="mb-4">
+          <EntitlementsPanel data={due} />
+        </div>
+      )}
+
 
       {step === "items" && (
         <ItemStep

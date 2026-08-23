@@ -1,5 +1,6 @@
 "use server";
 
+import { getEntitlements, type Entitlements } from "@/lib/services/entitlements";
 import { revalidatePath } from "next/cache";
 
 import { toResult } from "@/lib/errors";
@@ -210,4 +211,22 @@ export async function findGroupAction(sid: string): Promise<Result<GroupPrefill 
       reduced,
     };
   });
+}
+
+/**
+ * What this person is due, across every event.
+ *
+ * Called straight after the SID lookup on the ordinary path — there is no mode
+ * to enter and no event to pick, because a volunteer under queue pressure must
+ * not have to remember either. Returns null when the person has nothing
+ * allocated, which is a normal case and never blocks the flow.
+ */
+export async function lookupEntitlementsAction(sid: string): Promise<Result<Entitlements | null>> {
+  try {
+    return { ok: true, data: await getEntitlements(sid) };
+  } catch (error) {
+    // Never fatal: the desk falls through to an ordinary check-out.
+    const result = toResult(error);
+    return result.ok ? { ok: true, data: null } : result;
+  }
 }
