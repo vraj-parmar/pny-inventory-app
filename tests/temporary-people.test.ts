@@ -290,6 +290,39 @@ describe("they can then collect", () => {
   });
 });
 
+describe("the desk can serve them straight away", () => {
+  it("the person screen carries the number, because they cannot look it up", async () => {
+    as(ADMIN);
+    const issued = await issue({ firstName: "Walkin" });
+
+    const { getPersonDesk } = await import("@/lib/services/desk");
+    const desk = await getPersonDesk(issued.sid);
+
+    /**
+     * The banner on this page is the only durable copy of the number. They
+     * were given it minutes ago, it is on nothing they carry, and nobody can
+     * find them by name — so the page has to say who they are AND what to tell
+     * them, every time it is opened.
+     */
+    expect(desk?.person.isTemporary).toBe(true);
+    expect(desk?.person.sid).toBe(issued.sid);
+    expect(desk?.person.country).toBe(details.country);
+
+    // And they are immediately servable: nothing due yet, nothing held, which
+    // is the normal starting state rather than an error.
+    expect(desk?.due).toHaveLength(0);
+    expect(desk?.held).toHaveLength(0);
+    expect(desk?.alreadyCollected).toBe(false);
+  });
+
+  it("the number is five characters, so it can be read across a tent", async () => {
+    as(ADMIN);
+    const issued = await issue({ firstName: "Readable" });
+    expect(issued.sid).toHaveLength(5);
+    expect(issued.sid).toMatch(/^0\d{4}$/);
+  });
+});
+
 describe("retiring — the exit that did not exist", () => {
   it("refuses while they still hold something", async () => {
     as(ADMIN);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { useFormStatus } from "react-dom";
 
 import type { IssueResult } from "@/app/(app)/people/actions";
@@ -42,6 +42,18 @@ export function IssueTemporarySid({ onIssued }: { onIssued?: (sid: string) => vo
     null,
   );
   const [open, setOpen] = useState(false);
+
+  /**
+   * Hand off IMMEDIATELY when the caller wants it.
+   *
+   * The desk's next move is always the same — start collecting — so a
+   * success card with a button on it is a tap that exists only to be
+   * dismissed. The number is not lost by skipping it: the person page shows
+   * it permanently, which is also where anybody looks when they come back.
+   */
+  useEffect(() => {
+    if (result?.ok && onIssued) onIssued(result.sid);
+  }, [result, onIssued]);
 
   if (result?.ok) {
     return (
@@ -109,9 +121,12 @@ export function IssueTemporarySid({ onIssued }: { onIssued?: (sid: string) => vo
 
         <Field
           label="Gents or Ladies"
-          hint="Decides who can serve them. There is no third option, and it cannot be left blank."
+          hint="Decides who can serve them, so it is picked rather than assumed. There is no third option and it cannot be left blank."
         >
-          <Select name="gender" defaultValue="GENTS">
+          <Select name="gender" defaultValue="" required>
+            <option value="" disabled>
+              Choose…
+            </option>
             <option value="GENTS">Gents</option>
             <option value="LADIES">Ladies</option>
           </Select>

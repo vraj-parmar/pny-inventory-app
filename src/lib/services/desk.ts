@@ -88,7 +88,16 @@ export interface HeldGroup {
 }
 
 export interface PersonDesk {
-  person: { id: string; sid: string; firstName: string; surname: string; gender: string };
+  person: {
+    id: string;
+    sid: string;
+    firstName: string;
+    surname: string;
+    gender: string;
+    /** Issued at the desk. Their SID is the one thing they cannot look up. */
+    isTemporary: boolean;
+    country: string | null;
+  };
   /** Still to collect, by day. Empty is normal. */
   due: DueForEvent[];
   /**
@@ -124,7 +133,15 @@ export async function getPersonDesk(sid: string): Promise<PersonDesk | null> {
    */
   const person = await db.person.findFirst({
     where: { sid: sid.trim(), gender: { in: visibleGenders(actor.genderScope) } },
-    select: { id: true, sid: true, firstName: true, surname: true, gender: true },
+    select: {
+      id: true,
+      sid: true,
+      firstName: true,
+      surname: true,
+      gender: true,
+      isTemporary: true,
+      country: true,
+    },
   });
   if (!person) return null;
 

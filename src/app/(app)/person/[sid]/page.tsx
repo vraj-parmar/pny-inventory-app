@@ -45,8 +45,35 @@ export default async function PersonPage({ params }: { params: Promise<{ sid: st
         </h1>
         <p className="tabular mt-1 text-sm text-ink-soft">
           SID {person.sid} · {person.gender === "GENTS" ? "Gents" : "Ladies"}
+          {person.country ? ` · ${person.country}` : ""}
         </p>
       </header>
+
+      {/*
+        THE NUMBER, LOUDLY, FOR AS LONG AS THEY EXIST.
+
+        A temporary person cannot look their own SID up. It was invented for
+        them minutes ago, it is on nothing they carry, and the desk cannot find
+        them by name — so if they walk away without it they cannot bring their
+        items back. Stating it once on a card at the moment of issuing is the
+        worst possible time: that is when a volunteer has a queue and is least
+        able to stop and write anything down. So it is stated every time this
+        page is opened, which is also where somebody looks when they return.
+      */}
+      {person.isTemporary && (
+        <div className="mb-6 rounded-card border-2 border-brand bg-brand-soft p-4 text-center">
+          <p className="text-xs font-semibold uppercase tracking-wide text-brand">
+            Temporary ID — read this out to them
+          </p>
+          <p className="tabular my-2 select-all font-mono text-5xl font-bold tracking-tight text-ink">
+            {person.sid}
+          </p>
+          <p className="text-sm text-ink">
+            They need this number to bring anything back. They are not in the
+            directory, so nobody can look them up without it.
+          </p>
+        </div>
+      )}
 
       <section className="mb-6">
         <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-faint">
