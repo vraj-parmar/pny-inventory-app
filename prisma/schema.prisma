@@ -702,6 +702,10 @@ model Box {
   /// contents settles the LINES, never the box.
   collectedAt         DateTime?
   collectedByPersonId String?
+  /// WHICH check-out claimed it, so a cancellation can release exactly that
+  /// one. Cancelling means nothing was handed over, so the container has to
+  /// become collectable again — but only if this is the check-out holding it.
+  collectedTxId       String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -753,6 +757,10 @@ model CostumeAllocation {
   /// who comes back is not shown something they are already holding.
   collectedAt         DateTime?
   collectedByPersonId String?
+  /// WHICH check-out claimed it, so a cancellation can release exactly that
+  /// one. Cancelling means nothing was handed over, so the container has to
+  /// become collectable again — but only if this is the check-out holding it.
+  collectedTxId       String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

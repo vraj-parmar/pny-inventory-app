@@ -31,7 +31,9 @@ vi.mock("@/lib/auth", () => ({
 
 const { db } = await import("@/lib/db");
 const { getEntitlements } = await import("@/lib/services/entitlements");
-const { confirmCheckout, getPickList } = await import("@/lib/services/checkout");
+const { confirmCheckout, getPickList, cancelCheckout, completeCheckout } = await import(
+  "@/lib/services/checkout"
+);
 const { getOutstanding, groupOutstanding, submitCheckin, getDropOffList } = await import(
   "@/lib/services/checkin"
 );
@@ -186,6 +188,11 @@ beforeAll(async () => {
   await makeBox("15", eventA, await makePerson("15"), [prop, prop2]);
 
   // 12 leads a group on BOTH days, and the same prop is in both boxes.
+  // 16 exists purely to be collected and then cancelled.
+  const p16 = await makePerson("16");
+  await makeBox("16", eventA, p16, [prop]);
+  await allocate("16", eventA, p16, costume);
+
   const p12 = await makePerson("12");
   await makeBox("12a", eventA, p12, [prop]);
   await makeBox("12b", eventB, p12, [prop]);
@@ -645,6 +652,89 @@ describe("the box reaches every surface", () => {
   it("15 · end-of-day: the queue says which box to walk to", async () => {
     const queue = await getEodQueue();
     expect(queue.lines.some((line) => line.boxLabel === boxLabel)).toBe(true);
+  });
+});
+
+describe("cancelling a check-out gives the box back", () => {
+  it("16 · a cancelled collection makes the box collectable again", async () => {
+    const before = await getEntitlements(sid("16"));
+    const event = before!.events[0]!;
+    const box = event.boxes[0]!;
+    const costumeLine = event.costumes[0]!;
+
+    const result = await confirmCheckout({
+      requestId: randomUUID(),
+      personId: person["16"]!,
+      eventId: eventA,
+      boxIds: [box.boxId],
+      costumeAllocationIds: [costumeLine.allocationId],
+      lines: [
+        ...box.lines.map((l) => ({
+          itemId: l.itemId,
+          qty: l.plannedQty,
+          boxId: box.boxId,
+          expectedReturnDate: event.date,
+        })),
+        { itemId: costumeLine.itemId, qty: 1, boxId: null, expectedReturnDate: event.date },
+      ],
+    });
+    transactions.push(result.transactionId);
+
+    // Gone from the desk, as it should be while the check-out stands.
+    expect((await getEntitlements(sid("16")))?.isEmpty).toBe(true);
+
+    // Nothing was handed over, so it has to come back — otherwise the lead's
+    // props disappear permanently and only the database can fix it.
+    await cancelCheckout(result.transactionId, "changed their mind");
+
+    const after = await getEntitlements(sid("16"));
+    expect(after?.isEmpty).toBe(false);
+    expect(after?.events[0]?.boxes.map((b) => b.boxId)).toEqual([box.boxId]);
+    expect(after?.events[0]?.costumes).toHaveLength(1);
+  });
+
+  it("16 · and it can then actually be collected again", async () => {
+    const due = await getEntitlements(sid("16"));
+    const event = due!.events[0]!;
+    const box = event.boxes[0]!;
+
+    const again = await confirmCheckout({
+      requestId: randomUUID(),
+      personId: person["16"]!,
+      eventId: eventA,
+      boxIds: [box.boxId],
+      lines: box.lines.map((l) => ({
+        itemId: l.itemId,
+        qty: l.plannedQty,
+        boxId: box.boxId,
+        expectedReturnDate: event.date,
+      })),
+    });
+    transactions.push(again.transactionId);
+
+    const row = await db.box.findUniqueOrThrow({
+      where: { id: box.boxId },
+      select: { collectedAt: true, collectedTxId: true },
+    });
+    expect(row.collectedAt).not.toBeNull();
+    expect(row.collectedTxId).toBe(again.transactionId);
+  });
+
+  it("16 · a COMPLETED hand-over is not released by anything", async () => {
+    // The guard that stops a cancel undoing a real collection.
+    const box = await db.box.findFirstOrThrow({
+      where: { leadPersonId: person["16"]!, collectedAt: { not: null } },
+      select: { id: true, collectedTxId: true },
+    });
+    await completeCheckout(box.collectedTxId!);
+
+    await expect(cancelCheckout(box.collectedTxId!, "too late")).rejects.toThrow();
+
+    const still = await db.box.findUniqueOrThrow({
+      where: { id: box.id },
+      select: { collectedAt: true },
+    });
+    expect(still.collectedAt).not.toBeNull();
   });
 });
 

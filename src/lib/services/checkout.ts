@@ -255,6 +255,27 @@ export async function confirmCheckout(
       select: { id: true },
     });
 
+    /**
+     * Stamp which check-out is holding each container.
+     *
+     * It has to happen after the transaction row exists, but inside the same
+     * database transaction, so a claim can never end up without an owner. A
+     * cancel then releases exactly the containers THIS check-out claimed, and
+     * cannot free one another desk has since taken.
+     */
+    if (boxIds.length > 0) {
+      await tx.box.updateMany({
+        where: { id: { in: boxIds } },
+        data: { collectedTxId: transaction.id },
+      });
+    }
+    if (allocationIds.length > 0) {
+      await tx.costumeAllocation.updateMany({
+        where: { id: { in: allocationIds } },
+        data: { collectedTxId: transaction.id },
+      });
+    }
+
     const totalUnits = [...merged.values()].reduce((sum, line) => sum + line.qty, 0);
 
     return {
@@ -454,6 +475,27 @@ export async function cancelCheckout(
       data: { status: "CANCELLED", cancelReason: reason.trim() || null },
     });
 
+    /**
+     * Release the containers this check-out was holding.
+     *
+     * Cancelling means nothing was handed over, so a box that is still sitting
+     * on the shelf has to be collectable again — otherwise the lead's group
+     * props vanish from the desk permanently and the only fix is the database.
+     *
+     * This is NOT the same as a return, where collection stays terminal
+     * (invariant 13a): there the box genuinely went out. Scoped to this
+     * transaction's own claims, so a cancel cannot free a container another
+     * desk has since taken.
+     */
+    const released = await tx.box.updateMany({
+      where: { collectedTxId: transactionId },
+      data: { collectedAt: null, collectedByPersonId: null, collectedTxId: null },
+    });
+    const releasedCostumes = await tx.costumeAllocation.updateMany({
+      where: { collectedTxId: transactionId },
+      data: { collectedAt: null, collectedByPersonId: null, collectedTxId: null },
+    });
+
     return {
       result: undefined,
       audit: {
@@ -461,8 +503,8 @@ export async function cancelCheckout(
         entityType: "CheckoutTransaction",
         entityId: transactionId,
         subjectPersonSid: transaction.person.sid,
-        summary: `Cancelled check-out for SID ${transaction.person.sid} — stock released${reason ? `: ${reason}` : ""}`,
-        data: { reason },
+        summary: `Cancelled check-out for SID ${transaction.person.sid} — stock released, ${released.count} box(es) and ${releasedCostumes.count} costume(s) collectable again${reason ? `: ${reason}` : ""}`,
+        data: { reason, boxesReleased: released.count, costumesReleased: releasedCostumes.count },
       },
     };
   });
