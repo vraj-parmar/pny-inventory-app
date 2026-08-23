@@ -27,7 +27,6 @@ const {
   retirePerson,
 } = await import("@/lib/services/people");
 const { isTemporarySidFormat } = await import("@/lib/temporary-sid");
-const { confirmCheckout } = await import("@/lib/services/checkout");
 
 const SUFFIX = Date.now().toString(36);
 const OWNER = `test-tmp-owner-${SUFFIX}`;
@@ -81,7 +80,7 @@ beforeAll(async () => {
   const item = await db.item.create({
     data: {
       code: `P-${base}`, type: "PROP", seq: base, name: "Temp probe",
-      totalQty: 10, origin: "LONDON",
+      totalQty: 10,
     },
   });
   ids.item = item.id;
@@ -287,12 +286,32 @@ describe("retiring — the exit that did not exist", () => {
     const result = await issue({ firstName: "Holder" });
     const person = await db.person.findUnique({ where: { sid: result.sid } });
 
-    const checkout = await confirmCheckout({
-      requestId: crypto.randomUUID(),
-      personId: person!.id,
-      lines: [{ itemId: ids.item, qty: 1, expectedReturnDate: "2026-09-30" }],
+    /**
+     * The loan is written directly rather than through the check-out service.
+     * What is under test is the RETIREMENT rule — that somebody holding
+     * something cannot be retired — and routing through a second service
+     * would couple this test to that one's rebuild for no extra coverage.
+     */
+    const checkout = await db.checkoutTransaction.create({
+      data: {
+        requestId: crypto.randomUUID(),
+        personId: person!.id,
+        performedByUserId: ADMIN,
+        status: "AWAITING_HANDOVER",
+        lines: {
+          create: [
+            {
+              personId: person!.id,
+              itemId: ids.item,
+              qty: 1,
+              expectedReturnDate: new Date("2026-09-30T00:00:00Z"),
+            },
+          ],
+        },
+      },
+      select: { id: true },
     });
-    ids.transaction = checkout.transactionId;
+    ids.transaction = checkout.id;
 
     // Retiring somebody mid-loan hides them while their items are still out.
     await expect(

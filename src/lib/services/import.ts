@@ -1,7 +1,5 @@
-import type { ItemType } from "@/generated/prisma/client";
+
 import { db } from "@/lib/db";
-import type { CatalogueRowPlan, ExistingItem } from "@/lib/import/catalogue";
-import { planCatalogueImport } from "@/lib/import/catalogue";
 import type { DirectoryRowPlan, ExistingPerson, ImportPlan } from "@/lib/import/directory";
 import { planDirectoryImport } from "@/lib/import/directory";
 import { parseUpload } from "@/lib/import/sheet";
@@ -19,7 +17,6 @@ import { auditedTransaction } from "@/lib/tx";
  */
 
 export type DirectoryPlan = ImportPlan<DirectoryRowPlan>;
-export type CataloguePlan = ImportPlan<CatalogueRowPlan>;
 
 /** Writes are chunked so one enormous statement cannot stall the transaction. */
 const CHUNK = 500;
@@ -203,171 +200,6 @@ export async function applyDirectoryImport(
           summary: `Directory import from "${fileName}": ${result.created} created, ${result.updated} updated, ${result.unchanged} unchanged`,
           // Counts and warnings only — never names or phone numbers.
           data: { kind: "directory", fileName, ...result, warnings: plan.warnings },
-        },
-      };
-    },
-    { timeoutMs: IMPORT_TIMEOUT_MS },
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Catalogue
-// ---------------------------------------------------------------------------
-
-async function loadExistingItems(codes: string[]): Promise<Map<string, ExistingItem>> {
-  const map = new Map<string, ExistingItem>();
-
-  for (const batch of chunk(codes, 2000)) {
-    const items = await db.item.findMany({
-      where: { code: { in: batch } },
-      select: {
-        id: true,
-        code: true,
-        type: true,
-        seq: true,
-        name: true,
-        category: true,
-        totalQty: true,
-        origin: true,
-        rack: true,
-        rowLetter: true,
-        box: true,
-        damagedQty: true,
-        lostQty: true,
-        checkoutLines: {
-          where: { transaction: { status: { in: ["AWAITING_HANDOVER", "COMPLETED"] } } },
-          select: { qty: true, verifiedReturnedQty: true },
-        },
-      },
-    });
-
-    for (const item of items) {
-      const onLoan = item.checkoutLines.reduce(
-        (sum, line) => sum + line.qty - line.verifiedReturnedQty,
-        0,
-      );
-      map.set(item.code, {
-        id: item.id,
-        code: item.code,
-        type: item.type,
-        seq: item.seq,
-        name: item.name,
-        category: item.category,
-        totalQty: item.totalQty,
-        origin: item.origin,
-        rack: item.rack,
-        rowLetter: item.rowLetter,
-        box: item.box,
-        committedQty: onLoan + item.damagedQty + item.lostQty,
-      });
-    }
-  }
-
-  return map;
-}
-
-async function maxSeqByType(): Promise<Record<ItemType, number>> {
-  const rows = await db.item.groupBy({ by: ["type"], _max: { seq: true } });
-  const result: Record<ItemType, number> = { PROP: 0, COSTUME: 0 };
-  for (const row of rows) result[row.type] = row._max.seq ?? 0;
-  return result;
-}
-
-/** Codes the file refers to, so create-vs-update is decided against reality. */
-function codesIn(sheetRows: Array<{ cells: Record<string, string> }>): string[] {
-  return sheetRows
-    .map((row) => row.cells["code"] ?? row.cells["itemcode"] ?? row.cells["id"] ?? "")
-    .filter((code) => code !== "");
-}
-
-export async function previewCatalogueImport(file: File): Promise<CataloguePlan> {
-  await requireCapability("import.run");
-
-  const sheet = await parseUpload(file, "catalogue");
-  const [existing, maxSeq] = await Promise.all([
-    loadExistingItems(codesIn(sheet.rows)),
-    maxSeqByType(),
-  ]);
-
-  return planCatalogueImport(sheet, existing, maxSeq);
-}
-
-export async function applyCatalogueImport(
-  file: File,
-  fileName: string,
-): Promise<ApplyResult> {
-  const actor = await requireCapability("import.run");
-
-  const sheet = await parseUpload(file, "catalogue");
-  const [existing, maxSeq] = await Promise.all([
-    loadExistingItems(codesIn(sheet.rows)),
-    maxSeqByType(),
-  ]);
-  const plan = planCatalogueImport(sheet, existing, maxSeq);
-
-  if (plan.errors.length > 0) {
-    throw new Error(
-      `Import has ${plan.errors.length} error(s) and was not applied. Fix them and try again.`,
-    );
-  }
-
-  const toCreate = plan.rows.filter((row) => row.action === "create");
-  const toUpdate = plan.rows.filter((row) => row.action === "update");
-
-  return auditedTransaction(
-    actor,
-    async (tx) => {
-      for (const batch of chunk(toCreate)) {
-        await tx.item.createMany({
-          data: batch.map((row) => ({
-            code: row.code,
-            type: row.type,
-            seq: row.seq,
-            name: row.name,
-            category: row.category,
-            description: row.description,
-            totalQty: row.totalQty,
-            origin: row.origin,
-            rack: row.rack,
-            rowLetter: row.rowLetter,
-            box: row.box,
-          })),
-          skipDuplicates: true,
-        });
-      }
-
-      // Sequential — see the note in applyDirectoryImport.
-      for (const batch of chunk(toUpdate)) {
-        for (const row of batch) {
-          await tx.item.update({
-            where: { code: row.code },
-            data: {
-              name: row.name,
-              category: row.category,
-              description: row.description,
-              totalQty: row.totalQty,
-              origin: row.origin,
-              rack: row.rack,
-              rowLetter: row.rowLetter,
-              box: row.box,
-            },
-          });
-        }
-      }
-
-      const result: ApplyResult = {
-        created: toCreate.length,
-        updated: toUpdate.length,
-        unchanged: plan.counts.unchanged,
-      };
-
-      return {
-        result,
-        audit: {
-          action: "IMPORT_RUN",
-          entityType: "Item",
-          summary: `Catalogue import from "${fileName}": ${result.created} created, ${result.updated} updated, ${result.unchanged} unchanged`,
-          data: { kind: "catalogue", fileName, ...result, warnings: plan.warnings },
         },
       };
     },

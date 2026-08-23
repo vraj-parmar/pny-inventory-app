@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { db } from "@/lib/db";
 import { lockItems } from "@/lib/tx";
@@ -14,7 +14,35 @@ import { lockItems } from "@/lib/tx";
  * drift and history can be rewritten, and neither failure is loud at runtime.
  */
 
+/**
+ * The lock tests seed their own items rather than borrowing whatever happens to
+ * be in the database. Depending on ambient rows made them pass or fail on the
+ * state of an unrelated import, and they went red the moment the catalogue was
+ * cleared — a false alarm about a guarantee that had not moved.
+ */
+const SUFFIX = Date.now().toString(36);
+const lockItemIds: string[] = [];
+
+beforeAll(async () => {
+  const max = await db.item.aggregate({ where: { type: "PROP" }, _max: { seq: true } });
+  const base = (max._max.seq ?? 0) + 5000;
+  for (let i = 0; i < 3; i++) {
+    const item = await db.item.create({
+      data: {
+        code: `P-LOCK-${SUFFIX}-${i}`,
+        type: "PROP",
+        seq: base + i,
+        name: `Lock probe ${i}`,
+        totalQty: 1,
+      },
+      select: { id: true },
+    });
+    lockItemIds.push(item.id);
+  }
+});
+
 afterAll(async () => {
+  await db.item.deleteMany({ where: { id: { in: lockItemIds } } });
   await db.$disconnect();
 });
 
@@ -57,10 +85,7 @@ describe("item row locking", () => {
   });
 
   it("serialises two transactions contending for the same item", async () => {
-    const item = await db.item.findFirst({ select: { id: true } });
-    if (!item) {
-      throw new Error("test branch has no items — run `npm run seed -- --samples`");
-    }
+    const item = { id: lockItemIds[0]! };
 
     const order: string[] = [];
 
@@ -87,11 +112,7 @@ describe("item row locking", () => {
   });
 
   it("locks in a consistent order regardless of the order requested", async () => {
-    const items = await db.item.findMany({ take: 3, select: { id: true } });
-    if (items.length < 3) {
-      throw new Error("test branch needs at least 3 items");
-    }
-    const ids = items.map((i) => i.id);
+    const ids = lockItemIds;
 
     // Same set, opposite orders. Ordering inside lockItems is what prevents
     // these two deadlocking against each other.

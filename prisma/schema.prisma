@@ -46,13 +46,6 @@ enum ItemType {
   COSTUME
 }
 
-enum Location {
-  INDIA
-  USA
-  LONDON
-  PARIS
-}
-
 /// Stock commits at AWAITING_HANDOVER, not at COMPLETED. See docs/05-state-machines.md.
 enum CheckoutStatus {
   AWAITING_HANDOVER
@@ -214,8 +207,6 @@ model User {
   eodChecks           ReturnLine[]          @relation("EodCheckedBy")
   allocationReversals ReturnAllocation[]    @relation("AllocationReversedBy")
   contactUpdates      PersonContact[]       @relation("ContactUpdatedBy")
-  groupPacks          GroupAllocation[]     @relation("GroupPackedBy")
-  settingUpdates      AppSetting[]          @relation("SettingUpdatedBy")
 
   @@index([role])
   @@index([isActive])
@@ -296,7 +287,6 @@ model Person {
   checkoutLines        CheckoutLine[]        @relation("CheckoutLinePerson")
   returnsAsOwner       ReturnTransaction[]   @relation("ReturnLoanOwner")
   returnsAsReturner    ReturnTransaction[]   @relation("ReturnReturnedBy")
-  groupsLed            Group[]               @relation("GroupLead")
   boxesLed             Box[]                 @relation("BoxLead")
   costumeAllocations   CostumeAllocation[]
 
@@ -338,20 +328,9 @@ model Item {
   /// Per-type sequence backing `code`.
   seq  Int
 
-  name        String
-  description String?
-  category    String?
-  photoUrl    String?
+  name String
 
   totalQty Int @default(0)
-
-  /// Location is three columns; the display string is composed in code and never
-  /// stored. A v1 spreadsheet formula went stale and lied about 76 rows.
-  rack      Int?
-  rowLetter String?
-  box       Int?
-
-  origin Location @default(LONDON)
 
   /// Held out of circulation / written off. Neither returns to available stock.
   /// totalQty is NEVER reduced by loss — see docs/02-requirements.md A-04.
@@ -365,13 +344,11 @@ model Item {
 
   checkoutLines      CheckoutLine[]
   returnLines        ReturnLine[]
-  groupAllocations   GroupAllocation[]
   bagItems           BagItem[]
   boxItems           BoxItem[]
   costumeAllocations CostumeAllocation[]
 
   @@unique([type, seq])
-  @@index([rack, rowLetter, box])
   @@index([name])
   @@index([type])
   @@index([isActive])
@@ -393,9 +370,6 @@ model CheckoutTransaction {
   performedByUserId String
   performedBy       User   @relation("CheckoutPerformedBy", fields: [performedByUserId], references: [id])
 
-  groupId String?
-  group   Group?  @relation(fields: [groupId], references: [id], onDelete: SetNull)
-
   /// Which day this collection was for. Nobody collects two events in one
   /// visit, so the transaction knows the day — and the pick-list can then name
   /// the ONE box to walk to, instead of every box the lead owns all festival.
@@ -414,7 +388,6 @@ model CheckoutTransaction {
   @@index([personId])
   @@index([status])
   @@index([createdAt])
-  @@index([groupId])
 }
 
 model CheckoutLine {
@@ -570,50 +543,6 @@ model ReturnAllocation {
 // ===========================================================================
 // PNY groups
 // ===========================================================================
-
-model Group {
-  id   String @id @default(cuid())
-  name String @unique
-
-  leadPersonId String
-  leadPerson   Person @relation("GroupLead", fields: [leadPersonId], references: [id])
-
-  gender Gender
-
-  notes    String?
-  isPacked Boolean @default(false)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  allocations GroupAllocation[]
-  checkouts   CheckoutTransaction[]
-
-  @@index([leadPersonId])
-  @@index([gender])
-}
-
-/// A PLAN, not a loan. Reserves nothing and moves no stock — only the check-out
-/// on the day creates CheckoutLine rows.
-model GroupAllocation {
-  id String @id @default(cuid())
-
-  groupId String
-  group   Group  @relation(fields: [groupId], references: [id], onDelete: Cascade)
-
-  itemId String
-  item   Item   @relation(fields: [itemId], references: [id])
-
-  plannedQty Int
-
-  packedQty      Int?
-  packedAt       DateTime?
-  packedByUserId String?
-  packedBy       User?     @relation("GroupPackedBy", fields: [packedByUserId], references: [id], onDelete: SetNull)
-
-  @@unique([groupId, itemId])
-  @@index([itemId])
-}
 
 // ===========================================================================
 // Events, boxes and bags
@@ -819,15 +748,3 @@ model AuditLog {
 // ===========================================================================
 // Settings
 // ===========================================================================
-
-/// Small key/value store: event dates, return instructions, feature flags.
-/// Avoids a redeploy to change a date — Q-01 is still open, so no date is
-/// hardcoded anywhere.
-model AppSetting {
-  key   String @id
-  value Json
-
-  updatedByUserId String?
-  updatedBy       User?    @relation("SettingUpdatedBy", fields: [updatedByUserId], references: [id], onDelete: SetNull)
-  updatedAt       DateTime @updatedAt
-}

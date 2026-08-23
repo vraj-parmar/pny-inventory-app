@@ -59,7 +59,6 @@ describe("allocateItemSequence", () => {
               seq,
               name: `Concurrency probe ${index}`,
               totalQty: 0,
-              origin: "LONDON",
             },
           });
           return code;

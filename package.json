@@ -16,7 +16,6 @@
     "db:deploy": "prisma migrate deploy",
     "db:studio": "prisma studio",
     "db:push": "prisma db push",
-    "seed": "tsx prisma/seed.ts",
     "test": "vitest run",
     "test:watch": "vitest"
   },
