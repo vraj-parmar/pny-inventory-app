@@ -91,8 +91,21 @@ export interface PersonDesk {
   person: { id: string; sid: string; firstName: string; surname: string; gender: string };
   /** Still to collect, by day. Empty is normal. */
   due: DueForEvent[];
-  /** Still to bring back, a box at a time. */
+  /**
+   * Still to bring back, a box at a time. ONLY what is genuinely owed.
+   *
+   * Something handed in and waiting on the end-of-day check is no longer this
+   * person's problem, so it does not belong on a list of things to chase them
+   * for — a row reading "Box 901 · 0" under a "Return 0 items" button is one a
+   * volunteer has to read, decide about and ignore.
+   */
   held: HeldGroup[];
+  /**
+   * Handed back but not yet verified. Reported as a NUMBER rather than as rows,
+   * because there is nothing to do about it here — it explains why the boxes
+   * vanished without the figure looking like data loss.
+   */
+  awaitingEod: number;
   /**
    * Nothing due because they have ALREADY BEEN SERVED, as opposed to nothing
    * ever having been theirs. Telling somebody who collected an hour ago that
@@ -202,10 +215,24 @@ export async function getPersonDesk(sid: string): Promise<PersonDesk | null> {
   // full of "nothing here" is a screen nobody reads.
   const due = byEvent.filter((e) => e.boxes.length > 0 || e.costumes.length > 0);
 
+  /**
+   * Split, not filtered: the awaiting units still have to be accounted for on
+   * screen, just not as something to action.
+   */
+  const owed = held.filter((group) =>
+    group.lines.some((line) => line.stillOwed > 0),
+  );
+  for (const group of owed) group.lines = group.lines.filter((line) => line.stillOwed > 0);
+
+  const awaitingEod = held
+    .flatMap((group) => group.lines)
+    .reduce((sum, line) => sum + line.awaitingEod, 0);
+
   return {
     person,
     due,
-    held,
+    held: owed,
+    awaitingEod,
     alreadyCollected: due.length === 0 && collectedCount > 0,
   };
 }

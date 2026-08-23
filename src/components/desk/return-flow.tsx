@@ -130,8 +130,8 @@ export function ReturnFlow({ initial }: { initial: PersonDesk }) {
   }
 
   return (
-    <div className="space-y-4">
-      <ul className="space-y-3">
+    <div className="space-y-5">
+      <ul className="space-y-4">
         {desk.held.map((group) =>
           group.boxId ? (
             <ReturnBox
@@ -269,7 +269,7 @@ function ReturnBox({
         </div>
       </div>
 
-      <div className="border-t border-line/70 px-4 pb-3 pt-2">
+      <div className="border-t border-line/70 px-4 pb-4 pt-2">
         <button
           type="button"
           onClick={() => setOpen((value) => !value)}
@@ -280,7 +280,7 @@ function ReturnBox({
         </button>
 
         {open && (
-          <ul className="mt-2 space-y-2">
+          <ul className="mt-2 space-y-3">
             {group.lines.map((line) => (
               <ReturnItem
                 key={entryKey(group.boxId, line.itemId)}
@@ -352,7 +352,7 @@ function ReturnItem({
 
   return (
     <li
-      className={`rounded-control border p-3 ${
+      className={`rounded-control border p-4 ${
         overCap ? "border-danger bg-danger-soft" : total > 0 ? "border-brand" : "border-line"
       } bg-surface`}
       // `boxId` is not rendered; it is the half of the key that makes two rows

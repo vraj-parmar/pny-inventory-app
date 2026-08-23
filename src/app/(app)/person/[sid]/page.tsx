@@ -26,7 +26,7 @@ export default async function PersonPage({ params }: { params: Promise<{ sid: st
   // leaks which list somebody is on.
   if (!desk) notFound();
 
-  const { person, due, held, alreadyCollected } = desk;
+  const { person, due, held, awaitingEod, alreadyCollected } = desk;
   const dueCount = due.reduce((n, e) => n + e.boxes.length + e.costumes.length, 0);
   const heldUnits = held.reduce(
     (n, g) => n + g.lines.reduce((m, l) => m + l.stillOwed, 0),
@@ -122,8 +122,20 @@ export default async function PersonPage({ params }: { params: Promise<{ sid: st
         </h2>
 
         {held.length === 0 ? (
-          <Card tone="plain" padding="sm">
-            <p className="text-sm text-ink-soft">Nothing out. They owe nothing.</p>
+          /**
+           * Nothing owed. If units are sitting in the end-of-day queue the
+           * figure is stated, because a box that vanished with no explanation
+           * reads as data loss — but it is a sentence, not a row with a button,
+           * since there is nothing for this desk to do about it.
+           */
+          <Card tone={awaitingEod > 0 ? "info" : "plain"} padding="sm">
+            <p className="text-sm font-medium text-ink">Nothing out. They owe nothing.</p>
+            {awaitingEod > 0 && (
+              <p className="mt-1 text-sm text-ink-soft">
+                {awaitingEod} unit{awaitingEod === 1 ? "" : "s"} handed back and waiting on the
+                end-of-day check. Already off their name.
+              </p>
+            )}
           </Card>
         ) : (
           <div className="space-y-3">

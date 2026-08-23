@@ -134,7 +134,7 @@ export function ShelvingListView({
         )}
       </header>
 
-      <ol className="mt-4 space-y-2">
+      <ol className="mt-4 space-y-3">
         {stops.map((group, index) => {
           const key = keyOf(group);
           const done = ticked.has(key);
@@ -193,7 +193,7 @@ export function ShelvingListView({
                 </span>
               </button>
 
-              <div className="border-t border-line/70 px-4 pb-3 pt-2">
+              <div className="border-t border-line/70 px-4 pb-4 pt-2">
                 {isBox ? (
                   <details>
                     <summary className="cursor-pointer py-1 text-sm font-medium text-ink-faint">
@@ -210,7 +210,7 @@ export function ShelvingListView({
         })}
       </ol>
 
-      <footer className="sticky bottom-0 mt-4 space-y-3 rounded-card border border-line bg-surface p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-lg">
+      <footer className="sticky bottom-4 mt-6 space-y-3 rounded-card border border-line bg-surface p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-lg">
         {error && (
           <p role="alert" className="text-sm font-medium text-danger">
             {error}

@@ -171,14 +171,18 @@ describe("handing a box back", () => {
     expect(owed).toBe(0);
   });
 
-  it("01 · but the units are AWAITING the end-of-day check, not back in stock", async () => {
+  it("01 · the units are AWAITING the check, and reported as a number not a row", async () => {
     const after = await getPersonDesk(sid("01"));
-    const awaiting = after!.held.flatMap((g) => g.lines).reduce((n, l) => n + l.awaitingEod, 0);
-    expect(awaiting).toBe(2);
 
-    // The row survives while it waits, deliberately: a figure that dropped with
-    // no explanation reads as data loss.
-    expect(after!.held.length).toBeGreaterThan(0);
+    /**
+     * Nothing is owed, so nothing appears under "still holding" — a row reading
+     * "Box 901 · 0" under a "Return 0 items" button is one a volunteer has to
+     * read, decide about and ignore on every lookup.
+     */
+    expect(after?.held).toHaveLength(0);
+
+    // But the figure is still stated, or a box vanishing reads as data loss.
+    expect(after?.awaitingEod).toBe(2);
   });
 
   it("01 · and returning does NOT make the box collectable again", async () => {
@@ -203,9 +207,11 @@ describe("the quantities move correctly", () => {
       lines: [{ itemId: line.itemId, qtyGood: 2, qtyDamaged: 0, qtyLost: 0 }],
     });
 
-    const after = (await getPersonDesk(sid("02")))!.held[0]!.lines[0]!;
+    const desk = await getPersonDesk(sid("02"));
+    const after = desk!.held[0]!.lines[0]!;
     expect(after.stillOwed).toBe(3);
-    expect(after.awaitingEod).toBe(2);
+    // Partly returned: the row stays because there is still something to chase.
+    expect(desk?.awaitingEod).toBe(2);
   });
 
   it("02 · the cap is per person and item, and refuses more than they owe", async () => {
@@ -242,13 +248,14 @@ describe("the quantities move correctly", () => {
     expect(item.damagedQty).toBe(before.damagedQty + 1);
     expect(item.lostQty).toBe(before.lostQty + 1);
 
-    // All three settled the debt.
-    const after = (await getPersonDesk(sid("03")))!.held[0]!.lines[0]!;
-    expect(after.stillOwed).toBe(line.stillOwed - 3);
+    // All three settled the debt, so nothing is owed and the row is gone.
+    const desk = await getPersonDesk(sid("03"));
+    expect(line.stillOwed).toBe(3);
+    expect(desk?.held).toHaveLength(0);
 
-    // Damaged and lost need no shelf count, so they skip the EoD queue.
+    // Damaged and lost need no shelf count, so they skip the end-of-day queue.
     // Only the GOOD unit is waiting.
-    expect(after.awaitingEod).toBe(1);
+    expect(desk?.awaitingEod).toBe(1);
   });
 
   it("04 · a return records WHICH check-out it repays", async () => {
@@ -365,11 +372,12 @@ describe("the cancellation matrix", () => {
       personId: person["06"]!,
       lines: [{ itemId: prop, qtyGood: 4, qtyDamaged: 0, qtyLost: 0 }],
     });
-    expect((await getPersonDesk(sid("06")))!.held[0]!.lines[0]!.stillOwed).toBe(0);
+    // Nothing owed, so nothing to chase them for.
+    expect((await getPersonDesk(sid("06")))?.held).toHaveLength(0);
 
     await cancelReturn(returnId, "wrong person");
 
-    // They owe it again.
+    // They owe it again, and the row is back with it.
     expect((await getPersonDesk(sid("06")))!.held[0]!.lines[0]!.stillOwed).toBe(owedBefore);
 
     // The allocation is REVERSED, not gone: a deleted row cannot be audited.
