@@ -6,7 +6,7 @@ import type { ItemType } from "@/generated/prisma/client";
  * The human-facing identifier — printed, spoken at the desk, typed into search.
  * It is NOT the primary key: human identifiers get corrected, and with a
  * separate internal id, fixing a mislabelled code is a one-row update rather
- * than a cascade through every loan and shipment that referenced it.
+ * than a cascade through every loan that referenced it.
  */
 
 const PREFIX: Record<ItemType, string> = { PROP: "P", COSTUME: "C" };

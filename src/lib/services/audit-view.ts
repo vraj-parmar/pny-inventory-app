@@ -41,16 +41,6 @@ export const ACTION_GROUPS = {
     "GROUP_PACKED",
     "GROUP_LEAD_CHANGED",
   ],
-  transit: [
-    "SHIPMENT_CREATED",
-    "SHIPMENT_UPDATED",
-    "SHIPMENT_DEPARTED",
-    "SHIPMENT_DEPARTURE_UNDONE",
-    "SHIPMENT_ARRIVED",
-    "SHIPMENT_ARRIVAL_UNDONE",
-    "SHIPMENT_RECEIVED",
-    "SHIPMENT_DISCREPANCY_RECORDED",
-  ],
   users: [
     "USER_CREATED",
     "USER_ROLE_CHANGED",
@@ -82,7 +72,6 @@ export const ACTION_GROUP_LABELS: Record<ActionGroup, string> = {
   eod: "End-of-day",
   items: "Items",
   groups: "Groups",
-  transit: "Transit",
   users: "Volunteers",
   data: "Data and exports",
 };

@@ -116,7 +116,6 @@ export default async function DashboardPage() {
           <Progress done>Navigation shell</Progress>
           <Progress>Inventory and people admin</Progress>
           <Progress>Directory and catalogue import</Progress>
-          <Progress>Paris receiving</Progress>
         </ul>
       </section>
     </div>

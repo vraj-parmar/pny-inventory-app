@@ -18,8 +18,6 @@ export type IconName =
   | "returns"
   | "eod"
   | "inventory"
-  | "transit"
-  | "receiving"
   | "groups"
   | "admin"
   | "users"
@@ -44,7 +42,6 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { href: "/returns", label: "Returns due", shortLabel: "Returns", capability: "overdue.view", icon: "returns", primary: true },
   { href: "/eod", label: "End-of-day checks", shortLabel: "EoD", capability: "eod.verify", icon: "eod" },
   { href: "/inventory", label: "Inventory", shortLabel: "Items", capability: "item.view", icon: "inventory" },
-  { href: "/transit", label: "Transit & receiving", shortLabel: "Transit", capability: "transit.view", icon: "receiving" },
   { href: "/groups", label: "Groups", shortLabel: "Groups", capability: "group.manage", icon: "groups" },
   { href: "/admin", label: "Admin", shortLabel: "Admin", capability: "item.manage", icon: "admin" },
   { href: "/admin/users", label: "Users", shortLabel: "Users", capability: "user.manage", icon: "users" },

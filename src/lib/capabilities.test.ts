@@ -45,9 +45,6 @@ const EXPECTED: Record<Capability, Role[]> = {
   "group.checkout": ["VOLUNTEER", "EOD_CHECKER", "LOGISTICS", "ADMIN", "OWNER"],
   "dashboard.view": ["VOLUNTEER", "EOD_CHECKER", "LOGISTICS", "ADMIN", "OWNER"],
   "eod.verify": ["EOD_CHECKER", "ADMIN", "OWNER"],
-  "transit.view": ["LOGISTICS", "ADMIN", "OWNER"],
-  "transit.manage": ["LOGISTICS", "ADMIN", "OWNER"],
-  "receiving.perform": ["LOGISTICS", "ADMIN", "OWNER"],
   "item.manage": ["ADMIN", "OWNER"],
   "item.adjustStock": ["ADMIN", "OWNER"],
   "group.manage": ["ADMIN", "OWNER"],
@@ -93,7 +90,7 @@ describe("role hierarchy", () => {
   it("keeps LOGISTICS and EOD_CHECKER as siblings, not a chain", () => {
     // The trap a numeric rank would fall into: neither inherits the other.
     expect(hasCapability(holder("LOGISTICS"), "eod.verify")).toBe(false);
-    expect(hasCapability(holder("EOD_CHECKER"), "transit.manage")).toBe(false);
+    expect(hasCapability(holder("EOD_CHECKER"), "item.manage")).toBe(false);
   });
 
   it("gives both siblings everything VOLUNTEER has", () => {
@@ -105,15 +102,6 @@ describe("role hierarchy", () => {
 });
 
 describe("gender scope", () => {
-  it("requires BOTH for transit and receiving, whatever the role", () => {
-    for (const capability of ["transit.view", "transit.manage", "receiving.perform"] as const) {
-      expect(hasCapability(holder("LOGISTICS", "BOTH"), capability)).toBe(true);
-      // A scope requirement, not a role one.
-      expect(hasCapability(holder("LOGISTICS", "GENTS"), capability)).toBe(false);
-      expect(hasCapability(holder("LOGISTICS", "LADIES"), capability)).toBe(false);
-      expect(hasCapability(holder("ADMIN", "GENTS"), capability)).toBe(false);
-    }
-  });
 
   it("does not restrict item capabilities by scope — the catalogue is shared", () => {
     expect(hasCapability(holder("ADMIN", "GENTS"), "item.manage")).toBe(true);

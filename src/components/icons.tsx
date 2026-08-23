@@ -49,21 +49,6 @@ const PATHS: Record<IconName, React.ReactNode> = {
       <path d="m3 13 9 4.5L21 13" />
     </>
   ),
-  transit: (
-    <>
-      <path d="M2 16V9a1 1 0 0 1 1-1h10v8" />
-      <path d="M13 11h4l3 3v2h-7" />
-      <circle cx="7" cy="17" r="1.8" />
-      <circle cx="17" cy="17" r="1.8" />
-    </>
-  ),
-  receiving: (
-    <>
-      <path d="M4 9h16v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9Z" />
-      <path d="M3 5.5A1.5 1.5 0 0 1 4.5 4h15A1.5 1.5 0 0 1 21 5.5V9H3V5.5Z" />
-      <path d="M10 13h4" />
-    </>
-  ),
   groups: (
     <>
       <circle cx="9" cy="8" r="3" />

@@ -30,9 +30,6 @@ export const CAPABILITIES = [
   "group.checkout",
   "dashboard.view",
   "eod.verify",
-  "transit.view",
-  "transit.manage",
-  "receiving.perform",
   "item.manage",
   "item.adjustStock",
   "group.manage",
@@ -65,7 +62,7 @@ export type Capability = (typeof CAPABILITIES)[number];
  *
  * Note this is a TREE, not a straight line. LOGISTICS and EOD_CHECKER are
  * siblings: neither inherits the other, so a logistics user cannot verify
- * returns and an EoD checker cannot manage shipments. A simple numeric rank
+ * returns and an EoD checker cannot manage the catalogue. A simple numeric rank
  * would get that wrong.
  */
 const ROLE_INHERITS: Record<Role, readonly Role[]> = {
@@ -91,7 +88,8 @@ const DIRECT_GRANTS: Record<Role, readonly Capability[]> = {
     "dashboard.view",
   ],
   EOD_CHECKER: ["eod.verify"],
-  LOGISTICS: ["transit.view", "transit.manage", "receiving.perform"],
+  /** Retained until the role collapse in story 1.5; transit was its only duty. */
+  LOGISTICS: [],
   ADMIN: [
     /**
      * Issuing a person who is not in the directory, and retiring one.
@@ -146,10 +144,10 @@ export const ROLE_CAPABILITIES: Record<Role, ReadonlySet<Capability>> = {
 /**
  * How gender scope applies to each capability.
  *
- *   "none"         — items and shipments are not gendered; no subject to check.
+ *   "none"         — items are not gendered; there is no subject to check.
  *   "subject"      — check the subject person's gender against the caller's scope.
  *   "requiresBoth" — the caller must hold BOTH. A scope requirement, not a role
- *                    one: a LOGISTICS user scoped to GENTS cannot manage transit.
+ *                    one: a GENTS-scoped user cannot act where both are needed.
  */
 export type ScopeRule = "none" | "subject" | "requiresBoth";
 
@@ -169,9 +167,6 @@ export const CAPABILITY_SCOPE: Record<Capability, ScopeRule> = {
   "group.checkout": "subject",
   "dashboard.view": "subject",
   "eod.verify": "subject",
-  "transit.view": "requiresBoth",
-  "transit.manage": "requiresBoth",
-  "receiving.perform": "requiresBoth",
   "item.manage": "none",
   "item.adjustStock": "none",
   "group.manage": "subject",

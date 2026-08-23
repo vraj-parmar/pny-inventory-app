@@ -51,13 +51,6 @@ function assertCanAssign(actor: Actor, role: Role, scope: GenderScope): void {
       `Your own access is limited to ${actor.genderScope.toLowerCase()}, so you cannot grant wider access.`,
     );
   }
-  // Transit requires BOTH, so a scoped LOGISTICS user could never do the job.
-  if (role === "LOGISTICS" && scope !== "BOTH") {
-    throw new ServiceError(
-      "VALIDATION_FAILED",
-      "Logistics covers transit and receiving, which are not gender-specific — it needs access to both.",
-    );
-  }
 }
 
 /** Refuses any edit a user makes to their own access. */

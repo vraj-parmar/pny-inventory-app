@@ -110,14 +110,11 @@ export function UserAdmin({
 /**
  * Why an assignment is impossible, or null.
  *
- * Mirrors the service rule rather than replacing it. A LOGISTICS user covers
- * transit and receiving, which are not gendered and therefore require BOTH — so
- * a scoped admin cannot appoint one at all.
+ * Mirrors the service rather than replacing it. Nothing blocks an assignment
+ * today — the one rule that did was transit's, and transit is gone. Kept as the
+ * seam the service can push a reason through.
  */
-function blockerFor(role: Role, scopes: GenderScope[]): string | null {
-  if (role === "LOGISTICS" && !scopes.includes("BOTH")) {
-    return "Logistics covers transit and receiving, which need access to both genders. Your own access is limited, so you cannot assign this role.";
-  }
+function blockerFor(_role: Role, _scopes: GenderScope[]): string | null {
   return null;
 }
 
@@ -147,8 +144,6 @@ function AddUser({
 
   function chooseRole(next: Role) {
     setRole(next);
-    // Transit is not gendered, so this is the only scope that can work.
-    if (next === "LOGISTICS" && scopes.includes("BOTH")) setScope("BOTH");
   }
 
   function prefillFromSid(value: string) {
@@ -462,7 +457,6 @@ function AccessFields({
 }) {
   // Locked rather than hidden: seeing "Both, and why" beats a field that
   // silently vanished.
-  const scopeLocked = role === "LOGISTICS" && !blocker;
 
   return (
     <>
@@ -488,8 +482,6 @@ function AccessFields({
           name="genderScope"
           value={scope}
           onChange={(event) => onScope(event.target.value as GenderScope)}
-          disabled={scopeLocked}
-          className="disabled:bg-surface-sunken disabled:text-ink-soft disabled:opacity-100"
         >
           {scopes.map((value) => (
             <option key={value} value={value}>
@@ -497,11 +489,6 @@ function AccessFields({
             </option>
           ))}
         </Select>
-        {scopeLocked && (
-          <span className="mt-1.5 block text-sm text-ink-soft">
-            Fixed for logistics — transit and receiving are not gender-specific.
-          </span>
-        )}
       </Field>
 
       {blocker && (

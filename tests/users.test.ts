@@ -122,16 +122,6 @@ describe("createUser", () => {
     ).rejects.toMatchObject({ code: "FORBIDDEN" });
   });
 
-  it("refuses a gender-scoped logistics user, whoever asks", async () => {
-    as(OWNER);
-
-    // Transit and receiving are not gendered, so a scoped logistics user could
-    // never do the job — better to refuse than to create a broken account.
-    await expect(
-      createUser({ email: newEmail("scoped-log"), role: "LOGISTICS", genderScope: "GENTS" }),
-    ).rejects.toMatchObject({ code: "VALIDATION_FAILED" });
-  });
-
   it("refuses a duplicate email rather than silently reusing the account", async () => {
     as(OWNER);
     const address = newEmail("dupe");

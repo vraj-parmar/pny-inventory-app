@@ -125,7 +125,7 @@ export function ItemForm({
       <fieldset>
         <legend className="text-sm font-medium text-ink">Location in the tent</legend>
         <p className="mt-1 text-sm text-ink-soft">
-          Leave blank if not yet placed. Usually set during receiving.
+          Leave blank if not yet placed.
         </p>
         <div className="mt-3 grid grid-cols-3 gap-3">
           <Field label="Rack" error={state.fields?.["rack"]} compact>

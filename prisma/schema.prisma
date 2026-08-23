@@ -81,30 +81,6 @@ enum EodStatus {
   FAILED
 }
 
-enum ShipmentMode {
-  CONTAINER
-  VEHICLE
-  AIR
-  HAND_CARRY
-}
-
-/// Only these legs are tracked. USA->London is recorded as ARRIVE_LONDON;
-/// India->Paris direct is recorded as ARRIVE_PARIS. See docs/11-flow-transit.md.
-enum ShipmentLeg {
-  ARRIVE_LONDON
-  LONDON_TO_PARIS
-  ARRIVE_PARIS
-  OUTBOUND_FROM_PARIS
-}
-
-/// RECEIVED is terminal — corrections go through item stock adjustment.
-enum ShipmentStatus {
-  PLANNED
-  DEPARTED
-  ARRIVED
-  RECEIVED
-}
-
 enum EodFailReason {
   NOT_ON_SHELF
   WRONG_QUANTITY
@@ -166,16 +142,6 @@ enum AuditAction {
   GROUP_ALLOCATION_CHANGED
   GROUP_PACKED
   GROUP_LEAD_CHANGED
-
-  // Transit
-  SHIPMENT_CREATED
-  SHIPMENT_UPDATED
-  SHIPMENT_DEPARTED
-  SHIPMENT_DEPARTURE_UNDONE
-  SHIPMENT_ARRIVED
-  SHIPMENT_ARRIVAL_UNDONE
-  SHIPMENT_RECEIVED
-  SHIPMENT_DISCREPANCY_RECORDED
 
   // Users
   USER_CREATED
@@ -243,16 +209,13 @@ model User {
   accounts Account[]
   sessions Session[]
 
-  checkoutsPerformed   CheckoutTransaction[] @relation("CheckoutPerformedBy")
-  returnsPerformed     ReturnTransaction[]   @relation("ReturnPerformedBy")
-  eodChecks            ReturnLine[]          @relation("EodCheckedBy")
-  allocationReversals  ReturnAllocation[]    @relation("AllocationReversedBy")
-  contactUpdates       PersonContact[]       @relation("ContactUpdatedBy")
-  groupPacks           GroupAllocation[]     @relation("GroupPackedBy")
-  shipmentDepartures   Shipment[]            @relation("ShipmentDepartedBy")
-  shipmentArrivals     Shipment[]            @relation("ShipmentArrivedBy")
-  shipmentLineReceipts ShipmentLine[]        @relation("ShipmentLineReceivedBy")
-  settingUpdates       AppSetting[]          @relation("SettingUpdatedBy")
+  checkoutsPerformed  CheckoutTransaction[] @relation("CheckoutPerformedBy")
+  returnsPerformed    ReturnTransaction[]   @relation("ReturnPerformedBy")
+  eodChecks           ReturnLine[]          @relation("EodCheckedBy")
+  allocationReversals ReturnAllocation[]    @relation("AllocationReversedBy")
+  contactUpdates      PersonContact[]       @relation("ContactUpdatedBy")
+  groupPacks          GroupAllocation[]     @relation("GroupPackedBy")
+  settingUpdates      AppSetting[]          @relation("SettingUpdatedBy")
 
   @@index([role])
   @@index([isActive])
@@ -401,7 +364,6 @@ model Item {
   checkoutLines    CheckoutLine[]
   returnLines      ReturnLine[]
   groupAllocations GroupAllocation[]
-  shipmentLines    ShipmentLine[]
 
   @@unique([type, seq])
   @@index([rack, rowLetter, box])
@@ -635,62 +597,6 @@ model GroupAllocation {
 // ===========================================================================
 // Transit
 // ===========================================================================
-
-model Shipment {
-  id        String       @id @default(cuid())
-  reference String
-  mode      ShipmentMode
-  leg       ShipmentLeg
-
-  origin      Location
-  destination Location
-
-  plannedDepartureDate DateTime? @db.Date
-  plannedArrivalDate   DateTime? @db.Date
-
-  departedAt       DateTime?
-  departedByUserId String?
-  departedBy       User?     @relation("ShipmentDepartedBy", fields: [departedByUserId], references: [id], onDelete: SetNull)
-
-  arrivedAt       DateTime?
-  arrivedByUserId String?
-  arrivedBy       User?     @relation("ShipmentArrivedBy", fields: [arrivedByUserId], references: [id], onDelete: SetNull)
-
-  status ShipmentStatus @default(PLANNED)
-  notes  String?
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  lines ShipmentLine[]
-
-  @@index([status])
-  @@index([leg])
-  @@index([plannedArrivalDate])
-}
-
-model ShipmentLine {
-  id String @id @default(cuid())
-
-  shipmentId String
-  shipment   Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
-
-  itemId String
-  item   Item   @relation(fields: [itemId], references: [id])
-
-  expectedQty Int
-  receivedQty Int?
-
-  /// Required when receivedQty differs from expectedQty (FR-85).
-  discrepancyNote String?
-
-  receivedAt       DateTime?
-  receivedByUserId String?
-  receivedBy       User?     @relation("ShipmentLineReceivedBy", fields: [receivedByUserId], references: [id], onDelete: SetNull)
-
-  @@unique([shipmentId, itemId])
-  @@index([itemId])
-}
 
 // ===========================================================================
 // Audit
