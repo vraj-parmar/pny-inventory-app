@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { fromDbDate, type IsoDate } from "@/lib/dates";
 import { visibleGenders } from "@/lib/capabilities";
+import { quantitiesForItems } from "@/lib/quantities";
 import { requireCapability } from "@/lib/service";
 
 /**
@@ -306,22 +307,25 @@ async function outstandingFor(personId: string): Promise<HeldGroup[]> {
   return groups;
 }
 
-/** Availability for display only. The desk re-checks under a lock at confirm. */
+/**
+ * Availability for display only — the desk re-checks under a lock at confirm.
+ *
+ * Delegates to `quantitiesForItems` rather than running its own SQL. The query
+ * this replaced filtered checkout status in a LEFT JOIN condition, which nulls
+ * the transaction but leaves the LINE in the SUM — so a cancelled collection
+ * went on counting against stock forever and the released units never came
+ * back on screen. One source of truth for availability, and this is not it.
+ */
 async function availableByItem(itemIds: string[]): Promise<Map<string, number>> {
   if (itemIds.length === 0) return new Map();
 
-  const rows = await db.$queryRaw<Array<{ itemId: string; available: number }>>`
-    SELECT i.id AS "itemId",
-           (i."totalQty" - i."damagedQty" - i."lostQty"
-             - COALESCE(SUM(cl.qty - cl."verifiedReturnedQty"), 0))::int AS "available"
-    FROM "Item" i
-    LEFT JOIN "CheckoutLine" cl ON cl."itemId" = i.id
-    LEFT JOIN "CheckoutTransaction" ct ON ct.id = cl."transactionId"
-      AND ct.status IN ('AWAITING_HANDOVER', 'COMPLETED')
-    WHERE i.id = ANY(${itemIds}::text[])
-    GROUP BY i.id, i."totalQty", i."damagedQty", i."lostQty"
-  `;
-  return new Map(rows.map((r) => [r.itemId, r.available]));
+  const items = await db.item.findMany({
+    where: { id: { in: itemIds } },
+    select: { id: true, totalQty: true, damagedQty: true, lostQty: true },
+  });
+  const quantities = await quantitiesForItems(db, items);
+
+  return new Map([...quantities].map(([id, q]) => [id, q.available]));
 }
 
 /**

@@ -14,8 +14,8 @@ import { PrismaClient } from "../src/generated/prisma/client";
  *   npx tsx prisma/seed-scenarios.ts          seed or refresh them
  *   npx tsx prisma/seed-scenarios.ts --clear  remove them again
  *
- * SAFETY. It only ever touches SIDs in the D-xxx range and the boxes those
- * people lead. The member directory and the real prop catalogue are read,
+ * SAFETY. It only ever touches SIDs beginning 99 and the boxes those people
+ * lead, and it refuses to run if the directory already holds one of them. The member directory and the real prop catalogue are read,
  * never written — nothing here can reach a real person or a real item.
  *
  * Re-running is safe: it clears its own rows first, so the scenarios go back to
@@ -26,7 +26,15 @@ const db = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
 });
 
-const DEMO_SID = "D-";
+/**
+ * Demo SIDs are NUMBERS, like the real ones.
+ *
+ * The desk field is a numeric keypad because every real SID is a number, so a
+ * demo person called "D-01" is testing a path no volunteer will ever take —
+ * and testing it on a laptop keyboard hides how the thing actually behaves in
+ * a tent. 99xxx sits clear of the directory's five-digit range.
+ */
+const DEMO_SID = "99";
 
 /**
  * Box labels start here. Demo boxes have to READ like real ones — "Box 901" is
@@ -50,7 +58,7 @@ interface Scenario {
 
 const SCENARIOS: Scenario[] = [
   {
-    sid: "D-01",
+    sid: "99001",
     firstName: "Amit",
     surname: "Group-Lead",
     gender: "GENTS",
@@ -59,7 +67,7 @@ const SCENARIOS: Scenario[] = [
     costumes: [],
   },
   {
-    sid: "D-02",
+    sid: "99002",
     firstName: "Priya",
     surname: "Costume-Only",
     gender: "LADIES",
@@ -68,7 +76,7 @@ const SCENARIOS: Scenario[] = [
     costumes: [{ event: "A" }],
   },
   {
-    sid: "D-03",
+    sid: "99003",
     firstName: "Ravi",
     surname: "Both",
     gender: "GENTS",
@@ -77,7 +85,7 @@ const SCENARIOS: Scenario[] = [
     costumes: [{ event: "A" }],
   },
   {
-    sid: "D-04",
+    sid: "99004",
     firstName: "Nisha",
     surname: "Two-Days",
     gender: "LADIES",
@@ -89,7 +97,7 @@ const SCENARIOS: Scenario[] = [
     costumes: [{ event: "A" }, { event: "B" }],
   },
   {
-    sid: "D-05",
+    sid: "99005",
     firstName: "Sanjay",
     surname: "Nothing",
     gender: "GENTS",
@@ -98,7 +106,7 @@ const SCENARIOS: Scenario[] = [
     costumes: [],
   },
   {
-    sid: "D-06",
+    sid: "99006",
     firstName: "Meera",
     surname: "Two-Boxes",
     gender: "LADIES",
@@ -110,7 +118,7 @@ const SCENARIOS: Scenario[] = [
     costumes: [],
   },
   {
-    sid: "D-07",
+    sid: "99007",
     firstName: "Kiran",
     surname: "Already-Gone",
     gender: "GENTS",
@@ -120,7 +128,7 @@ const SCENARIOS: Scenario[] = [
     preCollected: true,
   },
   {
-    sid: "D-08",
+    sid: "99008",
     firstName: "Deepa",
     surname: "Half-Gone",
     gender: "LADIES",
@@ -165,6 +173,22 @@ async function main() {
 
   const removed = await clear();
   if (removed.people > 0) console.log(`Cleared ${removed.people} demo people from a previous run.\n`);
+
+  /**
+   * Never write over a real person. The 99xxx range is chosen to be clear of
+   * the directory, but "chosen to be" is not "checked to be", and the cost of
+   * being wrong is a member's record replaced by a fixture.
+   */
+  const clash = await db.person.findMany({
+    where: { sid: { in: SCENARIOS.map((s) => s.sid) } },
+    select: { sid: true },
+  });
+  if (clash.length > 0) {
+    throw new Error(
+      `The directory already holds ${clash.map((c) => c.sid).join(", ")}. ` +
+        "Pick a different demo range rather than overwriting real people.",
+    );
+  }
 
   const events = await db.event.findMany({
     where: { isActive: true },
@@ -278,7 +302,7 @@ async function main() {
   console.log(
     `\nSeeded ${SCENARIOS.length} demo people against ${eventOf.A.name} and ${eventOf.B.name}.`,
   );
-  console.log("Type any D-xx into the check-out screen. Re-run to reset them.");
+  console.log("Type any of these into the desk. Re-run to reset them.");
 }
 
 main()
