@@ -34,6 +34,14 @@ const PATHS: Record<IconName, React.ReactNode> = {
       <path d="m3 13 9 4.5L21 13" />
     </>
   ),
+  // An open crate with a tick — the box, and the counting of it.
+  packing: (
+    <>
+      <path d="M4 8.5h16v11a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-11Z" />
+      <path d="M3 5.5h18v3H3v-3Z" />
+      <path d="m9 14 2.2 2.2L15.5 12" />
+    </>
+  ),
   admin: (
     <>
       <path d="M12 3.5 20 7v5.5c0 4.2-3.2 7.3-8 8.5-4.8-1.2-8-4.3-8-8.5V7l8-3.5Z" />

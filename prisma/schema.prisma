@@ -129,12 +129,24 @@ enum AuditAction {
   ITEM_LOCATION_SET
   ITEM_STOCK_ADJUSTED
 
-  // Groups
+  /// Groups are gone; Box replaced them. These values are RETAINED and unused
+  /// because `AuditLog` is append-only and rows already carry them — removing a
+  /// value from the enum would make those rows undecodable.
   GROUP_CREATED
   GROUP_UPDATED
   GROUP_ALLOCATION_CHANGED
   GROUP_PACKED
   GROUP_LEAD_CHANGED
+
+  /// Allocation, the successors to the GROUP_ values above.
+  ///
+  /// One box or one costume allocation created, changed or removed — whether by
+  /// a paste or by hand on the setup screens. BOX_PACKED is written once, when
+  /// a box is declared packed or un-packed, and carries the counts. Ticking a
+  /// single line writes nothing: it is a revisable draft, and a row per tick
+  /// would bury the entry that matters (invariant 20a).
+  ALLOCATION_CHANGED
+  BOX_PACKED
 
   // Users
   USER_CREATED
@@ -630,7 +642,20 @@ model Box {
   /// Free text from the source sheet — "Shehnai Players". Not modelled.
   groupName String?
 
+  /// Has somebody physically counted what is in here?
+  ///
+  /// While false, `BoxItem.plannedQty` is what the desk offers. The moment this
+  /// flips true, `packedQty` becomes the truth instead — the count of what was
+  /// actually found. Unlike `collectedAt` this is REVERSIBLE: a plan that
+  /// changes makes the count stale, so editing contents or re-pasting the sheet
+  /// clears it and the box goes back into the packing queue.
   isPacked Boolean @default(false)
+
+  /// Who declared it packed, and when. Kept for the conversation that follows a
+  /// shortfall found later — somebody counted this, and it is worth knowing who.
+  /// A bare user id, matching how `collectedByPersonId` is stored.
+  packedAt       DateTime?
+  packedByUserId String?
 
   /// Set once, never cleared. A box is collected exactly once: it is one
   /// physical object, and two desks must not both hand it over. Returning its

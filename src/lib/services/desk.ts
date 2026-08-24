@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { fromDbDate, type IsoDate } from "@/lib/dates";
+import { issuableLines, issuableQty, shortfall } from "@/lib/boxes";
 import { visibleGenders } from "@/lib/capabilities";
 import { quantitiesForItems } from "@/lib/quantities";
 import { requireCapability } from "@/lib/service";
@@ -34,7 +35,16 @@ export interface DueLine {
   itemId: string;
   code: string;
   name: string;
+  /**
+   * What to hand over. The PACKED count once somebody has counted the box, the
+   * plan until then — see `issuableQty` in `src/lib/boxes.ts`.
+   */
+  qty: number;
+  /** What the sheet said. Kept beside `qty` purely to show a shortfall. */
   plannedQty: number;
+  /** `plannedQty - qty` on a packed box, else 0. Never invented for a box
+   *  nobody has opened. */
+  shortfall: number;
   available: number;
 }
 
@@ -172,7 +182,11 @@ export async function getPersonDesk(sid: string): Promise<PersonDesk | null> {
         groupName: true,
         isPacked: true,
         items: {
-          select: { plannedQty: true, item: { select: { id: true, code: true, name: true } } },
+          select: {
+            plannedQty: true,
+            packedQty: true,
+            item: { select: { id: true, code: true, name: true } },
+          },
         },
       },
     }),
@@ -220,14 +234,23 @@ export async function getPersonDesk(sid: string): Promise<PersonDesk | null> {
         label: box.label,
         groupName: box.groupName,
         isPacked: box.isPacked,
-        lines: box.items.map((line) => ({
+        /**
+         * A line counted at zero is not in the crate, so it is dropped here
+         * rather than shown as "×0" — the desk is a to-do list, and a row
+         * nobody can action is one every volunteer reads and ignores.
+         */
+        lines: issuableLines(box.items, box.isPacked).map((line) => ({
           itemId: line.item.id,
           code: line.item.code,
           name: line.item.name,
+          qty: issuableQty(line, box.isPacked),
           plannedQty: line.plannedQty,
+          shortfall: shortfall(line, box.isPacked),
           available: stock.get(line.item.id) ?? 0,
         })),
-      })),
+      }))
+      /** A packed box counted empty holds nothing. It leaves with its lines. */
+      .filter((box) => box.lines.length > 0),
     costumes: allocations
       .filter((a) => a.eventId === event.id)
       .map((a) => ({

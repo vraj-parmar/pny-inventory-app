@@ -43,6 +43,10 @@ const EXPECTED: Record<Capability, Role[]> = {
   "item.view": ["VOLUNTEER", "EOD_CHECKER", "LOGISTICS", "ADMIN", "OWNER"],
   "overdue.view": ["VOLUNTEER", "EOD_CHECKER", "LOGISTICS", "ADMIN", "OWNER"],
   "group.checkout": ["VOLUNTEER", "EOD_CHECKER", "LOGISTICS", "ADMIN", "OWNER"],
+  // Everybody, because packing happens in a store room and the people doing it
+  // are whoever is in the room. Strictly weaker than `item.manage`: a packer
+  // records what they FOUND, never what the box is supposed to hold.
+  "box.pack": ["VOLUNTEER", "EOD_CHECKER", "LOGISTICS", "ADMIN", "OWNER"],
   "dashboard.view": ["VOLUNTEER", "EOD_CHECKER", "LOGISTICS", "ADMIN", "OWNER"],
   "eod.verify": ["EOD_CHECKER", "ADMIN", "OWNER"],
   "item.manage": ["ADMIN", "OWNER"],

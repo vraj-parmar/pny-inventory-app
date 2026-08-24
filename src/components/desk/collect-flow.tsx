@@ -99,10 +99,13 @@ export function CollectFlow({ initial, today }: { initial: PersonDesk; today: st
           itemId: line.itemId,
           code: line.code,
           name: line.name,
+          // `line.qty` is already the packed count where the box has been
+          // counted, so a short pack charges the short number.
+          //
           // Capped at what is on the shelf: a plan reserves nothing, so it can
           // outrun stock, and prefilling a doomed quantity lights up a button
           // that cannot succeed. The server re-checks under a lock anyway.
-          qty: Math.min(line.plannedQty, line.available),
+          qty: Math.min(line.qty, line.available),
           boxId: box.boxId,
           boxLabel: box.label,
           bags: [],
@@ -373,8 +376,17 @@ function EventCard({
                           {line.name}
                         </span>
                         <span className="tabular shrink-0 text-ink-soft">
-                          ×{line.plannedQty}
-                          {line.available < line.plannedQty && (
+                          ×{line.qty}
+                          {/* What was counted is what goes out. The plan stays
+                              visible so nobody has to wonder why it is 6 and
+                              the spreadsheet said 8. */}
+                          {line.shortfall > 0 && (
+                            <span className="text-ink-faint">
+                              {" "}
+                              · planned {line.plannedQty}, {line.shortfall} short
+                            </span>
+                          )}
+                          {line.available < line.qty && (
                             <span className="text-warn"> · only {line.available} left</span>
                           )}
                         </span>

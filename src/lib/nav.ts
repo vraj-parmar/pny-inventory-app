@@ -16,6 +16,7 @@ export type IconName =
   | "returns"
   | "eod"
   | "inventory"
+  | "packing"
   | "admin"
   | "users"
   | "audit";
@@ -44,6 +45,13 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { href: "/", label: "Desk", shortLabel: "Desk", capability: "person.lookup", icon: "dashboard", primary: true },
   { href: "/owed", label: "Still owed", shortLabel: "Owed", capability: "overdue.view", icon: "returns", primary: true },
   { href: "/eod", label: "End-of-day checks", shortLabel: "EoD", capability: "eod.verify", icon: "eod", primary: true },
+  /**
+   * Its own destination rather than a corner of Setup, and that follows from
+   * who does it: packing happens in a store room, on a phone, and everybody
+   * from VOLUNTEER up holds `box.pack` — while Setup is ADMIN-only. Filing it
+   * under Setup would hide it from exactly the people doing the work.
+   */
+  { href: "/packing", label: "Packing", shortLabel: "Packing", capability: "box.pack", icon: "packing" },
   { href: "/setup", label: "Setup", shortLabel: "Setup", capability: "item.manage", icon: "inventory" },
   { href: "/people", label: "People", shortLabel: "People", capability: "person.createTemporary", icon: "admin" },
   { href: "/access", label: "Access", shortLabel: "Access", capability: "user.manage", icon: "users" },

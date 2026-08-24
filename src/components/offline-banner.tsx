@@ -14,11 +14,20 @@ import { useEffect, useState } from "react";
  * — it stays until connectivity returns, and points at the paper fallback in
  * the runbook.
  */
-export function OfflineBanner() {
-  const [offline, setOffline] = useState(false);
+/**
+ * Are we online?
+ *
+ * Starts `true` and corrects on mount, because the server cannot know and
+ * rendering the whole app as broken for one frame is worse than the rare
+ * opposite. Screens that WRITE use this to disable their controls — the banner
+ * says the connection is gone, and a live button beside that message invites a
+ * tap that cannot land.
+ */
+export function useOnline(): boolean {
+  const [online, setOnline] = useState(true);
 
   useEffect(() => {
-    const update = () => setOffline(!navigator.onLine);
+    const update = () => setOnline(navigator.onLine);
     update();
     window.addEventListener("online", update);
     window.addEventListener("offline", update);
@@ -27,6 +36,12 @@ export function OfflineBanner() {
       window.removeEventListener("offline", update);
     };
   }, []);
+
+  return online;
+}
+
+export function OfflineBanner() {
+  const offline = !useOnline();
 
   if (!offline) return null;
 

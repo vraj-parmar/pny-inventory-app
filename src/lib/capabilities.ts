@@ -28,6 +28,7 @@ export const CAPABILITIES = [
   "item.view",
   "overdue.view",
   "group.checkout",
+  "box.pack",
   "dashboard.view",
   "eod.verify",
   "item.manage",
@@ -85,6 +86,15 @@ const DIRECT_GRANTS: Record<Role, readonly Capability[]> = {
     "item.view",
     "overdue.view",
     "group.checkout",
+    /**
+     * Packing a box, counting its contents and ticking them off.
+     *
+     * Granted from VOLUNTEER up, because packing happens in a store room on a
+     * phone and the people doing it are whoever is in the room. Note this is
+     * strictly weaker than `item.manage`: a packer records what they FOUND, and
+     * cannot change what the box is supposed to hold.
+     */
+    "box.pack",
     "dashboard.view",
   ],
   EOD_CHECKER: ["eod.verify"],
@@ -165,6 +175,14 @@ export const CAPABILITY_SCOPE: Record<Capability, ScopeRule> = {
   "item.view": "none",
   "overdue.view": "subject",
   "group.checkout": "subject",
+  /**
+   * "none", deliberately. A box is a crate of props, and counting what is in it
+   * is not serving anybody — the lead's name appears only so the packer knows
+   * whose box they are holding. Scoping it would stop a gents-scoped packer
+   * counting a ladies group's crate, which is a store-room nuisance protecting
+   * nothing: no phone number reaches a packing screen.
+   */
+  "box.pack": "none",
   "dashboard.view": "subject",
   "eod.verify": "subject",
   "item.manage": "none",
