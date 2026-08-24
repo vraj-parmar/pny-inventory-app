@@ -155,6 +155,14 @@ function Shell({
               {r.allocationsCreated} allocation(s) created, {r.allocationsUpdated} updated
             </li>
           )}
+          {/* Somebody physically counted those crates. Discarding that work
+              silently is how the packing team finds out by accident. */}
+          {r.packingReset > 0 && (
+            <li className="text-warn">
+              {r.packingReset} packed box(es) went back in the queue — their counts were taken
+              against the old plan and need doing again
+            </li>
+          )}
         </ul>
 
         <Skipped rows={r.skipped} />

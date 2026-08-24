@@ -493,6 +493,39 @@ describe("the queue", () => {
   });
 });
 
+describe("a re-paste wins, and says what it cost", () => {
+  it("puts a packed box back in the queue and reports it", async () => {
+    const { applyBoxAllocations } = await import("@/lib/services/allocations");
+
+    await makeBox("PASTED", [{ itemId: prop, plannedQty: 4 }]);
+    await pack("PASTED", { [prop]: 4 });
+
+    const label = `KPASTED-${SUFFIX}`;
+    const code = (await db.item.findUniqueOrThrow({
+      where: { id: prop },
+      select: { code: true },
+    })).code;
+    const eventName = (await db.event.findUniqueOrThrow({
+      where: { id: eventId },
+      select: { name: true },
+    })).name;
+
+    const result = await applyBoxAllocations(
+      `${eventName}\t${label}\t${sid("PASTED")}\tGroup PASTED\t${code}\t9`,
+    );
+
+    // The sheet wins — but not quietly.
+    expect(result.boxesUpdated).toBe(1);
+    expect(result.packingReset).toBe(1);
+
+    const after = await getBoxToPack(box["PASTED"]!);
+    expect(after!.isPacked).toBe(false);
+    expect(after!.lines[0]!.plannedQty).toBe(9);
+    // The contents were replaced wholesale, so the old count went with them.
+    expect(after!.lines[0]!.packedQty).toBeNull();
+  });
+});
+
 describe("access", () => {
   it("is open to a volunteer, because packing happens where volunteers are", async () => {
     await db.user.update({ where: { id: TEST_USER_ID }, data: { role: "VOLUNTEER" } });

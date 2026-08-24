@@ -33,6 +33,14 @@ export interface ApplyAllocationsResult {
   itemsPlaced: number;
   allocationsCreated: number;
   allocationsUpdated: number;
+  /**
+   * Boxes that had been packed and were put back in the queue.
+   *
+   * Reported rather than left silent: somebody has physically counted those
+   * crates, and a paste that quietly discards that work is one nobody finds out
+   * about until the packing team is asked why a box is unticked.
+   */
+  packingReset: number;
   /** Rows the planner dropped, plus rows nothing in the database matched. */
   skipped: SkippedRow[];
   warnings: string[];
@@ -68,6 +76,7 @@ export async function applyBoxAllocations(input: string): Promise<ApplyAllocatio
     itemsPlaced: 0,
     allocationsCreated: 0,
     allocationsUpdated: 0,
+    packingReset: 0,
     skipped: [...plan.skipped],
     warnings: [...plan.warnings],
   };
@@ -152,7 +161,7 @@ export async function applyBoxAllocations(input: string): Promise<ApplyAllocatio
       for (const box of byBox.values()) {
         const existing = await tx.box.findUnique({
           where: { eventId_label: { eventId: box.eventId, label: box.label } },
-          select: { id: true, collectedAt: true },
+          select: { id: true, collectedAt: true, isPacked: true },
         });
 
         if (existing?.collectedAt) {
@@ -167,9 +176,25 @@ export async function applyBoxAllocations(input: string): Promise<ApplyAllocatio
 
         let boxId: string;
         if (existing) {
+          /**
+           * The sheet wins, and the packing goes with it.
+           *
+           * Whatever was counted was counted against the OLD plan, so leaving
+           * `isPacked` set would leave the desk handing over numbers taken from
+           * a box that has since changed. Back in the queue it goes, and the
+           * count is reported so nobody's work disappears quietly.
+           */
+          if (existing.isPacked) result.packingReset++;
+
           await tx.box.update({
             where: { id: existing.id },
-            data: { leadPersonId: box.leadPersonId, groupName: box.groupName },
+            data: {
+              leadPersonId: box.leadPersonId,
+              groupName: box.groupName,
+              isPacked: false,
+              packedAt: null,
+              packedByUserId: null,
+            },
           });
           // Replace the contents wholesale: the paste is the plan, and a box
           // that lost an item must actually lose it.
@@ -233,6 +258,7 @@ export async function applyCostumeAllocations(input: string): Promise<ApplyAlloc
     itemsPlaced: 0,
     allocationsCreated: 0,
     allocationsUpdated: 0,
+    packingReset: 0,
     skipped: [...plan.skipped],
     warnings: [...plan.warnings],
   };
