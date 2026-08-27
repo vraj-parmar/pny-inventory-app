@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 
 import {
   cancelCollectionAction,
@@ -433,13 +433,42 @@ function Extras({
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<ExtraItem[]>([]);
   const [pending, startTransition] = useTransition();
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  /**
+   * Debounced, and with a two-character floor.
+   *
+   * This fired straight out of `onChange`, so typing "dupatta" was seven server
+   * actions — and each one is an `ILIKE` across the catalogue PLUS
+   * `quantitiesForItems`, which aggregates `CheckoutLine ⋈ CheckoutTransaction`.
+   * On a database billed by compute-time that is the most expensive keystroke
+   * in the app.
+   *
+   * 250 ms is below the point a volunteer notices a wait and above the gap
+   * between keystrokes, so a whole word costs one query. `searchPeople` already
+   * enforced the same two-character floor; this never did, so a single letter
+   * scanned the catalogue for nothing.
+   */
+  useEffect(() => () => {
+    if (timer.current) clearTimeout(timer.current);
+  }, []);
 
   const search = (value: string) => {
     setQuery(value);
-    startTransition(async () => {
-      const result = await searchExtrasAction(value);
-      if (result.ok) setResults(result.data);
-    });
+    if (timer.current) clearTimeout(timer.current);
+
+    const trimmed = value.trim();
+    if (trimmed.length < 2) {
+      setResults([]);
+      return;
+    }
+
+    timer.current = setTimeout(() => {
+      startTransition(async () => {
+        const result = await searchExtrasAction(trimmed);
+        if (result.ok) setResults(result.data);
+      });
+    }, 250);
   };
 
   return (

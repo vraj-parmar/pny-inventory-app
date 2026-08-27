@@ -56,10 +56,26 @@ export interface EodQueueLine {
   stale: boolean;
 }
 
+/**
+ * How many lines one read will return.
+ *
+ * A cap has to exist — a checker cannot walk ten thousand rows on a phone — but
+ * a SILENT cap is a different thing: it means some lines are never verified and
+ * nothing on the screen admits it.
+ */
+export const EOD_QUEUE_LIMIT = 500;
+
 export interface EodQueue {
   lines: EodQueueLine[];
   awaitingCount: number;
   staleCount: number;
+  /**
+   * Everything outstanding, ignoring the cap. When this exceeds `lines.length`
+   * the screen says so — the alternative is a queue that looks finished and is
+   * not.
+   */
+  totalOutstanding: number;
+  truncated: boolean;
 }
 
 /**
@@ -74,20 +90,27 @@ export async function getEodQueue(): Promise<EodQueue> {
 
   const staleBefore = new Date(Date.now() - STALE_AFTER_HOURS * 3_600_000);
 
-  const rows = await db.returnLine.findMany({
-    where: {
-      returnTransaction: {
-        status: { not: "CANCELLED" },
-        person: { gender: { in: genders } },
-      },
-      OR: [
-        { eodStatus: "AWAITING_EOD" },
-        // Damaged and lost are pre-verified but still shown, so a checker
-        // seeing three items written off knows about it.
-        { eodStatus: "VERIFIED", condition: { not: "GOOD" }, createdAt: { gte: staleBefore } },
-      ],
+  const where = {
+    returnTransaction: {
+      status: { not: "CANCELLED" as const },
+      person: { gender: { in: genders } },
     },
-    select: {
+    OR: [
+      { eodStatus: "AWAITING_EOD" as const },
+      // Damaged and lost are pre-verified but still shown, so a checker
+      // seeing three items written off knows about it.
+      {
+        eodStatus: "VERIFIED" as const,
+        condition: { not: "GOOD" as const },
+        createdAt: { gte: staleBefore },
+      },
+    ],
+  };
+
+  const [rows, totalOutstanding] = await Promise.all([
+    db.returnLine.findMany({
+      where,
+      select: {
       id: true,
       itemId: true,
       condition: true,
@@ -108,8 +131,23 @@ export async function getEodQueue(): Promise<EodQueue> {
         },
       },
     },
-    take: 500,
-  });
+    /**
+     * ORDERED, and the order is not decoration.
+     *
+     * Without an `orderBy` Postgres returns an arbitrary 500 rows, so past that
+     * many outstanding lines a checker silently never saw some of them — and
+     * which ones changed between refreshes. Oldest first means the cap drops
+     * the newest arrivals, which are the ones most likely still on a trolley
+     * rather than waiting on a shelf.
+     *
+     * The walking-order sort still happens in JS afterwards; this is only about
+     * WHICH rows survive the cap.
+     */
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      take: EOD_QUEUE_LIMIT,
+    }),
+    db.returnLine.count({ where }),
+  ]);
 
   const bagsByItem = await bagsForItems(rows.map((row) => row.itemId));
 
@@ -148,6 +186,8 @@ export async function getEodQueue(): Promise<EodQueue> {
 
   return {
     lines,
+    totalOutstanding,
+    truncated: totalOutstanding > lines.length,
     awaitingCount: lines.filter((line) => line.actionable).length,
     staleCount: lines.filter((line) => line.stale).length,
   };

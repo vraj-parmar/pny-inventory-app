@@ -3,7 +3,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { fromDbDate, isValidIsoDate, toDbDate, type IsoDate } from "@/lib/dates";
 import { ServiceError, notFoundOrOutOfScope } from "@/lib/errors";
-import { availableForUpdate } from "@/lib/quantities";
+import { availableForUpdateMany } from "@/lib/quantities";
 import { requireCapability, requireSubjectInScope } from "@/lib/service";
 import { auditedTransaction, lockItems } from "@/lib/tx";
 
@@ -154,12 +154,21 @@ export async function confirmCollection(
     });
     const itemsById = new Map(items.map((item) => [item.id, item]));
 
+    /**
+     * One query covering every item, not one per item.
+     *
+     * This runs with the item locks already held, so each extra round trip was
+     * time a second desk spent blocked on the same crate. Reading them together
+     * shortens the lock hold as well as cutting the queries.
+     */
+    const availableByItem = await availableForUpdateMany(tx, itemIds);
+
     for (const [itemId, want] of wantByItem) {
       const item = itemsById.get(itemId);
       if (!item || !item.isActive) {
         throw new ServiceError("NOT_FOUND", "One of those items no longer exists.");
       }
-      const available = await availableForUpdate(tx, itemId);
+      const available = availableByItem.get(itemId) ?? 0;
       if (want > available) {
         // Name the item and the true figure — "insufficient stock" alone leaves
         // the volunteer guessing which of five lines is the problem.

@@ -29,6 +29,19 @@ export default async function EodPage() {
         </p>
       </header>
 
+      {/* A capped list that does not say so is a queue that looks finished and
+          is not. Oldest first, so what is hidden is the newest arrivals. */}
+      {queue.truncated && (
+        <Card tone="info" padding="sm" className="mb-4">
+          <p className="text-sm font-medium text-ink">
+            Showing the oldest {queue.lines.length} of {queue.totalOutstanding} lines.
+          </p>
+          <p className="mt-1 text-sm text-ink-soft">
+            Count these and refresh — the rest will appear.
+          </p>
+        </Card>
+      )}
+
       {queue.staleCount > 0 && (
         <Card tone="warn" padding="sm" className="mb-4">
           <p className="text-sm font-medium text-ink">

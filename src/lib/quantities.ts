@@ -118,34 +118,42 @@ export async function quantitiesForItems(
 }
 
 /**
- * `available` for ONE item, read inside a transaction.
+ * `available` for MANY items at once, read inside a transaction.
  *
- * Always call this after `lockItems` — reading availability without the lock
+ * ALWAYS call this after `lockItems` — reading availability without the lock
  * held is exactly the race that lets two desks oversell the last unit.
+ *
+ * It replaced a single-item version the caller was looping over — one round trip
+ * per item, **with the item locks already held**. That cost twice: a query per
+ * item on a database billed by compute-time, and a lock hold stretched across
+ * every one of those round trips, which is exactly when a second desk is
+ * waiting on the same crate.
+ *
+ * Items absent from the map do not exist; the caller decides what that means.
  */
-export async function availableForUpdate(
+export async function availableForUpdateMany(
   tx: Prisma.TransactionClient,
-  itemId: string,
-): Promise<number> {
-  const rows = await tx.$queryRaw<
-    Array<{ available: bigint }>
-  >`
-    SELECT (
-      i."totalQty" - i."damagedQty" - i."lostQty" - COALESCE((
-        SELECT SUM(cl.qty - cl."verifiedReturnedQty")
-        FROM "CheckoutLine" cl
-        JOIN "CheckoutTransaction" ct ON ct.id = cl."transactionId"
-        WHERE cl."itemId" = i.id
-          AND ct.status = ANY(${COUNTS_AGAINST_STOCK}::"CheckoutStatus"[])
-      ), 0)
-    )::bigint AS "available"
+  itemIds: string[],
+): Promise<Map<string, number>> {
+  if (itemIds.length === 0) return new Map();
+
+  const rows = await tx.$queryRaw<Array<{ itemId: string; available: bigint }>>`
+    SELECT
+      i.id AS "itemId",
+      (
+        i."totalQty" - i."damagedQty" - i."lostQty" - COALESCE((
+          SELECT SUM(cl.qty - cl."verifiedReturnedQty")
+          FROM "CheckoutLine" cl
+          JOIN "CheckoutTransaction" ct ON ct.id = cl."transactionId"
+          WHERE cl."itemId" = i.id
+            AND ct.status = ANY(${COUNTS_AGAINST_STOCK}::"CheckoutStatus"[])
+        ), 0)
+      )::bigint AS "available"
     FROM "Item" i
-    WHERE i.id = ${itemId}
+    WHERE i.id = ANY(${itemIds}::text[])
   `;
 
-  const row = rows[0];
-  if (!row) throw new Error(`Item ${itemId} not found`);
-  return Number(row.available);
+  return new Map(rows.map((row) => [row.itemId, Number(row.available)]));
 }
 
 /**

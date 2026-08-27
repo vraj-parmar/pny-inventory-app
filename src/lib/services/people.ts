@@ -179,33 +179,16 @@ export async function lookupBySid(sid: string): Promise<PersonSummary> {
   return toSummary(person, await countOutstandingItems(person.id));
 }
 
-/** Search by SID, name or item — for on-behalf returns (FR-38). */
-export async function searchPeople(query: string): Promise<PersonSummary[]> {
-  const actor = await requireCapability("person.lookup");
-  const trimmed = query.trim();
-  if (trimmed.length < 2) return [];
-
-  const genders = visibleGenders(actor.genderScope);
-
-  const people = await db.person.findMany({
-    where: {
-      gender: { in: genders },
-      isActive: true,
-      OR: [
-        { sid: { contains: trimmed, mode: "insensitive" } },
-        { firstName: { contains: trimmed, mode: "insensitive" } },
-        { surname: { contains: trimmed, mode: "insensitive" } },
-      ],
-    },
-    select: PERSON_SELECT,
-    orderBy: [{ surname: "asc" }, { firstName: "asc" }],
-    take: 25,
-  });
-
-  return Promise.all(
-    people.map(async (person) => toSummary(person, await countOutstandingItems(person.id))),
-  );
-}
+/**
+ * `searchPeople` used to live here, serving on-behalf returns (FR-38).
+ *
+ * On-behalf was dropped from the design, and nothing has called this since —
+ * not a route, not an action, not a test. It was also the only N+1 use of
+ * `countOutstandingItems`, issuing one count per row across 25 rows, so a
+ * review flagged it as a query to batch. Deleting it is the better fix: the
+ * cheapest query is the one no longer in the codebase, and `browseDirectory`
+ * already does this properly through `countOutstandingForMany`.
+ */
 
 /**
  * THE ONLY read path for a phone number (FR-14, FR-91).

@@ -167,7 +167,7 @@ export async function getPersonDesk(sid: string): Promise<PersonDesk | null> {
   });
   if (!person) return null;
 
-  const [events, boxes, allocations, collectedCount, held] = await Promise.all([
+  const [events, boxes, allocations, held] = await Promise.all([
     db.event.findMany({
       where: { isActive: true },
       orderBy: [{ date: "asc" }, { sortOrder: "asc" }],
@@ -194,15 +194,6 @@ export async function getPersonDesk(sid: string): Promise<PersonDesk | null> {
       where: { personId: person.id, event: { isActive: true }, collectedAt: null },
       select: { id: true, eventId: true, item: { select: { id: true, code: true, name: true } } },
     }),
-    // Only ever used to choose the wording when there is nothing left.
-    db.box
-      .count({ where: { leadPersonId: person.id, collectedAt: { not: null } } })
-      .then(async (n) =>
-        n +
-        (await db.costumeAllocation.count({
-          where: { personId: person.id, collectedAt: { not: null } },
-        })),
-      ),
     outstandingFor(person.id),
   ]);
 
@@ -280,13 +271,36 @@ export async function getPersonDesk(sid: string): Promise<PersonDesk | null> {
     .flatMap((group) => group.lines)
     .reduce((sum, line) => sum + line.awaitingEod, 0);
 
+  /**
+   * Two COUNTs for one word on the screen, so they only run when that word is
+   * actually needed.
+   *
+   * `alreadyCollected` picks the wording when there is nothing left to collect:
+   * "they have already collected everything" rather than "nothing is allocated
+   * to them", which reads as the system having lost their box. That difference
+   * matters — but only in the empty case, which is the minority of lookups.
+   * Running the counts eagerly meant every SID lookup in the tent paid for a
+   * distinction most of them never drew.
+   */
+  const alreadyCollected =
+    due.length === 0 ? (await countCollected(person.id)) > 0 : false;
+
   return {
     person: { ...person, phone: person.contact?.phone ?? null },
     due,
     held: owed,
     awaitingEod,
-    alreadyCollected: due.length === 0 && collectedCount > 0,
+    alreadyCollected,
   };
+}
+
+/** Boxes and costumes this person has already been handed, across all events. */
+async function countCollected(personId: string): Promise<number> {
+  const [boxes, costumes] = await Promise.all([
+    db.box.count({ where: { leadPersonId: personId, collectedAt: { not: null } } }),
+    db.costumeAllocation.count({ where: { personId, collectedAt: { not: null } } }),
+  ]);
+  return boxes + costumes;
 }
 
 /**
