@@ -1,0 +1,46 @@
+# Local Postgres for development and tests.
+#
+# WHY THIS EXISTS: Neon bills compute-hours, not queries. Every `npm test` woke
+# the test branch for a ~100-second suite and then held it for the whole
+# autosuspend window, and every save against `next dev` re-woke the dev branch.
+# Across a four-week build that was most of the compute bill — and none of it
+# was the event. Neon now wakes only for production and CI.
+#
+# Postgres 17 because Neon runs 17.11, and a version skew would mean the suite
+# proves something about a database the event does not use. It also means the
+# container's own pg_dump/psql can talk to Neon, which a Homebrew 14 client
+# cannot.
+#
+#   docker compose up -d          start
+#   docker compose down           stop, keeping the data
+#   docker compose down -v        stop and wipe
+#
+# `prisma.config.ts` already falls back from DIRECT_DATABASE_URL to
+# DATABASE_URL, so a plain local Postgres needs no further configuration.
+
+services:
+  db:
+    image: postgres:17
+    container_name: pny-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: pny
+      POSTGRES_PASSWORD: pny
+      POSTGRES_DB: pny_dev
+    ports:
+      # Host 5432. Homebrew's postgresql@14 is installed but not running; if you
+      # ever start it, change this to 5433 and update the URLs in .env.
+      - "5432:5432"
+    volumes:
+      - pny-pgdata:/var/lib/postgresql/data
+      - ./docker/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # `docker compose up -d --wait` blocks on this, so a script can start the
+      # database and immediately migrate without a sleep.
+      test: ["CMD-SHELL", "pg_isready -U pny -d pny_dev"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  pny-pgdata:
