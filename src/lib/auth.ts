@@ -1,5 +1,5 @@
 import { PrismaAdapter } from "@auth/prisma-adapter";
-import NextAuth from "next-auth";
+import NextAuth, { type NextAuthConfig } from "next-auth";
 import type { Adapter } from "next-auth/adapters";
 import Google from "next-auth/providers/google";
 
@@ -40,7 +40,15 @@ const adapter: Adapter = {
   },
 };
 
-export const { handlers, auth, signIn, signOut } = NextAuth({
+/**
+ * Named rather than inlined into `NextAuth(...)` so it can be asserted on.
+ *
+ * `src/lib/auth.test.ts` checks that the strategy is still `"database"`, because
+ * `requireUser` builds the actor from `session.user` and that is only safe while
+ * the adapter is re-reading the User row on every request. See the long note in
+ * `src/lib/service.ts`.
+ */
+export const authConfig = {
   adapter,
   session: { strategy: "database" },
   trustHost: true,
@@ -151,4 +159,6 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       });
     },
   },
-});
+} satisfies NextAuthConfig;
+
+export const { handlers, auth, signIn, signOut } = NextAuth(authConfig);

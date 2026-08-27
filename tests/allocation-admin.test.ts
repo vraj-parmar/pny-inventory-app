@@ -26,7 +26,14 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 const TEST_USER_ID = "test-user-alloc-admin";
 
 vi.mock("@/lib/auth", () => ({
-  auth: async () => ({ user: { id: TEST_USER_ID } }),
+  /**
+   * Reads the user row, exactly as the adapter's Session ⋈ User join does, so
+   * a role or scope changed mid-test takes effect on the next call.
+   */
+  auth: async () => {
+    const { sessionForUser } = await import("./auth-mock");
+    return sessionForUser(TEST_USER_ID);
+  },
   signIn: async () => undefined,
   signOut: async () => undefined,
   handlers: {},
