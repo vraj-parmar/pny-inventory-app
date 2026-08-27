@@ -140,7 +140,14 @@ export default async function AuditPage({
 
       {overview.byGroup.length > 0 && (
         <section className="mb-6">
-          <h2 className="mb-2 text-sm font-semibold text-ink">By area</h2>
+          {/* The window is stated, not implied. These counts are bounded so the
+              aggregates stay cheap as an append-only table grows, and a
+              breakdown that quietly meant "last 30 days" while looking like
+              all-time is the kind of number nobody checks and everybody
+              believes. The totals above are still all-time. */}
+          <h2 className="mb-2 text-sm font-semibold text-ink">
+            By area <span className="font-normal text-ink-faint">· last 30 days</span>
+          </h2>
           <div className="flex flex-wrap gap-2">
             {overview.byGroup.map((row) => (
               <Link

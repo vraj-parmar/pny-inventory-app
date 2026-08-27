@@ -1,10 +1,6 @@
 import type { AuditAction, AuditOutcome, Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
-import {
-  endOfDayInParis,
-  startOfDayInParis,
-  today as todayInParis,
-} from "@/lib/dates";
+import { addDays, endOfDayInParis, startOfDayInParis, today as todayInParis } from "@/lib/dates";
 import { requireCapability } from "@/lib/service";
 
 /**
@@ -198,6 +194,14 @@ export interface AuditOverview {
   recentBreaches: AuditEntry[];
 }
 
+/**
+ * How far back the overview's breakdowns look.
+ *
+ * Long enough to cover the whole event and the days either side of it, short
+ * enough that the aggregates stay bounded as the log grows.
+ */
+const OVERVIEW_WINDOW_DAYS = 30;
+
 export async function getAuditOverview(): Promise<AuditOverview> {
   await requireCapability("audit.view");
 
@@ -205,15 +209,34 @@ export async function getAuditOverview(): Promise<AuditOverview> {
   const today = todayInParis();
   const dayStart = startOfDayInParis(today);
 
+  /**
+   * The two aggregates below are BOUNDED to the recent window.
+   *
+   * `AuditLog` gains a row on every mutation and is append-only, so it is the
+   * one table here that only ever grows. Unbounded `groupBy`s over it were
+   * harmless at 39 rows and would not be by the end of a two-week event with
+   * two desks running — and the overview is a dashboard somebody leaves open.
+   *
+   * `total` stays unbounded on purpose: a single `COUNT(*)` is an index-only
+   * scan, and "entries in total" is the one figure on the page that would be a
+   * lie if it silently meant "entries this fortnight".
+   */
+  const windowStart = startOfDayInParis(addDays(today, -OVERVIEW_WINDOW_DAYS));
+
   const [phoneRevealsToday, deniedToday, totalToday, total, byAction, topActors, breaches] =
     await Promise.all([
       db.auditLog.count({ where: { action: "PHONE_REVEALED", at: { gte: dayStart } } }),
       db.auditLog.count({ where: { outcome: "DENIED", at: { gte: dayStart } } }),
       db.auditLog.count({ where: { at: { gte: dayStart } } }),
       db.auditLog.count(),
-      db.auditLog.groupBy({ by: ["action"], _count: { action: true } }),
+      db.auditLog.groupBy({
+        by: ["action"],
+        where: { at: { gte: windowStart } },
+        _count: { action: true },
+      }),
       db.auditLog.groupBy({
         by: ["actorUserId", "actorEmail"],
+        where: { at: { gte: windowStart } },
         _count: { actorUserId: true },
         orderBy: { _count: { actorUserId: "desc" } },
         take: 5,
