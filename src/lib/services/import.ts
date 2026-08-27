@@ -124,21 +124,47 @@ export async function applyDirectoryImport(
         });
       }
 
-      // Sequential, NOT Promise.all: a transaction is a single connection,
-      // and concurrent queries on one connection interleave unpredictably
-      // (and are removed outright in pg@9). Chunking still bounds memory.
+      /**
+       * ONE STATEMENT PER CHUNK, not one per person.
+       *
+       * This was a `person.update` per row, awaited. On the real directory that
+       * is ~49,000 sequential round trips for the updates alone, and as many
+       * again below for the contacts — comfortably the largest compute event
+       * this database has ever seen, and around two minutes of pinned CPU on a
+       * provider that bills by the second.
+       *
+       * The comment that used to sit here was half right. `Promise.all` IS
+       * wrong: a transaction is one connection, and concurrent queries on it
+       * interleave unpredictably. But the answer to "too many round trips" was
+       * never concurrency — it is not making the round trips. One
+       * `UPDATE … FROM UNNEST(…)` per chunk does the same work in about a
+       * hundred statements instead of forty-nine thousand.
+       *
+       * It is also a reliability fix. The whole import runs in ONE transaction
+       * with a 120-second timeout, so at two minutes it was one slow network
+       * moment from rolling the entire thing back — and Q-08 means these files
+       * get re-imported as corrections arrive.
+       *
+       * UNNEST rather than VALUES because the parameter count stays at four
+       * regardless of chunk size; a VALUES list of 500 rows would be 2,000
+       * placeholders and runs into the protocol's 65,535 parameter ceiling on a
+       * larger chunk.
+       */
       for (const batch of chunk(toUpdate)) {
-        for (const row of batch) {
-          await tx.person.update({
-            where: { sid: row.sid },
-            data: {
-              firstName: row.firstName,
-              surname: row.surname,
-              gender: row.gender,
-              importedAt: now,
-            },
-          });
-        }
+        await tx.$executeRaw`
+          UPDATE "Person" p
+          SET "firstName"  = v."firstName",
+              surname      = v.surname,
+              gender       = v.gender::"Gender",
+              "importedAt" = ${now}
+          FROM UNNEST(
+            ${batch.map((r) => r.sid)}::text[],
+            ${batch.map((r) => r.firstName)}::text[],
+            ${batch.map((r) => r.surname)}::text[],
+            ${batch.map((r) => r.gender)}::text[]
+          ) AS v(sid, "firstName", surname, gender)
+          WHERE p.sid = v.sid
+        `;
       }
 
       // Contacts need person ids, including for rows just created.
@@ -153,16 +179,31 @@ export async function applyDirectoryImport(
           for (const person of people) ids.set(person.sid, person.id);
         }
 
-        for (const batch of chunk(withPhone)) {
-          for (const row of batch) {
-            const personId = ids.get(row.sid);
-            if (!personId || !row.phone) continue;
-            await tx.personContact.upsert({
-              where: { personId },
-              create: { personId, phone: row.phone },
-              update: { phone: row.phone },
-            });
-          }
+        /**
+         * The same set-based shape as the update above: one INSERT … ON
+         * CONFLICT per chunk instead of an upsert per person.
+         *
+         * `personId` carries the unique constraint, so the conflict target is
+         * the natural one and no read-then-write race exists — Postgres decides
+         * insert-or-update per row inside the statement.
+         */
+        const pairs = withPhone
+          .map((row) => ({ personId: ids.get(row.sid), phone: row.phone }))
+          .filter((p): p is { personId: string; phone: string } =>
+            Boolean(p.personId && p.phone),
+          );
+
+        for (const batch of chunk(pairs)) {
+          await tx.$executeRaw`
+            INSERT INTO "PersonContact" ("personId", phone, "updatedAt")
+            SELECT v."personId", v.phone, ${now}
+            FROM UNNEST(
+              ${batch.map((p) => p.personId)}::text[],
+              ${batch.map((p) => p.phone)}::text[]
+            ) AS v("personId", phone)
+            ON CONFLICT ("personId")
+            DO UPDATE SET phone = EXCLUDED.phone, "updatedAt" = ${now}
+          `;
         }
       }
 
