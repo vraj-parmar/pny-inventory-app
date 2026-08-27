@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { ReturnCondition } from "@/generated/prisma/client";
 import type { AuditInput } from "@/lib/audit";
 import { db } from "@/lib/db";
+import { syncOnLoan } from "@/lib/quantities";
 import { ServiceError, notFoundOrOutOfScope } from "@/lib/errors";
 import { requireCapability, requireSubjectInScope } from "@/lib/service";
 import { auditedTransaction, lockItems } from "@/lib/tx";
@@ -308,6 +309,14 @@ export async function submitReturn(
       );
     }
 
+    /**
+     * An AUTO-VERIFIED line settles the loan immediately, so it moves what is
+     * on loan; a line awaiting the end-of-day check does not. Rather than
+     * decide which happened, recompute — that is the whole point of deriving
+     * the counter instead of adjusting it.
+     */
+    await syncOnLoan(tx, itemIds);
+
     const audit: AuditInput[] = [
       {
         action: "RETURN_SUBMITTED",
@@ -592,6 +601,10 @@ export async function cancelReturn(returnId: string, reason: string): Promise<vo
       where: { id: returnId },
       data: { status: "CANCELLED", cancelReason: reason.trim() || null },
     });
+
+    // Reversing an auto-verified allocation puts units back on loan; reversing
+    // a pending one does not. Recomputed rather than reasoned about.
+    await syncOnLoan(tx, [...new Set(transaction.lines.map((line) => line.itemId))]);
 
     return {
       result: undefined,

@@ -39,7 +39,7 @@ const { db } = await import("@/lib/db");
 const { getEodQueue, verifyLine, failLine } = await import("@/lib/services/eod");
 const { submitReturn } = await import("@/lib/services/returns");
 const { getPersonDesk } = await import("@/lib/services/desk");
-const { quantitiesForItems } = await import("@/lib/quantities");
+const { quantitiesForItems, syncOnLoan } = await import("@/lib/quantities");
 
 const SUFFIX = Date.now().toString(36);
 const sid = (n: string) => `E${n}${SUFFIX}`;
@@ -75,6 +75,14 @@ async function lend(key: string, qty: number) {
       },
     },
   });
+
+  /**
+   * Writing the line directly skips `confirmCollection`, and therefore skips
+   * the `syncOnLoan` it does — so `Item.onLoanQty` would stay behind until some
+   * later service call corrected it, and availability would read high until
+   * then. Doing it here keeps this shortcut faithful to the real path.
+   */
+  await syncOnLoan(db, [prop]);
   return row.id;
 }
 

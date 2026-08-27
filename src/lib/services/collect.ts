@@ -3,7 +3,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { fromDbDate, isValidIsoDate, toDbDate, type IsoDate } from "@/lib/dates";
 import { ServiceError, notFoundOrOutOfScope } from "@/lib/errors";
-import { availableForUpdateMany } from "@/lib/quantities";
+import { availableForUpdateMany, syncOnLoan } from "@/lib/quantities";
 import { requireCapability, requireSubjectInScope } from "@/lib/service";
 import { auditedTransaction, lockItems } from "@/lib/tx";
 
@@ -233,6 +233,10 @@ export async function confirmCollection(
       },
       select: { id: true },
     });
+
+    // Those lines are now on loan. Recomputed from the lines themselves rather
+    // than incremented, and under the locks taken above.
+    await syncOnLoan(tx, itemIds);
 
     /**
      * Stamp which collection is holding each container, inside the same
@@ -477,6 +481,10 @@ export async function cancelCollection(collectionId: string, reason: string): Pr
       where: { id: collectionId },
       data: { status: "CANCELLED", cancelReason: reason.trim() || null },
     });
+
+    // The status change is what releases the stock, so the counter has to be
+    // recomputed AFTER it — the lines themselves did not move.
+    await syncOnLoan(tx, collection.lines.map((line) => line.itemId));
 
     // Scoped to what THIS collection claimed, so it cannot free a container
     // another desk has since taken.

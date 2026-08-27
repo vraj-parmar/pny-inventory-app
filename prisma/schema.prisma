@@ -376,6 +376,24 @@ model Item {
   damagedQty Int @default(0)
   lostQty    Int @default(0)
 
+  /// `onLoan` — units out and not yet end-of-day verified back.
+  ///
+  /// DERIVED, NEVER INCREMENTED. Every mutation that can change it recomputes
+  /// it from `CheckoutLine` inside the same transaction, through the single
+  /// helper `syncOnLoan` in src/lib/quantities.ts. Six different writers can
+  /// move this number and six chances to get an increment's sign wrong is
+  /// exactly how a counter drifts — silently, into availability, which is the
+  /// figure the whole app protects.
+  ///
+  /// This is the counterpart of `CheckoutLine.verifiedReturnedQty`: the return
+  /// side was denormalised so a quantity is an O(1) read, and the loan side
+  /// never was, so availability re-aggregated the whole return history on every
+  /// read — including inside the check-out transaction with the item locks held.
+  ///
+  /// Reconciliation checks R1–R3 re-derive this independently and REPORT rather
+  /// than repair, so drift is caught rather than trusted.
+  onLoanQty Int @default(0)
+
   isActive Boolean @default(true)
 
   createdAt DateTime @default(now())

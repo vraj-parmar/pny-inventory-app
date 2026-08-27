@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import type { EodFailReason, ReturnCondition } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
+import { syncOnLoan } from "@/lib/quantities";
 import { ServiceError, notFoundOrOutOfScope } from "@/lib/errors";
 import { visibleGenders } from "@/lib/capabilities";
 import { bagsForItems } from "@/lib/services/desk";
@@ -305,6 +306,9 @@ export async function verifyLine(lineId: string): Promise<void> {
       },
     });
 
+    // Verifying is the moment units stop being on loan and go back into stock.
+    await syncOnLoan(tx, [line.itemId]);
+
     return {
       result: undefined,
       audit: {
@@ -365,6 +369,19 @@ export async function failLine(
         eodNote: data.note ?? null,
       },
     });
+
+    /**
+     * A no-op TODAY, and called anyway.
+     *
+     * Failing only decrements `pendingReturnedQty`, and `onLoan` is
+     * `qty - verifiedReturnedQty`, so the number does not move — the units go
+     * back to being owed, which is what a failed check means. But the rule for
+     * this counter is that every path which touches the quantity columns
+     * recomputes it, precisely so nobody has to hold that reasoning in their
+     * head. One statement on a rare operation is a fair price for not having a
+     * path where the sync was skipped on purpose.
+     */
+    await syncOnLoan(tx, [line.itemId]);
 
     return {
       result: undefined,

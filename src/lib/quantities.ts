@@ -66,26 +66,70 @@ export async function onLoanByItem(
 ): Promise<Map<string, number>> {
   if (itemIds && itemIds.length === 0) return new Map();
 
+  /**
+   * A single-row read off `Item.onLoanQty`, not an aggregate.
+   *
+   * This used to sum `CheckoutLine ⋈ CheckoutTransaction` on every call — on
+   * every SID lookup, every catalogue page and every keystroke in the extras
+   * search. The counter is maintained by `syncOnLoan` below, inside the same
+   * transactions that change it.
+   */
   const rows = itemIds
-    ? await client.$queryRaw<Array<{ itemId: string; onLoan: bigint }>>`
-        SELECT cl."itemId"                                   AS "itemId",
-               SUM(cl.qty - cl."verifiedReturnedQty")::bigint AS "onLoan"
-        FROM "CheckoutLine" cl
-        JOIN "CheckoutTransaction" ct ON ct.id = cl."transactionId"
-        WHERE ct.status = ANY(${COUNTS_AGAINST_STOCK}::"CheckoutStatus"[])
-          AND cl."itemId" = ANY(${itemIds}::text[])
-        GROUP BY cl."itemId"
+    ? await client.$queryRaw<Array<{ itemId: string; onLoan: number }>>`
+        SELECT id AS "itemId", "onLoanQty" AS "onLoan"
+        FROM "Item"
+        WHERE id = ANY(${itemIds}::text[]) AND "onLoanQty" <> 0
       `
-    : await client.$queryRaw<Array<{ itemId: string; onLoan: bigint }>>`
-        SELECT cl."itemId"                                   AS "itemId",
-               SUM(cl.qty - cl."verifiedReturnedQty")::bigint AS "onLoan"
-        FROM "CheckoutLine" cl
-        JOIN "CheckoutTransaction" ct ON ct.id = cl."transactionId"
-        WHERE ct.status = ANY(${COUNTS_AGAINST_STOCK}::"CheckoutStatus"[])
-        GROUP BY cl."itemId"
+    : await client.$queryRaw<Array<{ itemId: string; onLoan: number }>>`
+        SELECT id AS "itemId", "onLoanQty" AS "onLoan"
+        FROM "Item"
+        WHERE "onLoanQty" <> 0
       `;
 
   return new Map(rows.map((row) => [row.itemId, Number(row.onLoan)]));
+}
+
+/**
+ * Recompute `Item.onLoanQty` for the given items, from the truth.
+ *
+ * THE ONLY WRITER OF THAT COLUMN, and deliberately so. Six operations can
+ * change what is on loan — confirming a collection, cancelling one, an
+ * auto-verified return, an end-of-day verify, an end-of-day fail, and a
+ * reversal — and maintaining the counter with `{ increment }` at each of them
+ * is six chances to get a sign wrong. A drifting counter here does not throw;
+ * it quietly changes availability, which is the number two desks rely on not to
+ * oversell the last unit.
+ *
+ * So the counter is DERIVED rather than adjusted. Every caller pays one
+ * set-based statement per mutation; every reader gets a single-row read. That
+ * is the right way round — mutations are rare, reads happen on every keystroke.
+ *
+ * MUST be called inside the transaction that made the change, after the write,
+ * and with the item locks already held (`lockItems`). The lock is what makes
+ * recompute-and-write safe against a concurrent desk.
+ *
+ * Takes a `DbClient` rather than a `TransactionClient` only so that seeds,
+ * scripts and tests — which write `CheckoutLine` rows directly and therefore
+ * bypass every service — can put the counter right afterwards. Application code
+ * has no business calling it outside a transaction.
+ */
+export async function syncOnLoan(
+  tx: DbClient,
+  itemIds: readonly string[],
+): Promise<void> {
+  if (itemIds.length === 0) return;
+
+  await tx.$executeRaw`
+    UPDATE "Item" i
+    SET "onLoanQty" = COALESCE((
+      SELECT SUM(cl.qty - cl."verifiedReturnedQty")
+      FROM "CheckoutLine" cl
+      JOIN "CheckoutTransaction" ct ON ct.id = cl."transactionId"
+      WHERE cl."itemId" = i.id
+        AND ct.status = ANY(${COUNTS_AGAINST_STOCK}::"CheckoutStatus"[])
+    ), 0)
+    WHERE i.id = ANY(${itemIds}::text[])
+  `;
 }
 
 /** Combine stock columns with on-loan totals into the four public figures. */
@@ -137,20 +181,11 @@ export async function availableForUpdateMany(
 ): Promise<Map<string, number>> {
   if (itemIds.length === 0) return new Map();
 
-  const rows = await tx.$queryRaw<Array<{ itemId: string; available: bigint }>>`
-    SELECT
-      i.id AS "itemId",
-      (
-        i."totalQty" - i."damagedQty" - i."lostQty" - COALESCE((
-          SELECT SUM(cl.qty - cl."verifiedReturnedQty")
-          FROM "CheckoutLine" cl
-          JOIN "CheckoutTransaction" ct ON ct.id = cl."transactionId"
-          WHERE cl."itemId" = i.id
-            AND ct.status = ANY(${COUNTS_AGAINST_STOCK}::"CheckoutStatus"[])
-        ), 0)
-      )::bigint AS "available"
-    FROM "Item" i
-    WHERE i.id = ANY(${itemIds}::text[])
+  const rows = await tx.$queryRaw<Array<{ itemId: string; available: number }>>`
+    SELECT id AS "itemId",
+           ("totalQty" - "damagedQty" - "lostQty" - "onLoanQty") AS "available"
+    FROM "Item"
+    WHERE id = ANY(${itemIds}::text[])
   `;
 
   return new Map(rows.map((row) => [row.itemId, Number(row.available)]));
