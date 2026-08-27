@@ -8,6 +8,27 @@
 generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
+
+  /// relationJoins makes `join` the DEFAULT load strategy for every nested
+  /// read, not just annotated ones — so this one line changes how the whole app
+  /// fetches relations.
+  ///
+  /// Without it Prisma issues a separate query per relation and stitches the
+  /// results in memory. `getEodQueue` reaches three levels down twice over
+  /// (allocations → checkoutLine → box, and returnTransaction → person plus
+  /// returnedBy) across up to 500 rows, and the desk read pulls every box's
+  /// contents on every SID lookup. Measured against local Postgres:
+  ///
+  ///   /eod              13 → 4 queries
+  ///   /person/[sid]     17 → 11
+  ///   /packing           8 → 4
+  ///
+  /// A lateral join is not universally faster — for a one-to-many with very
+  /// large child sets the JSON aggregation can cost more than a second query.
+  /// Nothing here has that shape: a box holds a handful of items and a return
+  /// line a handful of allocations. Re-measure before assuming it still holds
+  /// if a relation ever grows.
+  previewFeatures = ["relationJoins"]
 }
 
 datasource db {

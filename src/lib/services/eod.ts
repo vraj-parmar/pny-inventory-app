@@ -111,38 +111,40 @@ export async function getEodQueue(): Promise<EodQueue> {
     db.returnLine.findMany({
       where,
       select: {
-      id: true,
-      itemId: true,
-      condition: true,
-      qty: true,
-      eodStatus: true,
-      createdAt: true,
-      // The box arrives through the allocation: that row records which
-      // check-out this return repaid, and therefore which box it left in.
-      allocations: {
-        where: { reversedAt: null },
-        select: { checkoutLine: { select: { box: { select: { label: true } } } } },
-      },
-      item: { select: { code: true, name: true, totalQty: true } },
-      returnTransaction: {
-        select: {
-          person: { select: { sid: true, firstName: true, surname: true } },
-          returnedBy: { select: { firstName: true, surname: true } },
+        id: true,
+        itemId: true,
+        condition: true,
+        qty: true,
+        eodStatus: true,
+        createdAt: true,
+        // The box arrives through the allocation: that row records which
+        // check-out this return repaid, and therefore which box it left in.
+        allocations: {
+          where: { reversedAt: null },
+          select: {
+            checkoutLine: { select: { box: { select: { label: true } } } },
+          },
+        },
+        item: { select: { code: true, name: true, totalQty: true } },
+        returnTransaction: {
+          select: {
+            person: { select: { sid: true, firstName: true, surname: true } },
+            returnedBy: { select: { firstName: true, surname: true } },
+          },
         },
       },
-    },
-    /**
-     * ORDERED, and the order is not decoration.
-     *
-     * Without an `orderBy` Postgres returns an arbitrary 500 rows, so past that
-     * many outstanding lines a checker silently never saw some of them — and
-     * which ones changed between refreshes. Oldest first means the cap drops
-     * the newest arrivals, which are the ones most likely still on a trolley
-     * rather than waiting on a shelf.
-     *
-     * The walking-order sort still happens in JS afterwards; this is only about
-     * WHICH rows survive the cap.
-     */
+      /**
+       * ORDERED, and the order is not decoration.
+       *
+       * Without an `orderBy` Postgres returns an arbitrary 500 rows, so past that
+       * many outstanding lines a checker silently never saw some of them — and
+       * which ones changed between refreshes. Oldest first means the cap drops
+       * the newest arrivals, which are the ones most likely still on a trolley
+       * rather than waiting on a shelf.
+       *
+       * The walking-order sort still happens in JS afterwards; this is only about
+       * WHICH rows survive the cap.
+       */
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
       take: EOD_QUEUE_LIMIT,
     }),
@@ -156,7 +158,9 @@ export async function getEodQueue(): Promise<EodQueue> {
     itemId: row.itemId,
     code: row.item.code,
     name: row.item.name,
-    boxLabel: row.allocations.find((a) => a.checkoutLine.box)?.checkoutLine.box?.label ?? null,
+    boxLabel:
+      row.allocations.find((a) => a.checkoutLine.box)?.checkoutLine.box
+        ?.label ?? null,
     bagLabels: bagsByItem.get(row.itemId) ?? [],
     condition: row.condition,
     qty: row.qty,
@@ -177,7 +181,8 @@ export async function getEodQueue(): Promise<EodQueue> {
    * by rack and row; those columns no longer describe anywhere, so the checker
    * was walking a list ordered by a dead field — which is no order at all.
    */
-  const stop = (line: EodQueueLine) => line.boxLabel ?? line.bagLabels[0] ?? "￿";
+  const stop = (line: EodQueueLine) =>
+    line.boxLabel ?? line.bagLabels[0] ?? "￿";
   lines.sort(
     (a, b) =>
       stop(a).localeCompare(stop(b), undefined, { numeric: true }) ||
@@ -246,7 +251,9 @@ async function loadActionableLine(
         })
       : null;
 
-    const when = line.eodCheckedAt ? line.eodCheckedAt.toISOString().slice(11, 16) : "earlier";
+    const when = line.eodCheckedAt
+      ? line.eodCheckedAt.toISOString().slice(11, 16)
+      : "earlier";
 
     throw new ServiceError(
       "INVALID_STATE",
@@ -291,7 +298,11 @@ export async function verifyLine(lineId: string): Promise<void> {
 
     await tx.returnLine.update({
       where: { id: lineId },
-      data: { eodStatus: "VERIFIED", eodCheckedByUserId: actor.id, eodCheckedAt: new Date() },
+      data: {
+        eodStatus: "VERIFIED",
+        eodCheckedByUserId: actor.id,
+        eodCheckedAt: new Date(),
+      },
     });
 
     return {
@@ -320,7 +331,9 @@ export const failLineSchema = z.object({
  * Numerically inert on the item — a pending return never made stock available,
  * so reversing it cannot take availability away. It only reopens the loan.
  */
-export async function failLine(input: z.infer<typeof failLineSchema>): Promise<void> {
+export async function failLine(
+  input: z.infer<typeof failLineSchema>,
+): Promise<void> {
   const actor = await requireCapability("eod.verify");
   const data = failLineSchema.parse(input);
 
@@ -361,7 +374,12 @@ export async function failLine(input: z.infer<typeof failLineSchema>): Promise<v
         entityId: data.lineId,
         subjectPersonSid: line.returnTransaction.person.sid,
         summary: `Failed check on ${line.qty} of ${line.item.code} for SID ${line.returnTransaction.person.sid} — ${data.reason}${data.note ? `: ${data.note}` : ""}`,
-        data: { code: line.item.code, qty: line.qty, reason: data.reason, note: data.note ?? null },
+        data: {
+          code: line.item.code,
+          qty: line.qty,
+          reason: data.reason,
+          note: data.note ?? null,
+        },
       },
     };
   });
