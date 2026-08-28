@@ -295,10 +295,21 @@ function Contents({ lines }: { lines: ShelvingList["groups"][number]["lines"] })
                 Nothing to shelve — recorded as lost
               </span>
             ) : (
+              /**
+               * LOUD, and warning when there is nowhere — the same treatment
+               * the fetch list gives, because this screen has the same job in
+               * reverse. Putting a costume back in the bag it came from is what
+               * makes it findable next time; a garland in the wrong crate or a
+               * dhoti in the wrong bag is lost until somebody empties both.
+               *
+               * It was rendering small and grey, and rendering NOTHING at all
+               * for anything in no container — which is the one case that most
+               * needs saying out loud.
+               */
               <PlaceLabel
                 boxes={line.boxLabel ? [line.boxLabel] : []}
                 bags={line.bags}
-                warnWhenNowhere={false}
+                tone="loud"
                 className="block"
               />
             )}

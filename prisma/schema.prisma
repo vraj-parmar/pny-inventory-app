@@ -658,7 +658,22 @@ model BagItem {
   /// How many of this costume the bag holds. Organisational, not the ledger.
   qty Int
 
-  @@unique([bagId, itemId])
+  /// ONE COSTUME LIVES IN EXACTLY ONE BAG.
+  ///
+  /// A bag is a way of organising costumes, not an allocation — many costumes
+  /// share a bag, but a costume is never in two. That makes the bag lookup the
+  /// costume's PROVENANCE: the bag the shelving list names is the bag it came
+  /// out of, which is the whole point of naming it. Put it back there and it is
+  /// findable next time.
+  ///
+  /// Unique on `itemId` ALONE, which is stronger than the `[bagId, itemId]`
+  /// pair it replaces. That pair only stopped a costume appearing twice in the
+  /// SAME bag; it happily allowed the same costume in two different bags, and
+  /// the return screen would then start saying "Bag 1 or Bag 7B" with no way to
+  /// know which was opened. Props solve this with `CheckoutLine.boxId` because
+  /// they genuinely do sit in several boxes. Costumes do not, so the constraint
+  /// is the simpler and better answer.
+  @@unique([itemId])
   @@index([itemId])
 }
 

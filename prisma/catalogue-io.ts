@@ -222,10 +222,28 @@ async function importCostumes(file: string) {
         }
 
         const item = await tx.item.findUniqueOrThrow({ where: { code }, select: { id: true } });
+
+        /**
+         * A costume MOVES between bags; it is never in two at once.
+         *
+         * This upserted on `(bagId, itemId)`, so re-importing a sheet where a
+         * costume had moved from Bag 1 to Bag 7B created the new placement and
+         * LEFT THE OLD ONE. The costume was then in two bags, the shelving list
+         * started offering "Bag 1 or Bag 7B", and nothing recorded which it
+         * actually came out of — quietly destroying the provenance the bag
+         * exists to provide.
+         *
+         * Clearing the others first makes a re-import a move. The unique index
+         * on `itemId` enforces the same rule in the database, so a future
+         * writer that forgets this fails loudly rather than duplicating.
+         */
+        await tx.bagItem.deleteMany({
+          where: { itemId: item.id, bagId: { not: bagId } },
+        });
         await tx.bagItem.upsert({
-          where: { bagId_itemId: { bagId, itemId: item.id } },
+          where: { itemId: item.id },
           create: { bagId, itemId: item.id, qty },
-          update: { qty },
+          update: { bagId, qty },
         });
         placements++;
       }
