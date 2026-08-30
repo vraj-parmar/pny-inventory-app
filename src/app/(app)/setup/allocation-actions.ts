@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { toResult } from "@/lib/errors";
 import { createBox, deleteBox, setBoxContent, updateBox } from "@/lib/services/boxes";
 import { allocateCostume, removeCostumeAllocation } from "@/lib/services/costumes";
+import { updateItem } from "@/lib/services/items";
 
 export type Result<T> =
   | { ok: true; data: T }
@@ -100,5 +101,30 @@ export async function removeCostumeAllocationAction(
     const removed = await removeCostumeAllocation(allocationId);
     revalidateAllocations();
     return removed;
+  });
+}
+
+/**
+ * Correct an item's total stock.
+ *
+ * Narrow on purpose: quantity only. Damaged and lost are set through the
+ * return desk, where somebody is looking at the actual object — letting them be
+ * set here as well is how two numbers describing the same thing start
+ * disagreeing.
+ *
+ * Revalidates only what the number changes: availability shows on the desk and
+ * the collect screen. It does NOT revalidate the whole layout, because a stock
+ * correction has no bearing on packing, allocations or the audit view, and this
+ * runs once per item during a count.
+ */
+export async function setItemTotalAction(
+  itemId: string,
+  totalQty: number,
+): Promise<Result<{ totalQty: number }>> {
+  return run(async () => {
+    const item = await updateItem({ id: itemId, totalQty });
+    revalidatePath("/setup/inventory");
+    revalidatePath("/person", "layout");
+    return { totalQty: item.totalQty };
   });
 }

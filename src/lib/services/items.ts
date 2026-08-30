@@ -9,7 +9,7 @@ import type { ItemQuantities } from "@/lib/quantities";
 import { quantitiesForItems, stockStatus } from "@/lib/quantities";
 import type { StockStatus } from "@/lib/quantities";
 import { requireCapability } from "@/lib/service";
-import { auditedTransaction } from "@/lib/tx";
+import { auditedTransaction, lockItems } from "@/lib/tx";
 
 /**
  * The item catalogue.
@@ -34,6 +34,8 @@ const ITEM_SELECT = {
   totalQty: true,
   damagedQty: true,
   lostQty: true,
+  /** Denormalised, so the floor check is a single-row read. */
+  onLoanQty: true,
   isActive: true,
 } satisfies Prisma.ItemSelect;
 
@@ -152,6 +154,15 @@ export async function updateItem(input: UpdateItemInput): Promise<ItemRow> {
   const data = updateItemSchema.parse(input);
 
   return auditedTransaction(actor, async (tx) => {
+    /**
+     * LOCK FIRST, then read. The floor below is checked against what is on
+     * loan, and without the lock a desk can confirm a collection between the
+     * check and the write — the total passes validation and is already too low
+     * by the time it lands. Same ordering (by item id) as every other writer,
+     * so this cannot deadlock against the desk.
+     */
+    await lockItems(tx, [data.id]);
+
     const before = await tx.item.findUnique({ where: { id: data.id }, select: ITEM_SELECT });
     if (!before) throw new ServiceError("NOT_FOUND", "Item not found");
 
@@ -159,22 +170,20 @@ export async function updateItem(input: UpdateItemInput): Promise<ItemRow> {
      * `totalQty` must never drop below what is already out, damaged or lost.
      * Below that floor availability goes negative, which means the system is
      * denying the existence of stock somebody is physically holding.
+     *
+     * Checked on every quantity change, not only a decrease: `onLoanQty` moves
+     * underneath us, so "the same number as before" can already be under the
+     * floor by the time somebody presses save.
      */
-    if (data.totalQty !== undefined && data.totalQty < before.totalQty) {
-      const onLoan = await tx.checkoutLine.aggregate({
-        where: {
-          itemId: data.id,
-          transaction: { status: { in: ["AWAITING_HANDOVER", "COMPLETED"] } },
-        },
-        _sum: { qty: true, verifiedReturnedQty: true },
-      });
-      const out = (onLoan._sum.qty ?? 0) - (onLoan._sum.verifiedReturnedQty ?? 0);
-      const floor = out + before.damagedQty + before.lostQty;
+    if (data.totalQty !== undefined) {
+      const floor = before.onLoanQty + before.damagedQty + before.lostQty;
 
       if (data.totalQty < floor) {
         throw new ServiceError(
           "VALIDATION_FAILED",
-          `Cannot reduce total below ${floor}: ${out} on loan, ${before.damagedQty} damaged, ${before.lostQty} lost.`,
+          `Cannot set the total below ${floor}: ${before.onLoanQty} on loan, ` +
+            `${before.damagedQty} damaged, ${before.lostQty} lost. ` +
+            "Items that are out have to come back before the total can go below them.",
           { totalQty: [`Minimum is ${floor}`] },
         );
       }
@@ -189,16 +198,31 @@ export async function updateItem(input: UpdateItemInput): Promise<ItemRow> {
       select: ITEM_SELECT,
     });
 
+    /**
+     * A quantity change is a STOCK ADJUSTMENT, and says so.
+     *
+     * `ITEM_STOCK_ADJUSTED` already existed in the taxonomy and nothing wrote
+     * it. Using it means "who changed stock during the count, and by how much"
+     * is one filter on the audit screen rather than a read through every
+     * ITEM_UPDATED row looking for a number that moved.
+     */
+    const qtyChanged = data.totalQty !== undefined && data.totalQty !== before.totalQty;
+    const delta = item.totalQty - before.totalQty;
+
     return {
       result: item,
       audit: {
-        action: "ITEM_UPDATED",
+        action: qtyChanged ? ("ITEM_STOCK_ADJUSTED" as const) : ("ITEM_UPDATED" as const),
         entityType: "Item",
         entityId: item.id,
-        summary: `Updated ${item.code} — ${item.name}`,
+        summary: qtyChanged
+          ? `${item.code} ${item.name}: total ${before.totalQty} → ${item.totalQty} ` +
+            `(${delta > 0 ? "+" : ""}${delta})`
+          : `Updated ${item.code} — ${item.name}`,
         data: {
           before: { name: before.name, totalQty: before.totalQty },
           after: { name: item.name, totalQty: item.totalQty },
+          ...(qtyChanged ? { delta } : {}),
         },
       },
     };

@@ -24,7 +24,7 @@ export const metadata = { title: "Setup · PNY Inventory" };
 export default async function SetupPage() {
   await requireCapability("item.manage");
 
-  const [events, props, costumes, bags, boxes, allocations, unpacked, emptyBoxes] =
+  const [events, props, costumes, bags, boxes, allocations, unpacked, emptyBoxes, stock] =
     await Promise.all([
       db.event.findMany({
         orderBy: [{ date: "asc" }, { sortOrder: "asc" }],
@@ -44,7 +44,19 @@ export default async function SetupPage() {
       db.costumeAllocation.count(),
       db.box.count({ where: { isPacked: false, collectedAt: null, event: { isActive: true } } }),
       db.box.count({ where: { items: { none: {} } , collectedAt: null } }),
+      /**
+       * Two sums straight off `Item`, no aggregate over the loan history —
+       * `onLoanQty` is denormalised precisely so a summary like this costs one
+       * row read rather than a join across every check-out line.
+       */
+      db.item.aggregate({
+        where: { isActive: true },
+        _sum: { totalQty: true, onLoanQty: true },
+      }),
     ]);
+
+  const totalUnits = stock._sum.totalQty ?? 0;
+  const onLoanUnits = stock._sum.onLoanQty ?? 0;
 
   const activeEvents = events.filter((e) => e.isActive);
   const daysWithNothing = activeEvents.filter(
@@ -75,6 +87,23 @@ export default async function SetupPage() {
           )}
         </div>
       )}
+
+      {/* INVENTORY sits above ALLOCATIONS because it answers the earlier
+          question: what exists, before who gets it. */}
+      <section className="mb-6">
+        <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-faint">
+          Inventory
+        </h2>
+        <Tile
+          href="/setup/inventory"
+          title="Stock"
+          detail={
+            `${props + costumes} item${props + costumes === 1 ? "" : "s"} · ` +
+            `${totalUnits.toLocaleString()} unit${totalUnits === 1 ? "" : "s"}` +
+            (onLoanUnits > 0 ? ` · ${onLoanUnits.toLocaleString()} on loan` : "")
+          }
+        />
+      </section>
 
       <section className="mb-6">
         <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-faint">
