@@ -54,19 +54,31 @@ export interface ExistingPerson {
  * owner before relying on it, because getting this wrong silently flips who a
  * scoped volunteer can serve.
  *
- *   SANYUKTA MAHILA / YUVATI / KISHORI  → ladies
- *   SANYUKTA        / YUVAK  / KISHORE  → gents
+ *   SANYUKTA MAHILA / YUVATI / KISHORI / BALIKA  → ladies
+ *   SANYUKTA        / YUVAK  / KISHORE / BAL     → gents
  *
- * MAHILA is checked FIRST: "sanyukta mahila" contains "sanyukta", so testing
- * the men's mandal first would misclassify every adult woman in the file.
+ * ORDER IS LOAD-BEARING, TWICE. Every ladies pattern is listed before the
+ * gents pattern it is a superstring of:
+ *
+ *   "sanyukta mahila" contains "sanyukta" — testing the men's mandal first
+ *   would misclassify every adult woman in the file.
+ *
+ *   "balika" contains "bal" — testing the boys' mandal first would misclassify
+ *   every girl in the children's export, 3,307 of them, and gender is what
+ *   scopes which volunteer may serve them.
+ *
+ * BAL and BALIKA arrived with the children's export; the original about 50,000-row
+ * directory carried only the adult and youth mandals.
  */
 const MANDAL_GENDER: Array<[RegExp, Gender]> = [
   [/mahila/, "LADIES"],
   [/yuvati/, "LADIES"],
   [/kishori/, "LADIES"],
+  [/balika/, "LADIES"],
   [/sanyukta/, "GENTS"],
   [/yuvak/, "GENTS"],
   [/kishore/, "GENTS"],
+  [/bal/, "GENTS"],
 ];
 
 export function genderFromMandal(input: string): Gender | null {
