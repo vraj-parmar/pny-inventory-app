@@ -60,9 +60,28 @@ export function CollectFlow({ initial, today }: { initial: PersonDesk; today: st
     // One day means there is nothing to choose between.
     initial.due.length === 1 ? initial.due[0]!.eventId : null,
   );
-  const [selected, setSelected] = useState<ReadonlySet<string>>(() =>
-    initial.due.length === 1 ? new Set(keysFor(initial.due[0]!)) : new Set(),
-  );
+  /**
+   * NOTHING IS PRE-SELECTED. The volunteer ticks what they are actually
+   * handing over.
+   *
+   * This used to pre-tick everything for the day when there was only one day,
+   * on the reasoning that a single event leaves nothing to choose between. But
+   * choosing the DAY commits nothing, while choosing the ITEMS commits stock
+   * and marks the allocation collected the moment Confirm is pressed — and the
+   * screen arrived looking finished, with Confirm already live. A volunteer who
+   * opened Collect just to see what somebody was due was two taps from
+   * committing it, with nothing to untick in between.
+   *
+   * That is what was reported as "looking a SID up checks the costume out". The
+   * lookup writes nothing — `lookupBySid` and `getPersonDesk` contain no writes
+   * at all, and `collectedAt` is only ever written inside `confirmCollection` —
+   * but from the desk it was indistinguishable, and four collections were left
+   * stranded in AWAITING_HANDOVER on the first day of the festival.
+   *
+   * The cost is one tap per genuine collection. The benefit is that no
+   * collection can be committed without somebody deliberately choosing it.
+   */
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [extras, setExtras] = useState<BasketLine[]>([]);
   const [fetchList, setFetchList] = useState<FetchList | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -146,7 +165,10 @@ export function CollectFlow({ initial, today }: { initial: PersonDesk; today: st
     const next = desk.due.find((e) => e.eventId === id);
     if (!next) return;
     setEventId(id);
-    setSelected(new Set(keysFor(next)));
+    // Choosing a DAY commits nothing; choosing the ITEMS commits stock. So
+    // picking a day reveals what is due and ticks none of it, for the same
+    // reason the initial state ticks none of it.
+    setSelected(new Set());
   }
 
   function toggle(key: string) {

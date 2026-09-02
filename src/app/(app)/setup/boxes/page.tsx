@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+import { PhoneNumber } from "@/components/phone-number";
+
 import { CreateBox } from "@/components/setup/create-box";
 import { EmptyState } from "@/components/states";
 import { listBoxes } from "@/lib/services/boxes";
@@ -59,7 +61,12 @@ export default async function BoxesPage({
         <p className="mt-1 text-sm text-ink-soft">
           {list.total === 0
             ? "No boxes yet."
-            : `${list.total} box${list.total === 1 ? "" : "es"} in total`}
+            : filtered
+              ? /* `total` is the UNFILTERED count, so a filtered view has to
+                   say both numbers or the heading contradicts the list under
+                   it. */
+                `${list.rows.length} of ${list.total} box${list.total === 1 ? "" : "es"}`
+              : `${list.total} box${list.total === 1 ? "" : "es"} in total`}
         </p>
       </header>
 
@@ -129,10 +136,10 @@ export default async function BoxesPage({
       ) : (
         <ul className="space-y-2">
           {list.rows.map((row) => (
-            <li key={row.boxId}>
+            <li key={row.boxId} className="rounded-card border border-line bg-surface">
               <Link
                 href={`/setup/boxes/${row.boxId}`}
-                className="flex min-h-16 items-center justify-between gap-3 rounded-card border border-line bg-surface p-4 hover:bg-surface-sunken"
+                className="flex min-h-16 items-center justify-between gap-3 rounded-card p-4 hover:bg-surface-sunken"
               >
                 <div className="min-w-0">
                   <p className="text-base font-semibold text-ink">Box {row.label}</p>
@@ -156,6 +163,16 @@ export default async function BoxesPage({
                   )}
                 </span>
               </Link>
+
+              {/* OUTSIDE the Link — an anchor cannot contain another anchor,
+                  and this one has to be tappable on its own. Only shown for a
+                  box nobody has come for: once it is collected there is nothing
+                  to chase. */}
+              {!row.isCollected && (
+                <div className="border-t border-line/70 px-4 pb-3">
+                  <PhoneNumber phone={row.leadPhone} />
+                </div>
+              )}
             </li>
           ))}
         </ul>

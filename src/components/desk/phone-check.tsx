@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 
 import { setPhoneAction } from "@/app/(app)/actions";
+import { PhoneNumber } from "@/components/phone-number";
 import { Button } from "@/components/ui/button";
 import { Card, Notice } from "@/components/ui/card";
 
@@ -66,7 +67,11 @@ export function PhoneCheck({
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-sm font-medium text-ink">Number checked</p>
-            <p className="tabular mt-0.5 font-mono text-base text-ink">{value}</p>
+            {/* Tappable ONCE THE GATE IS PASSED. The "is this right?" state
+                below stays plain text on purpose: its job is to be read out
+                loud, and a link there invites a tap that drops a volunteer
+                into WhatsApp in the middle of a collection. */}
+            <PhoneNumber phone={value} className="mt-0.5" />
           </div>
           <button
             type="button"

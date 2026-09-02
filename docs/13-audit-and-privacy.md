@@ -152,21 +152,58 @@ for one (FR-12) and offering to show one (FR-14). It reads a **boolean**,
 `hasPhone`, computed in the database. Knowing a number exists is not knowing the
 number.
 
-### The reveal path
+### The reveal path — RETIRED
 
-One operation, `person.revealPhone(sid)`:
+> **This section describes how it used to work.** The reveal was removed and
+> reading a number is no longer audited. `revealPhoneAction` and its service
+> still exist in the tree with **no callers**; they are dead code awaiting
+> deletion, not a live path.
 
-1. Assert the `person.revealPhone` capability and that the subject is in the caller's
-   gender scope.
-2. Write a `PHONE_REVEALED` audit row — actor, subject SID, timestamp, IP, user
-   agent, and the context that prompted it (check-out, overdue chase).
-3. Return the number.
+It used to be one operation, `person.revealPhone(sid)`: assert the capability
+and gender scope, write a `PHONE_REVEALED` audit row, then return the number.
 
-**The audit row is written before the number is returned, in the same transaction.**
-Reveal-then-log leaves a window where the number escapes unrecorded.
+**Why it went.** The desk has to CHECK the number on every collection — a wrong
+number is somebody nobody can chase — and it cannot check what it is not allowed
+to see. A tap that always ends in "yes, show me" is not a gate. And the audit
+row said nothing new: a collection already records who served whom, so a
+"viewed" row beside it added no fact while burying the entries that matter
+(invariant 20a).
 
-The revealed number is held in component state for that interaction only. It is never
-cached, never written to local storage, and disappears on navigation.
+**Access to the screen is the control.** Reaching anything that renders a number
+already means desk access.
+
+### Where a number is readable now
+
+Four screens, all behind authentication, none audited for reading:
+
+| Screen | Why it needs one |
+|---|---|
+| Person page (`getDeskView`) | Read back aloud before handing anything over |
+| Overdue list (`/owed`) | Chasing what is still out is the screen's only job |
+| Setup → Boxes | Ringing a lead who has not come for their box |
+| Setup → Costumes | Ringing somebody who has not come for their costume |
+
+The two Setup lists show a number only for rows that have **not** been
+collected. Once it is collected there is nothing to chase, and a number on every
+row is a number read by everybody for no reason.
+
+**Changing a number is still audited**, because that changes the database. The
+audit row records who, for which SID, and whether one existed before — never the
+numbers themselves (invariant 20b).
+
+### Calling out
+
+Numbers open in **WhatsApp**, not the dialler. The people doing the chasing are
+on UK SIMs and a proportion of the numbers are foreign, so a normal dial bills
+them internationally for every follow-up.
+
+`PersonContact.phone` is stored verbatim and is not E.164 — across the live data
+not one value carries a `+`, and the column also holds email addresses, `n/a`
+and spreadsheet errors. So `src/lib/phone.ts` normalises for the link only:
+a leading `0` becomes `44`, a leading `+` is trusted, and anything that cannot
+make a plausible international number renders as plain text rather than a link
+to nobody. **The displayed number is never rewritten** — it has to be readable
+aloud and copyable, because "assume UK" is knowingly wrong for the foreign ones.
 
 ### Adding and correcting
 

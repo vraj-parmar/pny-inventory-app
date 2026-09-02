@@ -75,6 +75,12 @@ export interface BoxRow {
   plannedUnits: number;
   isPacked: boolean;
   isCollected: boolean;
+  /**
+   * The lead's number, for chasing a box nobody has come for. Null is a real
+   * answer and the screen says so — a lead with no number cannot be followed
+   * up at all, which is worth seeing on a call list.
+   */
+  leadPhone: string | null;
 }
 
 export interface BoxListFilters {
@@ -133,7 +139,12 @@ export async function listBoxes(filters: BoxListFilters = {}): Promise<BoxList> 
         isPacked: true,
         collectedAt: true,
         event: { select: { name: true } },
-        leadPerson: { select: { sid: true, firstName: true, surname: true } },
+        leadPerson: {
+        select: {
+          sid: true, firstName: true, surname: true,
+          contact: { select: { phone: true } },
+        },
+      },
         items: { select: { plannedQty: true } },
       },
     }),
@@ -154,6 +165,7 @@ export async function listBoxes(filters: BoxListFilters = {}): Promise<BoxList> 
       plannedUnits: box.items.reduce((sum, i) => sum + i.plannedQty, 0),
       isPacked: box.isPacked,
       isCollected: box.collectedAt !== null,
+      leadPhone: box.leadPerson.contact?.phone ?? null,
     })),
     total,
   };

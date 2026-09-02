@@ -2,6 +2,7 @@ import { z } from "zod";
 
 import type { Prisma } from "@/generated/prisma/client";
 
+import { visibleGenders } from "@/lib/capabilities";
 import { db } from "@/lib/db";
 import { fromDbDate, type IsoDate } from "@/lib/dates";
 import { ServiceError } from "@/lib/errors";
@@ -43,6 +44,12 @@ export interface CostumeRow {
   /** Every bag holding it. More than one is normal, and any one will do. */
   bags: string[];
   isCollected: boolean;
+  /**
+   * For chasing somebody who has not collected. Null is a real answer and the
+   * screen says so — a person with no number cannot be followed up at all,
+   * which is worth seeing on a call list rather than discovering later.
+   */
+  phone: string | null;
 }
 
 export interface CostumeList {
@@ -51,20 +58,48 @@ export interface CostumeList {
   total: number;
 }
 
+/**
+ * `state` mirrors `BoxListFilters.state` deliberately. Costumes had no
+ * collected filter at all, so the one screen built for chasing people who have
+ * not collected could not be narrowed to them. There is no packing concept for
+ * a costume, so the three box states collapse to two here.
+ */
 export interface CostumeFilters {
   eventId?: string;
+  state?: "all" | "collected" | "uncollected";
   search?: string;
 }
 
 export async function listCostumeAllocations(
   filters: CostumeFilters = {},
 ): Promise<CostumeList> {
-  await requireCapability("item.manage");
+  const actor = await requireCapability("item.manage");
 
   const search = filters.search?.trim() ?? "";
 
+  const state = filters.state ?? "all";
+
   const where = {
     ...(filters.eventId ? { eventId: filters.eventId } : {}),
+    ...(state === "collected"
+      ? { collectedAt: { not: null } }
+      : state === "uncollected"
+        ? { collectedAt: null }
+        : {}),
+    /**
+     * Gender scope applied in the QUERY, matching `setup/person/[sid]`, which
+     * has always scoped its own lookup. This list did not: writes were scoped
+     * and the per-person screen was, but the list returned everybody. That
+     * mattered little when a row was a name and a costume. It matters now that
+     * a row carries a contact number.
+     *
+     * Worth knowing: `item.manage` is declared unscoped (`"none"` in
+     * `capabilities.ts`), and every ADMIN and OWNER in production today is
+     * `BOTH`, so this filter currently changes nothing for anybody. It is here
+     * for the day somebody creates a gender-scoped admin — at which point the
+     * alternative is handing them every phone number for the other gender.
+     */
+    person: { gender: { in: visibleGenders(actor.genderScope) } },
     ...(search
       ? {
           OR: [
@@ -92,11 +127,15 @@ export async function listCostumeAllocations(
         collectedAt: true,
         event: { select: { name: true, date: true } },
         person: {
-          select: { id: true, sid: true, firstName: true, surname: true, gender: true },
+          select: {
+            id: true, sid: true, firstName: true, surname: true, gender: true,
+            contact: { select: { phone: true } },
+          },
         },
         item: { select: { id: true, code: true, name: true } },
       },
     }),
+    // The UNFILTERED grand total, so the screen can say "12 of 157".
     db.costumeAllocation.count(),
   ]);
 
@@ -118,6 +157,7 @@ export async function listCostumeAllocations(
       name: row.item.name,
       bags: bags.get(row.item.id) ?? [],
       isCollected: row.collectedAt !== null,
+      phone: row.person.contact?.phone ?? null,
     })),
     total,
   };

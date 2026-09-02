@@ -7,6 +7,7 @@ import {
   allocateCostumeAction,
   removeCostumeAllocationAction,
 } from "@/app/(app)/setup/allocation-actions";
+import { PhoneNumber } from "@/components/phone-number";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/card";
 import { Input, Select } from "@/components/ui/input";
@@ -228,6 +229,11 @@ function Row({ row, costumes }: { row: CostumeRow; costumes: CostumeOption[] }) 
               ? "Not in a bag — nobody can be told where to find it"
               : `In ${row.bags.join(" or ")}`}
           </p>
+
+          {/* Only worth showing for somebody who has NOT come for it. Once it
+              is collected there is nothing to chase, and a number on every row
+              is a number read by everybody for no reason. */}
+          {!row.isCollected && <PhoneNumber phone={row.phone} className="mt-1" />}
         </div>
 
         {row.isCollected && (

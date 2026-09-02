@@ -20,8 +20,13 @@ export const metadata = { title: "Costumes · PNY Inventory" };
 
 interface SearchParams {
   event?: string;
+  state?: string;
   q?: string;
 }
+
+/** Mirrors the box screen's states; a costume has no packing stage. */
+const STATES = ["all", "uncollected", "collected"] as const;
+type State = (typeof STATES)[number];
 
 export default async function CostumesPage({
   searchParams,
@@ -29,10 +34,14 @@ export default async function CostumesPage({
   searchParams: Promise<SearchParams>;
 }) {
   const params = await searchParams;
+  const state = (STATES as readonly string[]).includes(params.state ?? "")
+    ? (params.state as State)
+    : "all";
 
   const [list, items] = await Promise.all([
     listCostumeAllocations({
       ...(params.event ? { eventId: params.event } : {}),
+      state,
       ...(params.q ? { search: params.q } : {}),
     }),
     listItems({ type: "COSTUME", sort: "code" }),
@@ -42,7 +51,7 @@ export default async function CostumesPage({
     code: item.code,
     name: item.name,
   }));
-  const filtered = Boolean(params.event || params.q);
+  const filtered = Boolean(params.event || params.q) || state !== "all";
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-6 md:px-6 md:py-8">
@@ -58,7 +67,12 @@ export default async function CostumesPage({
         <p className="mt-1 text-sm text-ink-soft">
           {list.total === 0
             ? "Nobody has a costume yet."
-            : `${list.total} allocation${list.total === 1 ? "" : "s"} in total · one person, one costume, per day`}
+            : filtered
+              ? /* `total` is the UNFILTERED count, so a filtered view must say
+                   both numbers or the heading quietly contradicts the list
+                   under it. */
+                `${list.rows.length} of ${list.total} allocation${list.total === 1 ? "" : "s"}`
+              : `${list.total} allocation${list.total === 1 ? "" : "s"} in total · one person, one costume, per day`}
         </p>
       </header>
 
@@ -75,6 +89,18 @@ export default async function CostumesPage({
               {event.name}
             </option>
           ))}
+        </select>
+        {/* The whole point of this screen becoming a call list: narrow to the
+            people who still have not come for their costume. */}
+        <select
+          name="state"
+          defaultValue={state}
+          aria-label="Filter by whether it has been collected"
+          className="min-h-12 rounded-control border border-line bg-surface px-3 text-base text-ink"
+        >
+          <option value="all">Collected or not</option>
+          <option value="uncollected">Not collected</option>
+          <option value="collected">Collected</option>
         </select>
         <input
           name="q"
