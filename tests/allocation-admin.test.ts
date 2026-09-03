@@ -43,7 +43,12 @@ const { db } = await import("@/lib/db");
 const { listBoxes, getBox, createBox, updateBox, setBoxContent, deleteBox } = await import(
   "@/lib/services/boxes"
 );
-const { listCostumeAllocations, allocateCostume, removeCostumeAllocation } = await import(
+const {
+  listCostumeAllocations,
+  allocateCostume,
+  changeCostumeAllocation,
+  removeCostumeAllocation,
+} = await import(
   "@/lib/services/costumes"
 );
 const { confirmCollection, completeCollection } = await import("@/lib/services/collect");
@@ -61,6 +66,7 @@ let prop = "";
 let prop2 = "";
 let costume = "";
 let costume2 = "";
+let costume3 = "";
 
 async function makePerson(key: string, gender: "GENTS" | "LADIES" = "GENTS") {
   const row = await db.person.create({
@@ -102,6 +108,7 @@ beforeAll(async () => {
   prop2 = await mk(`P-${p + 1}`, "PROP", p + 1);
   costume = await mk(`C-${c}`, "COSTUME", c);
   costume2 = await mk(`C-${c + 1}`, "COSTUME", c + 1);
+  costume3 = await mk(`C-${c + 2}`, "COSTUME", c + 2);
 
   const mkEvent = async (code: string, date: string) =>
     (
@@ -124,7 +131,7 @@ afterAll(async () => {
   await db.box.deleteMany({ where: { eventId: { in: [eventId, otherEventId] } } });
   await db.person.deleteMany({ where: { id: { in: personIds } } });
   await db.event.deleteMany({ where: { id: { in: [eventId, otherEventId] } } });
-  await db.item.deleteMany({ where: { id: { in: [prop, prop2, costume, costume2] } } });
+  await db.item.deleteMany({ where: { id: { in: [prop, prop2, costume, costume2, costume3] } } });
   await db.user.deleteMany({ where: { id: TEST_USER_ID } });
   await db.$disconnect();
 });
@@ -319,16 +326,20 @@ describe("the box list", () => {
 });
 
 describe("costume allocations", () => {
-  it("allocates, then CHANGES with the same gesture", async () => {
+  it("ADDS a second piece rather than replacing the first", async () => {
     await makePerson("DRESS");
 
     const first = await allocateCostume({ eventId, sid: sid("DRESS"), itemCode: `C-${await codeSeq(costume)}` });
     expect(first.changed).toBe(true);
 
     /**
-     * The owner's actual sentence: "this person needs costume 1 and not 2".
-     * One gesture, not delete-then-add — which is two chances to leave
-     * somebody with nothing.
+     * Allocating used to swap: a second costume replaced the first, because a
+     * person wore one garment. The Parade Day ladies list ended that — 41 of
+     * its women wear an OUTFIT, a costume plus its jewellery and sometimes a
+     * headpiece, each a separate catalogue item in its own bag. Replacing
+     * would have handed somebody a sari and no jewellery.
+     *
+     * Swapping is now `changeCostumeAllocation`, which names the piece.
      */
     const second = await allocateCostume({
       eventId,
@@ -336,12 +347,39 @@ describe("costume allocations", () => {
       itemCode: `C-${await codeSeq(costume2)}`,
     });
     expect(second.changed).toBe(true);
-    expect(second.allocationId).toBe(first.allocationId);
+    expect(second.allocationId).not.toBe(first.allocationId);
 
     const desk = await getPersonDesk(sid("DRESS"));
     const costumes = desk!.due.find((e) => e.eventId === eventId)!.costumes;
-    expect(costumes).toHaveLength(1);
-    expect(costumes[0]!.itemId).toBe(costume2);
+    expect(costumes).toHaveLength(2);
+    expect(costumes.map((c) => c.itemId).sort()).toEqual([costume, costume2].sort());
+  });
+
+  it("CHANGES the piece it is told to, leaving the others alone", async () => {
+    await makePerson("OUTFIT");
+    const garment = await allocateCostume({
+      eventId, sid: sid("OUTFIT"), itemCode: `C-${await codeSeq(costume)}`,
+    });
+    await allocateCostume({ eventId, sid: sid("OUTFIT"), itemCode: `C-${await codeSeq(costume2)}` });
+
+    // Swap only the first piece; the second must survive untouched.
+    const changed = await changeCostumeAllocation(garment.allocationId, `C-${await codeSeq(costume3)}`);
+    expect(changed.changed).toBe(true);
+    expect(changed.allocationId).toBe(garment.allocationId);
+
+    const desk = await getPersonDesk(sid("OUTFIT"));
+    const codes = desk!.due.find((e) => e.eventId === eventId)!.costumes.map((c) => c.itemId).sort();
+    expect(codes).toEqual([costume2, costume3].sort());
+  });
+
+  it("refuses to change a piece into one they already hold", async () => {
+    const desk = await getPersonDesk(sid("OUTFIT"));
+    const held = desk!.due.find((e) => e.eventId === eventId)!.costumes;
+    const target = held.find((c) => c.itemId === costume2)!;
+    // costume3 is already theirs, so this would duplicate it.
+    await expect(
+      changeCostumeAllocation(target.allocationId, `C-${await codeSeq(costume3)}`),
+    ).rejects.toThrow(/already has/i);
   });
 
   it("is a no-op when nothing actually changes", async () => {
@@ -361,7 +399,10 @@ describe("costume allocations", () => {
     });
 
     const desk = await getPersonDesk(sid("DRESS"));
-    expect(desk!.due.find((e) => e.eventId === eventId)!.costumes[0]!.itemId).toBe(costume2);
+    // DRESS holds both pieces on the first day and only one on the second.
+    expect(
+      desk!.due.find((e) => e.eventId === eventId)!.costumes.map((c) => c.itemId).sort(),
+    ).toEqual([costume, costume2].sort());
     expect(desk!.due.find((e) => e.eventId === otherEventId)!.costumes[0]!.itemId).toBe(costume);
   });
 
@@ -394,7 +435,8 @@ describe("costume allocations", () => {
     });
     try {
       const list = await listCostumeAllocations({ eventId, search: sid("DRESS") });
-      const row = list.rows.find((r) => r.sid === sid("DRESS"))!;
+      // DRESS now holds two pieces; the bag hint belongs to the one it holds.
+      const row = list.rows.find((r) => r.sid === sid("DRESS") && r.itemId === costume2)!;
       expect(row.bags).toContain(`BAG-${SUFFIX}`);
     } finally {
       await db.bagItem.deleteMany({ where: { bagId: bag.id } });
@@ -422,11 +464,27 @@ describe("costume allocations", () => {
     });
     await completeCollection(collectionId);
 
-    // It is on somebody. Changing the record cannot change that.
+    /**
+     * THE COLLECTED PIECE is on somebody, and changing the record cannot
+     * change that — so it can be neither swapped nor taken away.
+     */
     await expect(
-      allocateCostume({ eventId, sid: sid("WEARING"), itemCode: `C-${await codeSeq(costume2)}` }),
+      changeCostumeAllocation(allocationId, `C-${await codeSeq(costume2)}`),
     ).rejects.toThrow(/already collected/);
     await expect(removeCostumeAllocation(allocationId)).rejects.toThrow(/already collected/);
+
+    /**
+     * But ADDING another piece is fine, and must stay fine. Somebody who has
+     * their sari can still be given the matching jewellery; refusing would
+     * mean the first thing collected froze the whole outfit.
+     */
+    const added = await allocateCostume({
+      eventId,
+      sid: sid("WEARING"),
+      itemCode: `C-${await codeSeq(costume2)}`,
+    });
+    expect(added.changed).toBe(true);
+    await removeCostumeAllocation(added.allocationId);
   });
 });
 

@@ -319,26 +319,38 @@ export async function applyCostumeAllocations(input: string): Promise<ApplyAlloc
     actor,
     async (tx) => {
       for (const row of resolved) {
+        /**
+         * Matched on the PIECE, not on the person.
+         *
+         * This used to look up "the costume this person has for this day" and
+         * overwrite it, which was right while that phrase named one garment.
+         * A person can now hold an outfit — a costume, its jewellery, a
+         * headpiece — so a paste line is about one piece and must leave their
+         * other pieces alone. Looking up by person would have made every line
+         * fight the last one, and a Rajasthani outfit would have come out as
+         * whichever of the two rows happened to be applied second.
+         */
         const existing = await tx.costumeAllocation.findUnique({
-          where: { eventId_personId: { eventId: row.eventId, personId: row.personId } },
-          select: { id: true, collectedAt: true, itemId: true },
+          where: {
+            eventId_personId_itemId: {
+              eventId: row.eventId,
+              personId: row.personId,
+              itemId: row.itemId,
+            },
+          },
+          select: { id: true, collectedAt: true },
         });
 
         if (existing?.collectedAt) {
           result.skipped.push({
             lineNumber: 0,
-            reason: `SID ${row.sid} has already collected their costume — left untouched`,
+            reason: `SID ${row.sid} has already collected that costume — left untouched`,
           });
           continue;
         }
 
         if (existing) {
-          if (existing.itemId !== row.itemId) {
-            await tx.costumeAllocation.update({
-              where: { id: existing.id },
-              data: { itemId: row.itemId },
-            });
-          }
+          // Already exactly this. A re-paste is not a change.
           result.allocationsUpdated++;
         } else {
           await tx.costumeAllocation.create({

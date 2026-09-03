@@ -5,6 +5,7 @@ import { useState, useTransition } from "react";
 
 import {
   allocateCostumeAction,
+  changeCostumeAllocationAction,
   removeCostumeAllocationAction,
 } from "@/app/(app)/setup/allocation-actions";
 import { PhoneNumber } from "@/components/phone-number";
@@ -169,7 +170,9 @@ function Allocate({
       </div>
 
       <p className="text-sm text-ink-faint">
-        If they already have one for that day, this replaces it.
+        This ADDS a piece. Somebody in an outfit holds the costume and its
+        jewellery separately, so giving them a second one does not replace the
+        first — use Change on a row to swap that particular piece.
       </p>
     </div>
   );
@@ -185,11 +188,9 @@ function Row({ row, costumes }: { row: CostumeRow; costumes: CostumeOption[] }) 
   function change() {
     setError(null);
     startTransition(async () => {
-      const result = await allocateCostumeAction({
-        eventId: row.eventId,
-        sid: row.sid,
-        itemCode: choice,
-      });
+      // Names the ALLOCATION, not the person: they may hold several pieces
+      // for this day and only this one is being swapped.
+      const result = await changeCostumeAllocationAction(row.allocationId, choice);
       if (!result.ok) {
         setError(result.message);
         return;

@@ -239,40 +239,48 @@ export async function allocateCostume(
     throw new ServiceError("VALIDATION_FAILED", `${item.code} is no longer in use.`);
   }
 
+  /**
+   * ADDS a piece. It does not replace one.
+   *
+   * This used to upsert on (event, person) — give somebody a second costume for
+   * a day and it silently swapped their first. That was right while a person
+   * wore one garment, and wrong the moment an outfit turned out to be a costume
+   * plus its jewellery plus a headpiece. Swapping is now its own operation,
+   * `changeCostumeAllocation`, which names the row it is changing.
+   *
+   * Giving somebody the SAME piece twice is still a no-op rather than an error,
+   * so re-running an import or double-tapping the button changes nothing.
+   */
   return auditedTransaction<{ allocationId: string; changed: boolean }>(actor, async (tx) => {
+    // Lock every piece this person holds for the day, not just the matching
+    // one: two desks adding different pieces at once must still serialise, or
+    // the "already collected" check below reads a world that is changing.
     await tx.$queryRaw`
       SELECT id FROM "CostumeAllocation"
       WHERE "eventId" = ${data.eventId} AND "personId" = ${person.id}
       FOR UPDATE`;
 
-    const existing = await tx.costumeAllocation.findUnique({
-      where: { eventId_personId: { eventId: data.eventId, personId: person.id } },
+    const held = await tx.costumeAllocation.findMany({
+      where: { eventId: data.eventId, personId: person.id },
       select: { id: true, itemId: true, collectedAt: true, item: { select: { code: true } } },
     });
 
-    if (existing?.collectedAt) {
-      throw new ServiceError(
-        "INVALID_STATE",
-        `SID ${data.sid} has already collected ${existing.item.code} for ${event.name}. ` +
-          "The correction is a return, not an edit.",
-      );
-    }
-
-    if (existing?.itemId === item.id) {
+    const same = held.find((a) => a.itemId === item.id);
+    if (same) {
+      // Already theirs. Say so rather than failing — an import re-run is not a
+      // mistake, and neither is a second tap.
       return {
-        result: { allocationId: existing.id, changed: false },
+        result: { allocationId: same.id, changed: false },
         audit: allocationAudit(
-          existing.id,
+          same.id,
           `Costume for SID ${data.sid} on ${event.name} confirmed unchanged as ${item.code}`,
           { sid: data.sid, event: event.name, item: item.code, changed: false },
         ),
       };
     }
 
-    const row = await tx.costumeAllocation.upsert({
-      where: { eventId_personId: { eventId: data.eventId, personId: person.id } },
-      create: { eventId: data.eventId, personId: person.id, itemId: item.id },
-      update: { itemId: item.id },
+    const row = await tx.costumeAllocation.create({
+      data: { eventId: data.eventId, personId: person.id, itemId: item.id },
       select: { id: true },
     });
 
@@ -280,14 +288,124 @@ export async function allocateCostume(
       result: { allocationId: row.id, changed: true },
       audit: allocationAudit(
         row.id,
-        existing
-          ? `Costume for SID ${data.sid} on ${event.name} changed from ${existing.item.code} to ${item.code}`
-          : `Costume ${item.code} allocated to SID ${data.sid} for ${event.name}`,
+        `Costume ${item.code} allocated to SID ${data.sid} for ${event.name}` +
+          (held.length > 0 ? ` (now holding ${held.length + 1} pieces)` : ""),
         {
           sid: data.sid,
           event: event.name,
           item: item.code,
-          ...(existing ? { was: existing.item.code } : {}),
+          ...(held.length > 0 ? { alsoHolding: held.map((a) => a.item.code) } : {}),
+        },
+      ),
+    };
+  });
+}
+
+/**
+ * Swap ONE allocation for a different costume.
+ *
+ * Separate from `allocateCostume` because "give them this" and "make this one
+ * that instead" stopped being the same sentence once a person could hold three
+ * pieces. The allocation id says which piece is being changed; without it, a
+ * woman in a Rajasthani outfit who needs different jewellery is ambiguous.
+ *
+ * A collected piece is not editable — it is on the person, and the correction
+ * is a return.
+ */
+export async function changeCostumeAllocation(
+  allocationId: string,
+  itemCode: string,
+): Promise<{ allocationId: string; changed: boolean }> {
+  const actor = await requireCapability("item.manage");
+
+  const item = await db.item.findUnique({
+    where: { code: itemCode.trim().toUpperCase() },
+    select: { id: true, code: true, type: true, isActive: true },
+  });
+  if (!item) throw new ServiceError("NOT_FOUND", `No item has the code ${itemCode}.`);
+  if (item.type !== "COSTUME") {
+    throw new ServiceError(
+      "VALIDATION_FAILED",
+      `${item.code} is a prop. Props go in a box for the group; costumes are per person.`,
+    );
+  }
+  if (!item.isActive) {
+    throw new ServiceError("VALIDATION_FAILED", `${item.code} is no longer in use.`);
+  }
+
+  return auditedTransaction<{ allocationId: string; changed: boolean }>(actor, async (tx) => {
+    // Lock the row whose state is changing, then re-read it inside the
+    // transaction: an id alone cannot say whether another desk has since
+    // handed it over.
+    await tx.$queryRaw`SELECT id FROM "CostumeAllocation" WHERE id = ${allocationId} FOR UPDATE`;
+
+    const current = await tx.costumeAllocation.findUnique({
+      where: { id: allocationId },
+      select: {
+        id: true, itemId: true, collectedAt: true, eventId: true, personId: true,
+        item: { select: { code: true } },
+        event: { select: { name: true } },
+        person: { select: { sid: true, gender: true } },
+      },
+    });
+    if (!current) throw new ServiceError("NOT_FOUND", "That allocation no longer exists.");
+    if (!inScope(actor, current.person.gender)) {
+      throw new ServiceError("NOT_FOUND", "That allocation no longer exists.");
+    }
+
+    if (current.collectedAt) {
+      throw new ServiceError(
+        "INVALID_STATE",
+        `SID ${current.person.sid} has already collected ${current.item.code} for ` +
+          `${current.event.name}. The correction is a return, not an edit.`,
+      );
+    }
+
+    if (current.itemId === item.id) {
+      return {
+        result: { allocationId: current.id, changed: false },
+        audit: allocationAudit(
+          current.id,
+          `Costume for SID ${current.person.sid} on ${current.event.name} confirmed unchanged as ${item.code}`,
+          { sid: current.person.sid, event: current.event.name, item: item.code, changed: false },
+        ),
+      };
+    }
+
+    // Would this duplicate a piece they already hold? The unique key would
+    // refuse it; saying why is more use than a constraint violation.
+    const clash = await tx.costumeAllocation.findFirst({
+      where: {
+        eventId: current.eventId,
+        personId: current.personId,
+        itemId: item.id,
+        id: { not: allocationId },
+      },
+      select: { id: true },
+    });
+    if (clash) {
+      throw new ServiceError(
+        "VALIDATION_FAILED",
+        `SID ${current.person.sid} already has ${item.code} for ${current.event.name}.`,
+      );
+    }
+
+    await tx.costumeAllocation.update({
+      where: { id: allocationId },
+      data: { itemId: item.id },
+    });
+
+    return {
+      result: { allocationId: current.id, changed: true },
+      audit: allocationAudit(
+        current.id,
+        `Costume for SID ${current.person.sid} on ${current.event.name} changed from ` +
+          `${current.item.code} to ${item.code}`,
+        {
+          sid: current.person.sid,
+          event: current.event.name,
+          item: item.code,
+          was: current.item.code,
         },
       ),
     };

@@ -779,9 +779,26 @@ model CostumeAllocation {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@unique([eventId, personId])
+  /// ONE PERSON MAY HOLD SEVERAL PIECES FOR A DAY, BUT NEVER THE SAME ONE TWICE.
+  ///
+  /// This was `@@unique([eventId, personId])` — one costume per person per day
+  /// — which held right up until the Parade Day ladies list arrived. Forty-one
+  /// women are dressed in an OUTFIT there: Rajasthani Costume plus Rajasthani
+  /// Jewellery, Tribal outfit plus Tribal Jewellery, Odisha Costume plus
+  /// Headpiece plus Jewellery. To the wearer that is one thing; to the
+  /// catalogue it is two or three separate garments, each in its own bag.
+  ///
+  /// The old key would have thrown 46 of 423 rows away — and the paste planner
+  /// did exactly that, warning "one costume each" and keeping whichever came
+  /// last. Nobody would have noticed until somebody arrived with no jewellery.
+  ///
+  /// The itemId in the key is what stops this becoming no rule at all: a
+  /// re-paste of the same sheet still cannot give anybody the same garment
+  /// twice, so applying an import repeatedly stays safe.
+  @@unique([eventId, personId, itemId])
   @@index([personId])
   @@index([itemId])
+  @@index([eventId, personId])
 }
 
 // ===========================================================================

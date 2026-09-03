@@ -115,9 +115,16 @@ describe("costume allocations", () => {
     expect(plan.skipped).toHaveLength(0);
   });
 
-  it("refuses to allocate two costumes to one person for one event", () => {
-    // The database holds one. Silently keeping whichever was written last is
-    // worse than naming the conflict.
+  it("keeps BOTH pieces when one person is given two costumes for a day", () => {
+    /**
+     * This used to keep whichever line came last and warn "one costume each".
+     * That read correctly while a person wore one garment — and it would have
+     * thrown away 46 of the 423 Parade Day rows, because 41 of those women
+     * wear an OUTFIT: a costume plus its jewellery, sometimes plus a
+     * headpiece, each a separate catalogue item in its own bag. The loss would
+     * have surfaced on the morning, as somebody was handed a sari and no
+     * jewellery.
+     */
     const plan = planCostumeAllocations(
       tsv(
         ["Procession Day", "99026", "1A1"],
@@ -125,9 +132,21 @@ describe("costume allocations", () => {
       ),
     );
 
+    expect(plan.rows).toHaveLength(2);
+    expect(plan.rows.map((r) => r.code).sort()).toEqual(["1A1", "1A5"]);
+    expect(plan.warnings).toHaveLength(0);
+  });
+
+  it("still collapses an exact duplicate line, so a re-paste is a no-op", () => {
+    const plan = planCostumeAllocations(
+      tsv(
+        ["Procession Day", "99026", "1A1"],
+        ["Procession Day", "99026", "1A1"],
+      ),
+    );
+
     expect(plan.rows).toHaveLength(1);
-    expect(plan.rows[0]?.code).toBe("1A5");
-    expect(plan.warnings[0]).toMatch(/one costume each/);
+    expect(plan.rows[0]?.code).toBe("1A1");
   });
 
   it("allows the same person a costume on each of two days", () => {

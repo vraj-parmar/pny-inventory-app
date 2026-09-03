@@ -12,8 +12,13 @@ import { listItems } from "@/lib/services/items";
  * Who is wearing what.
  *
  * The owner's most frequent change lives here: "this person needs costume 1 and
- * not 2 for Parade Day". Everything is editable in the row, because one
- * costume per person per day means a row is the whole record.
+ * not 2 for Parade Day". Everything is editable in the row, because a row is
+ * one PIECE and that is the unit anybody actually changes.
+ *
+ * A person may appear on several rows for one day. An outfit is often a costume
+ * plus its jewellery plus a headpiece, each a separate catalogue item in its own
+ * bag, so "their costume" is not always one thing. Change therefore acts on the
+ * row it is on, never on the person.
  */
 
 export const metadata = { title: "Costumes · PNY Inventory" };
@@ -72,7 +77,7 @@ export default async function CostumesPage({
                    both numbers or the heading quietly contradicts the list
                    under it. */
                 `${list.rows.length} of ${list.total} allocation${list.total === 1 ? "" : "s"}`
-              : `${list.total} allocation${list.total === 1 ? "" : "s"} in total · one person, one costume, per day`}
+              : `${list.total} allocation${list.total === 1 ? "" : "s"} in total · a person may hold several pieces of one outfit`}
         </p>
       </header>
 

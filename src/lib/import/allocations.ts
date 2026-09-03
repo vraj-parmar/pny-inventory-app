@@ -169,7 +169,19 @@ export function planCostumeAllocations(input: string): CostumeAllocationPlan {
   const skipped: SkippedRow[] = [];
   const warnings: string[] = [];
 
-  /** (event, sid) -> the row. */
+  /**
+   * (event, sid, CODE) -> the row.
+   *
+   * Keyed on the piece, not the person. It used to be (event, sid): a second
+   * line for the same person was treated as a correction to the first, warned
+   * about, and thrown away. That read correctly while somebody wore one
+   * garment — and would have silently discarded 46 of the 423 Parade Day rows,
+   * because 41 of those women wear an OUTFIT: a costume plus its jewellery,
+   * sometimes plus a headpiece, each its own catalogue item in its own bag.
+   *
+   * Keying on the code still collapses an exact duplicate line, so pasting the
+   * same sheet twice is a no-op.
+   */
   const seen = new Map<string, CostumeAllocationRow>();
 
   for (const row of rows) {
@@ -191,19 +203,14 @@ export function planCostumeAllocations(input: string): CostumeAllocationPlan {
     const event = eventRaw!.trim();
     const sid = sidRaw!.trim();
     const code = codeRaw!.trim();
-    const rowKey = join(event, sid);
-
-    const existing = seen.get(rowKey);
-    if (existing && existing.code !== code) {
-      warnings.push(
-        `SID ${sid} is allocated ${existing.code} and ${code} for the same event — one costume each, so using ${code}.`,
-      );
-    }
-    seen.set(rowKey, { event, sid, code });
+    seen.set(join(event, sid, code), { event, sid, code });
   }
 
   const parsed = [...seen.values()].sort(
-    (a, b) => a.event.localeCompare(b.event) || a.sid.localeCompare(b.sid),
+    (a, b) =>
+      a.event.localeCompare(b.event) ||
+      a.sid.localeCompare(b.sid) ||
+      a.code.localeCompare(b.code),
   );
 
   return { rows: parsed, people: parsed.length, skipped, warnings };

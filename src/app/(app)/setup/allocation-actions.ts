@@ -4,7 +4,11 @@ import { revalidatePath } from "next/cache";
 
 import { toResult } from "@/lib/errors";
 import { createBox, deleteBox, setBoxContent, updateBox } from "@/lib/services/boxes";
-import { allocateCostume, removeCostumeAllocation } from "@/lib/services/costumes";
+import {
+  allocateCostume,
+  changeCostumeAllocation,
+  removeCostumeAllocation,
+} from "@/lib/services/costumes";
 import { updateItem } from "@/lib/services/items";
 
 export type Result<T> =
@@ -89,6 +93,25 @@ export async function allocateCostumeAction(input: {
 }): Promise<Result<{ allocationId: string; changed: boolean }>> {
   return run(async () => {
     const result = await allocateCostume(input);
+    revalidateAllocations();
+    return result;
+  });
+}
+
+/**
+ * Swap ONE piece for another.
+ *
+ * Separate from `allocateCostumeAction` because allocating now ADDS. A woman
+ * in a Rajasthani outfit holds the costume and its jewellery; "change" has to
+ * say which of them it means, so it takes the allocation id rather than the
+ * person.
+ */
+export async function changeCostumeAllocationAction(
+  allocationId: string,
+  itemCode: string,
+): Promise<Result<{ allocationId: string; changed: boolean }>> {
+  return run(async () => {
+    const result = await changeCostumeAllocation(allocationId, itemCode);
     revalidateAllocations();
     return result;
   });

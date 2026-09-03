@@ -95,7 +95,7 @@ export function CostumeAllocationPaste() {
       headers={COSTUME_COLUMNS}
       summary={
         state.status === "previewed"
-          ? `${state.plan.people} person(s), one costume each`
+          ? `${state.plan.people} allocation(s) — a person may appear more than once, one line per piece`
           : ""
       }
       cells={
