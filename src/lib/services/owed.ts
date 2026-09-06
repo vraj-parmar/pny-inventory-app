@@ -25,6 +25,9 @@ export interface OwedLine {
   itemId: string;
   code: string;
   name: string;
+  /** PROP or COSTUME. The screen does not use it; the export does, so a
+   *  costume can be told from a prop without decoding the code prefix. */
+  type: string;
   stillOwed: number;
 }
 
@@ -90,6 +93,7 @@ export async function getStillOwed(filters: OwedFilters = {}): Promise<StillOwed
       itemId: string;
       code: string;
       name: string;
+      type: string;
       stillOwed: bigint;
       dueDate: Date;
       phone: string | null;
@@ -107,6 +111,7 @@ export async function getStillOwed(filters: OwedFilters = {}): Promise<StillOwed
       i.id                                                           AS "itemId",
       i.code                                                         AS "code",
       i.name                                                         AS "name",
+      i.type::text                                                   AS "type",
       SUM(cl.qty - cl."verifiedReturnedQty" - cl."pendingReturnedQty")::bigint
                                                                      AS "stillOwed",
       MIN(cl."expectedReturnDate")                                   AS "dueDate",
@@ -124,7 +129,7 @@ export async function getStillOwed(filters: OwedFilters = {}): Promise<StillOwed
       AND (${name} = '' OR p."firstName" ILIKE '%' || ${name} || '%'
                         OR p.surname   ILIKE '%' || ${name} || '%')
     GROUP BY p.id, p.sid, p."firstName", p.surname, p.gender,
-             cl."boxId", bx.label, ev.name, i.id, i.code, i.name, pc.phone
+             cl."boxId", bx.label, ev.name, i.id, i.code, i.name, i.type, pc.phone
     HAVING SUM(cl.qty - cl."verifiedReturnedQty" - cl."pendingReturnedQty") > 0
   `;
 
@@ -141,6 +146,7 @@ export async function getStillOwed(filters: OwedFilters = {}): Promise<StillOwed
         itemId: row.itemId,
         code: row.code,
         name: row.name,
+        type: row.type,
         stillOwed: Number(row.stillOwed),
       });
       existing.units += Number(row.stillOwed);
@@ -160,7 +166,13 @@ export async function getStillOwed(filters: OwedFilters = {}): Promise<StillOwed
       daysOverdue: 0,
       units: Number(row.stillOwed),
       lines: [
-        { itemId: row.itemId, code: row.code, name: row.name, stillOwed: Number(row.stillOwed) },
+        {
+          itemId: row.itemId,
+          code: row.code,
+          name: row.name,
+          type: row.type,
+          stillOwed: Number(row.stillOwed),
+        },
       ],
       phone: row.phone,
     });

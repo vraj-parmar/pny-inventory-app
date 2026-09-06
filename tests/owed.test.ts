@@ -43,11 +43,12 @@ const sid = (n: string) => `O${n}${SUFFIX}`;
 
 const person: Record<string, string> = {};
 let prop = "";
+let costume = "";
 let boxId = "";
 let eventId = "";
 
 /** A loan due on a given date, so the urgency grouping can be pinned. */
-async function lend(key: string, qty: number, due: string, withBox = false) {
+async function lend(key: string, qty: number, due: string, withBox = false, itemId = "") {
   const row = await db.person.create({
     data: { sid: sid(key), firstName: "Owed", surname: key, gender: "GENTS" },
   });
@@ -63,7 +64,7 @@ async function lend(key: string, qty: number, due: string, withBox = false) {
         create: [
           {
             personId: row.id,
-            itemId: prop,
+            itemId: itemId || prop,
             qty,
             ...(withBox ? { boxId } : {}),
             expectedReturnDate: new Date(`${due}T00:00:00Z`),
@@ -108,6 +109,14 @@ beforeAll(async () => {
     })
   ).id;
 
+  const cmax = await db.item.aggregate({ where: { type: "COSTUME" }, _max: { seq: true } });
+  const cseq = (cmax._max.seq ?? 0) + 7000;
+  costume = (
+    await db.item.create({
+      data: { code: `C-${cseq}`, type: "COSTUME", seq: cseq, name: "Owed costume probe", totalQty: 100 },
+    })
+  ).id;
+
   eventId = (
     await db.event.create({
       data: { code: `OWED-${SUFFIX}`, name: `Owed ${SUFFIX}`, date: new Date("2026-09-02") },
@@ -135,7 +144,7 @@ afterAll(async () => {
   await db.box.deleteMany({ where: { id: boxId } });
   await db.person.deleteMany({ where: { id: { in: ids } } });
   await db.event.deleteMany({ where: { id: eventId } });
-  await db.item.deleteMany({ where: { id: prop } });
+  await db.item.deleteMany({ where: { id: { in: [prop, costume] } } });
   await db.user.deleteMany({ where: { id: TEST_USER_ID } });
   await db.$disconnect();
 });
@@ -318,5 +327,26 @@ describe("filtering", () => {
 
     const byName = await getStillOwed({ name: "Owed" });
     expect(rowsFor(byName, "LATE").length).toBeGreaterThan(0);
+  });
+});
+
+describe("a line says whether it is a costume or a prop", () => {
+  /**
+   * The export splits the list on this, and "who still has a costume?" is the
+   * question the desk asks at the end of a day. It is selected in a RAW query,
+   * whose row type is asserted rather than checked — so dropping the column
+   * from the SELECT compiles, runs, and quietly labels all 165 costumes as
+   * props. Nothing else in the suite reads the field, so nothing else fails.
+   */
+  it("reports COSTUME for a costume and PROP for a prop", async () => {
+    await lend("TYPEP", 1, shift(-1));
+    await lend("TYPEC", 1, shift(-1), false, costume);
+
+    const owed = await getStillOwed();
+    const propLine = rowsFor(owed, "TYPEP")[0]?.lines[0];
+    const costumeLine = rowsFor(owed, "TYPEC")[0]?.lines[0];
+
+    expect(propLine?.type).toBe("PROP");
+    expect(costumeLine?.type).toBe("COSTUME");
   });
 });

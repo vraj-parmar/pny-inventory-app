@@ -1,6 +1,8 @@
 import Link from "next/link";
 
 import { PhoneNumber } from "@/components/phone-number";
+import { hasCapability } from "@/lib/capabilities";
+import { requireUser } from "@/lib/service";
 import { EmptyState } from "@/components/states";
 import { getStillOwed, type OwedRow } from "@/lib/services/owed";
 
@@ -30,6 +32,11 @@ export default async function OwedPage({
   searchParams: Promise<SearchParams>;
 }) {
   const params = await searchParams;
+  // `getStillOwed` already gates on overdue.view; this only decides whether to
+  // OFFER the download, and the route re-checks it properly.
+  const actor = await requireUser();
+  const canExport = hasCapability(actor, "overdue.export");
+
   const owed = await getStillOwed({
     ...(params.sid ? { sid: params.sid } : {}),
     ...(params.name ? { name: params.name } : {}),
@@ -81,6 +88,28 @@ export default async function OwedPage({
           </Link>
         )}
       </form>
+
+      {/* Carries the CURRENT filters, so the file matches the screen rather
+          than quietly exporting more than the person is looking at. A plain
+          link, not a button: it is a download, and the browser should treat it
+          as one. */}
+      {canExport && !nothing && (
+        <div className="mb-5">
+          <a
+            href={`/owed/export${
+              filtered
+                ? `?${new URLSearchParams({
+                    ...(params.sid ? { sid: params.sid } : {}),
+                    ...(params.name ? { name: params.name } : {}),
+                  }).toString()}`
+                : ""
+            }`}
+            className="inline-flex min-h-12 items-center rounded-control border border-line bg-surface px-4 text-sm font-medium text-brand hover:bg-surface-sunken"
+          >
+            Export to Excel{filtered ? " (filtered)" : ""}
+          </a>
+        </div>
+      )}
 
       {nothing ? (
         <EmptyState
