@@ -95,7 +95,7 @@ export async function GET(request: Request): Promise<Response> {
     { header: "Item", key: "item", width: 44 },
     { header: "Still owed", key: "qty", width: 11 },
     { header: "Box", key: "box", width: 12 },
-    { header: "Day", key: "event", width: 16 },
+    { header: "Event", key: "event", width: 18 },
     { header: "Due date", key: "due", width: 12 },
   ];
 
@@ -118,7 +118,9 @@ export async function GET(request: Request): Promise<Response> {
           item: line.name,
           qty: line.stillOwed,
           box: row.boxLabel ?? "",
-          event: row.eventName ?? "",
+          // The LINE's event, not the row's. The row's comes from the box, so
+          // it is blank for every costume — which is most of this list.
+          event: line.eventName ?? row.eventName ?? "",
           due: row.dueDate,
         });
         rowCount++;

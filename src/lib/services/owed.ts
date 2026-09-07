@@ -28,6 +28,19 @@ export interface OwedLine {
   /** PROP or COSTUME. The screen does not use it; the export does, so a
    *  costume can be told from a prop without decoding the code prefix. */
   type: string;
+  /**
+   * The day this was collected for, from the CHECK-OUT, not from the box.
+   *
+   * The row-level `eventName` is the box's event, so it is null for every
+   * costume — costumes have no box. `CheckoutTransaction.eventId` is the
+   * authoritative "which day this collection was for" and is set for both.
+   *
+   * Aggregated rather than grouped, so adding it does not split a line in two
+   * and change what the screen shows. Two collections of the same costume on
+   * different days land in one line reading "Parade Day, Procession Day",
+   * which is the truth about that garment.
+   */
+  eventName: string | null;
   stillOwed: number;
 }
 
@@ -94,6 +107,7 @@ export async function getStillOwed(filters: OwedFilters = {}): Promise<StillOwed
       code: string;
       name: string;
       type: string;
+      lineEventName: string | null;
       stillOwed: bigint;
       dueDate: Date;
       phone: string | null;
@@ -112,6 +126,8 @@ export async function getStillOwed(filters: OwedFilters = {}): Promise<StillOwed
       i.code                                                         AS "code",
       i.name                                                         AS "name",
       i.type::text                                                   AS "type",
+      STRING_AGG(DISTINCT COALESCE(tev.name, ev.name), ', '
+                 ORDER BY COALESCE(tev.name, ev.name))               AS "lineEventName",
       SUM(cl.qty - cl."verifiedReturnedQty" - cl."pendingReturnedQty")::bigint
                                                                      AS "stillOwed",
       MIN(cl."expectedReturnDate")                                   AS "dueDate",
@@ -122,6 +138,8 @@ export async function getStillOwed(filters: OwedFilters = {}): Promise<StillOwed
     JOIN "Item" i ON i.id = cl."itemId"
     LEFT JOIN "Box" bx ON bx.id = cl."boxId"
     LEFT JOIN "Event" ev ON ev.id = bx."eventId"
+    -- The check-out's own event. Set for costumes too, where the box is null.
+    LEFT JOIN "Event" tev ON tev.id = ct."eventId"
     LEFT JOIN "PersonContact" pc ON pc."personId" = p.id
     WHERE ct.status IN ('AWAITING_HANDOVER', 'COMPLETED')
       AND p.gender = ANY(${genders}::"Gender"[])
@@ -147,6 +165,7 @@ export async function getStillOwed(filters: OwedFilters = {}): Promise<StillOwed
         code: row.code,
         name: row.name,
         type: row.type,
+        eventName: row.lineEventName,
         stillOwed: Number(row.stillOwed),
       });
       existing.units += Number(row.stillOwed);
@@ -171,6 +190,7 @@ export async function getStillOwed(filters: OwedFilters = {}): Promise<StillOwed
           code: row.code,
           name: row.name,
           type: row.type,
+          eventName: row.lineEventName,
           stillOwed: Number(row.stillOwed),
         },
       ],

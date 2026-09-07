@@ -48,7 +48,7 @@ let boxId = "";
 let eventId = "";
 
 /** A loan due on a given date, so the urgency grouping can be pinned. */
-async function lend(key: string, qty: number, due: string, withBox = false, itemId = "") {
+async function lend(key: string, qty: number, due: string, withBox = false, itemId = "", evId?: string) {
   const row = await db.person.create({
     data: { sid: sid(key), firstName: "Owed", surname: key, gender: "GENTS" },
   });
@@ -60,6 +60,7 @@ async function lend(key: string, qty: number, due: string, withBox = false, item
       personId: row.id,
       performedByUserId: TEST_USER_ID,
       status: "COMPLETED",
+      ...(evId ? { eventId: evId } : {}),
       lines: {
         create: [
           {
@@ -348,5 +349,34 @@ describe("a line says whether it is a costume or a prop", () => {
 
     expect(propLine?.type).toBe("PROP");
     expect(costumeLine?.type).toBe("COSTUME");
+  });
+});
+
+describe("a line names the day it was collected for", () => {
+  /**
+   * The export has an Event column and this is where it comes from.
+   *
+   * It must be the CHECK-OUT's event, not the box's: a costume has no box, so
+   * the row-level `eventName` is null for every costume — which is most of
+   * this list. Selected in a raw query whose row type is asserted rather than
+   * checked, so a dropped column would compile, run, and silently blank the
+   * column for everyone.
+   */
+  it("uses the check-out's event, even with no box", async () => {
+    await lend("EVC", 1, shift(-1), false, costume, eventId);
+
+    const owed = await getStillOwed();
+    const row = rowsFor(owed, "EVC")[0];
+
+    expect(row?.boxId).toBeNull();
+    expect(row?.eventName).toBeNull();          // the box's event: absent
+    expect(row?.lines[0]?.eventName).toBe(`Owed ${SUFFIX}`); // the check-out's
+  });
+
+  it("is null when the check-out records no event", async () => {
+    await lend("EVN", 1, shift(-1));
+
+    const owed = await getStillOwed();
+    expect(rowsFor(owed, "EVN")[0]?.lines[0]?.eventName).toBeNull();
   });
 });
