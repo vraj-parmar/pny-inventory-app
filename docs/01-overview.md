@@ -1,5 +1,7 @@
 # 01 — Overview
 
+> **Status, December 2026.** Parts of this document describe features that were specified but removed or replaced in the August 2026 reset: transit tracking and the backup Sheet. [README.md](README.md#what-was-actually-built) lists what the app does now.
+
 ## What this is
 
 A logistics app for the **Paris Community Festival**, used to manage props and costumes
@@ -64,7 +66,7 @@ collects everything on the group's behalf and is responsible for returning it.
 
 The app pre-loads what each group needs so the desk skips item selection entirely:
 lead gives their SID → their group's pre-packed list appears → confirm, adjust if
-needed, proceed as normal. See [10-flow-pny-groups.md](10-flow-pny-groups.md).
+needed, proceed as normal. See [10-flow-pny-groups.md](archive/10-flow-pny-groups.md).
 
 ## Scope
 

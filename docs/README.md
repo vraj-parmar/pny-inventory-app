@@ -6,6 +6,29 @@ they disagree, one of them is a bug.
 
 ---
 
+## What was actually built
+
+The documents below are the specification written before the event. The app
+that ran at the event, after the reset of 2026-08-23, does this:
+
+| Area | Screens | Notes |
+|---|---|---|
+| Desk | SID lookup, person, collect, return | Box-level for props, item-level for costumes (invariant 13c) |
+| Still owed | List with SID and name filters; Excel export | The overdue flow ([09](09-flow-overdue.md)); export in [17](17-exports.md) |
+| End-of-day checks | Verification queue | All-or-nothing per line ([08](08-flow-eod-checks.md)) |
+| Packing | Box list, pack a box | Packing is a record, never a gate (invariants 13d to 13f) |
+| Setup | Boxes, costumes and bags, stock, directory import, temporary IDs | Groups were replaced by boxes |
+| People and access | Directory search, user administration | Roles and gender scope ([12](12-access-control.md)) |
+| Audit | Owner and auditor log | 404 to everyone else (invariant 19) |
+
+**Specified but not built, or removed:** international transit and Paris
+receiving, the Google Sheet backup mirror, reconciliation, the dashboard,
+damage and loss exports, and the bulk contact export. Their documents are in
+[archive/](archive/README.md); documents that still mention them carry a
+status note at the top.
+
+---
+
 ## Reading order
 
 **New to the project?** Read 01, then 04, then whichever flow you are working on.
@@ -21,14 +44,12 @@ they disagree, one of them is a bug.
 | 07 | [Flow: Check-in](07-flow-check-in.md) | Returns, partial, on-behalf, damage and loss |
 | 08 | [Flow: EoD Checks](08-flow-eod-checks.md) | ★ Verification, failure reversal, guards |
 | 09 | [Flow: Overdue](09-flow-overdue.md) | Who has not returned, chasing |
-| 10 | [Flow: PNY Groups](10-flow-pny-groups.md) | Group planning, packing, lead collection |
-| 11 | [Flow: Transit](11-flow-transit.md) | ★ Shipments, legs, Paris receiving |
 | 12 | [Access Control](12-access-control.md) | ★ Roles × gender scope, auth, enforcement |
 | 13 | [Audit and Privacy](13-audit-and-privacy.md) | ★ Audit log, phone policy, data protection |
 | 14 | [UI and Navigation](14-ui-and-navigation.md) | IA, mobile patterns, dashboard, design system |
 | 15 | [API Operations](15-api-operations.md) | Every operation, its capability and audit event |
 | 16 | [Architecture](16-architecture.md) | Stack, concurrency, environments, deployment |
-| 17 | [Backup and Exports](17-backup-and-exports.md) | Sheet mirror, exports, restore |
+| 17 | [Exports](17-exports.md) | The still-owed export: contents, access, logging |
 | 18 | [Operations Runbook](18-operations-runbook.md) | Import specs, setup, event day, incidents |
 | 19 | [Delivery Plan](19-delivery-plan.md) | Four-week milestones, test scenarios, decision log |
 
@@ -52,8 +73,8 @@ If you read nothing else before touching code:
    alone is not enough. Two people with stale screens is all it takes.
    → [05](05-state-machines.md)
 
-4. **Phone numbers are not on the person row.** They live in a separate table and
-   the only read path writes an audit row first. → [13](13-audit-and-privacy.md)
+4. **Phone numbers are not on the person row.** They live in a separate table.
+   Reading one is not audited; changing one is (invariant 15). → [13](13-audit-and-privacy.md)
 
 5. **The service layer is the security boundary.** Middleware checks authentication
    only; layout gating is a UX affordance. → [12](12-access-control.md)

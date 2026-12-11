@@ -167,7 +167,7 @@ because the alternative is stock that the system believes is out and nobody has.
 | Connection lost after confirm | The `requestId` makes the retry return the original transaction |
 | Volunteer abandons mid-form | `CHECKOUT_STARTED` + `CHECKOUT_ABANDONED` audit, no transaction row |
 | Left in `AWAITING_HANDOVER` overnight | Surfaced on the dashboard as an incomplete transaction |
-| Group lead's SID entered | Diverts to the group flow — see [10](10-flow-pny-groups.md) |
+| Group lead's SID entered | Diverts to the group flow — see [10](archive/10-flow-pny-groups.md) |
 
 ## What must not happen
 

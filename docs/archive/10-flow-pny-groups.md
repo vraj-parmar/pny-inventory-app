@@ -18,7 +18,7 @@ So for PNY the desk asks only **"what is your SID?"**, shows the group's pre-pla
 list, and the volunteer confirms it. Everything after that is the ordinary flow.
 
 **A group allocation is a plan, not a loan.** It reserves nothing and moves no stock
-([03](03-data-model.md#pny-groups)). Availability stays honest right up to the moment
+([03](../03-data-model.md#pny-groups)). Availability stays honest right up to the moment
 items leave the shelf, and the plan can be edited freely until then.
 
 ---
@@ -32,7 +32,7 @@ lead must be in the directory (A-09) — the same hard rule as everywhere else.
 
 Allocations are then added: item, planned quantity. Bulk entry via paste or import
 matters here, because a hundred groups entered one line at a time is a week of work.
-See [18-operations-runbook.md](18-operations-runbook.md).
+See [18-operations-runbook.md](../18-operations-runbook.md).
 
 The group screen shows a live **feasibility check** — total planned across all groups
 versus `totalQty` per item — so over-allocation is caught while there is still time
@@ -102,7 +102,7 @@ is no longer available is refused with its true figure — the plan reserved not
 ### From here it is an ordinary check-out (FR-74)
 
 Expected return date, confirmation, pick-list checklist sorted by location, handover.
-Everything in [06-flow-check-out.md](06-flow-check-out.md) applies unchanged.
+Everything in [06-flow-check-out.md](../06-flow-check-out.md) applies unchanged.
 
 The transaction records `groupId`, so it is identifiable as a group collection
 without being a different kind of thing.

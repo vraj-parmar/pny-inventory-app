@@ -4,7 +4,7 @@ The internal team's view of props and costumes moving across the world, ending i
 Paris where they are counted and given a place in the tent.
 
 Satisfies FR-06, FR-80 to FR-86, FR-92. Restricted to users with **both-gender
-access** ([12](12-access-control.md)).
+access** ([12](../12-access-control.md)).
 
 ---
 
@@ -151,7 +151,7 @@ the service layer checks it explicitly.
 
 Transit tracking is scheduled **last** (week 4), which means most inbound shipping
 will already have happened. This is a deliberate, accepted trade-off — see
-[19-delivery-plan.md](19-delivery-plan.md).
+[19-delivery-plan.md](../19-delivery-plan.md).
 
 Its value is therefore:
 

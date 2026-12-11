@@ -1,5 +1,7 @@
 # 18 — Operations Runbook
 
+> **Status, December 2026.** Parts of this document describe features that were specified but removed or replaced in the August 2026 reset: the backup Sheet, reconciliation, the dashboard and transit. [README.md](README.md#what-was-actually-built) lists what the app does now.
+
 Setting the system up, running it during the event, and what to do when something
 breaks.
 
@@ -143,27 +145,6 @@ nothing deploys to it:
 > DIRECT_DATABASE_URL="$TEST_DATABASE_URL" npx prisma migrate deploy
 > ```
 
-### Scheduling the mirror
-
-During the event the sync ran from a GitHub Actions workflow rather than from
-Vercel Cron, and from 2026-08-16 it ran only when triggered by hand (see
-[17](17-backup-and-exports.md)).
-
-> Vercel **Hobby accounts allow only daily crons**, and a sub-daily entry such as
-> `0 */2 * * *` in `vercel.json` does not degrade — it is rejected at build time
-> and blocks **every deployment of the project**. This presented as "the git
-> webhook has stopped firing"; the webhook was firing and the build was being
-> refused.
-
-The workflow, `vercel.json` and the repository secrets that drove them were
-removed in December 2026, when the deployment was retired. The endpoint
-`POST /api/cron/backup` remains and can still be called directly.
-
-The dashboard calls the backup "behind" once the last successful run is more than
-**5 hours** old — two missed runs plus a margin, because GitHub schedules on a
-best-effort basis and routinely runs late. Change the cadence and that threshold
-moves with it, or the warning either never fires or cries wolf.
-
 ### Application
 
 9. Seed the owner from `OWNER_EMAIL`.
@@ -197,7 +178,7 @@ afterthought.
 - [ ] Gender scopes verified — a scoped user genuinely cannot see the other list
 - [ ] Every item that can go out has a location
 - [ ] Backup Sheet populating, freshness visible on the dashboard
-- [ ] **Restore rehearsal done** ([17](17-backup-and-exports.md))
+- [ ] **Restore rehearsal done** ([17](archive/17-backup-and-exports.md))
 - [ ] Reconciliation clean
 - [ ] PNY groups loaded, feasibility warnings reviewed
 - [ ] Owner has the incident contact list
@@ -245,7 +226,7 @@ Desk volunteers use Check Out and Check In. The two situations worth briefing th
 1. **Do not keep tapping.** Nothing was submitted.
 2. Switch to paper: SID, item codes, quantities, return date, time.
 3. If it lasts, open the backup Sheet — `Outstanding`, `Items`, `People` — and keep
-   serving from it ([17](17-backup-and-exports.md)).
+   serving from it ([17](archive/17-backup-and-exports.md)).
 4. When service returns, re-enter the paper transactions.
 5. Run reconciliation.
 
@@ -272,20 +253,6 @@ R1–R8 in [04](04-quantity-semantics.md#reconciliation).
 4. R5 or R6 — negative availability, or totals that do not add up — is urgent: stock
    has been lent that does not exist.
 
-### Backup sync failing
-
-The dashboard shows the last sync and flags consecutive failures. Every run,
-successful or not, writes a `BACKUP_SYNCED` audit row — a silent backup is the
-failure this is designed to make impossible.
-
-1. Check the service account still has editor access to the Sheet.
-2. Check `GOOGLE_SERVICE_ACCOUNT_JSON` and `BACKUP_SHEET_ID`.
-3. Trigger it manually from the dashboard button, or with
-   `curl -X POST -H "Authorization: Bearer $CRON_SECRET" <url>/api/cron/backup`.
-4. If it stays broken, take an on-demand export at least hourly until it is fixed.
-   The database is still safe; what is lost is the ability to keep serving if the app
-   goes down.
-
 ### A volunteer needs removing immediately
 
 Deactivate them in Users. Database-backed sessions mean it takes effect on their very
@@ -308,7 +275,7 @@ Receiving is terminal. Use `item.adjustStock` with a reason
 
 1. Final EoD sweep; resolve every outstanding return.
 2. Export everything: inventory, transactions, damage and loss, audit.
-3. Run the outbound transit leg if it is in use ([11](11-flow-transit.md)).
+3. Run the outbound transit leg if it is in use ([11](archive/11-flow-transit.md)).
 4. Final reconciliation.
 5. Take a final backup and archive the Sheet.
 6. Deactivate all users except the owner.

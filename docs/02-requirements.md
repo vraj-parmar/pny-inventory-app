@@ -1,5 +1,7 @@
 # 02 — Requirements
 
+> **Status, December 2026.** Parts of this document describe features that were specified but removed or replaced in the August 2026 reset: transit (FR-80 to FR-86), groups (FR-70 to FR-77, now boxes), the Sheet mirror and most exports. [README.md](README.md#what-was-actually-built) lists what the app does now.
+
 Every requirement is numbered and traceable. Flow documents cite the requirements
 they satisfy; the verification sweep in [19-delivery-plan.md](19-delivery-plan.md)
 checks that no requirement is orphaned and no flow invents scope.
@@ -18,7 +20,7 @@ event to run well · `COULD` valuable, first to be cut.
 | FR-03 | SHOULD | Allowlist entries are managed inside the app, not only by config. | [12](12-access-control.md) |
 | FR-04 | MUST | Access is tiered: some users serve both gents and ladies, some only one. | [12](12-access-control.md) |
 | FR-05 | MUST | A user may only see and act on transactions for people within their gender scope. | [12](12-access-control.md) |
-| FR-06 | MUST | Transit tracking is restricted to users with both-gender access. | [11](11-flow-transit.md) |
+| FR-06 | MUST | Transit tracking is restricted to users with both-gender access. | [11](archive/11-flow-transit.md) |
 
 ## Check-out
 
@@ -56,7 +58,7 @@ event to run well · `COULD` valuable, first to be cut.
 | FR-39 | MUST | The system records **who physically returned** the items, separately from whose loan it settles. | [07](07-flow-check-in.md) |
 | FR-40 | MUST | Damaged items can be recorded as damaged at return. | [07](07-flow-check-in.md) |
 | FR-41 | MUST | Lost items can be recorded as lost at return. | [07](07-flow-check-in.md) |
-| FR-42 | MUST | Damage and loss are exportable to Excel. | [17](17-backup-and-exports.md) |
+| FR-42 | MUST | Damage and loss are exportable to Excel. | [17](archive/17-backup-and-exports.md) |
 
 ## End-of-day checks
 
@@ -77,32 +79,32 @@ event to run well · `COULD` valuable, first to be cut.
 | FR-61 | MUST | The overdue list shows what is genuinely still owed, never the gross amount taken. | [04](04-quantity-semantics.md) |
 | FR-62 | SHOULD | The overdue list supports contacting people — name plus an audited phone reveal. | [09](09-flow-overdue.md) |
 | FR-63 | SHOULD | Upcoming returns (today, tomorrow, later) are visible alongside overdue ones. | [09](09-flow-overdue.md) |
-| FR-64 | SHOULD | The overdue list is exportable. | [17](17-backup-and-exports.md) |
+| FR-64 | SHOULD | The overdue list is exportable. | [17](17-exports.md) |
 
 ## PNY groups
 
 | ID | Priority | Requirement | Spec |
 |---|---|---|---|
-| FR-70 | MUST | Groups can be defined in advance with their required props and costumes. | [10](10-flow-pny-groups.md) |
-| FR-71 | MUST | Each group has one group lead, identified by SID. | [10](10-flow-pny-groups.md) |
-| FR-72 | MUST | On the day, entering the lead's SID loads the group's pre-planned list, skipping item selection. | [10](10-flow-pny-groups.md) |
-| FR-73 | MUST | The pre-planned list is confirmed and can be changed before submission. | [10](10-flow-pny-groups.md) |
-| FR-74 | MUST | After confirmation the flow continues exactly as a normal check-out. | [10](10-flow-pny-groups.md) |
-| FR-75 | MUST | The group lead holds the whole loan and is responsible for returning it. | [10](10-flow-pny-groups.md) |
-| FR-76 | MUST | Check-in works group-wise under the lead's SID. | [10](10-flow-pny-groups.md) |
-| FR-77 | SHOULD | Groups can be used to physically pack and organise items ahead of the day. | [10](10-flow-pny-groups.md) |
+| FR-70 | MUST | Groups can be defined in advance with their required props and costumes. | [10](archive/10-flow-pny-groups.md) |
+| FR-71 | MUST | Each group has one group lead, identified by SID. | [10](archive/10-flow-pny-groups.md) |
+| FR-72 | MUST | On the day, entering the lead's SID loads the group's pre-planned list, skipping item selection. | [10](archive/10-flow-pny-groups.md) |
+| FR-73 | MUST | The pre-planned list is confirmed and can be changed before submission. | [10](archive/10-flow-pny-groups.md) |
+| FR-74 | MUST | After confirmation the flow continues exactly as a normal check-out. | [10](archive/10-flow-pny-groups.md) |
+| FR-75 | MUST | The group lead holds the whole loan and is responsible for returning it. | [10](archive/10-flow-pny-groups.md) |
+| FR-76 | MUST | Check-in works group-wise under the lead's SID. | [10](archive/10-flow-pny-groups.md) |
+| FR-77 | SHOULD | Groups can be used to physically pack and organise items ahead of the day. | [10](archive/10-flow-pny-groups.md) |
 
 ## Transit tracking
 
 | ID | Priority | Requirement | Spec |
 |---|---|---|---|
-| FR-80 | SHOULD | Stock movement is tracked between India, the US, London and Paris. | [11](11-flow-transit.md) |
-| FR-81 | SHOULD | Only three legs are tracked: arrival at London, London → Paris, and direct arrival in Paris. | [11](11-flow-transit.md) |
-| FR-82 | SHOULD | Both container and vehicle journeys are supported. | [11](11-flow-transit.md) |
-| FR-83 | SHOULD | Departures and arrivals are recorded per location with who confirmed them. | [11](11-flow-transit.md) |
-| FR-84 | MUST | Arrival in Paris triggers a receiving step: confirm the real count and assign rack, row and box. | [11](11-flow-transit.md) |
-| FR-85 | SHOULD | A discrepancy between expected and received quantity is flagged. | [11](11-flow-transit.md) |
-| FR-86 | COULD | The same model records the outbound journey after the event. | [11](11-flow-transit.md) |
+| FR-80 | SHOULD | Stock movement is tracked between India, the US, London and Paris. | [11](archive/11-flow-transit.md) |
+| FR-81 | SHOULD | Only three legs are tracked: arrival at London, London → Paris, and direct arrival in Paris. | [11](archive/11-flow-transit.md) |
+| FR-82 | SHOULD | Both container and vehicle journeys are supported. | [11](archive/11-flow-transit.md) |
+| FR-83 | SHOULD | Departures and arrivals are recorded per location with who confirmed them. | [11](archive/11-flow-transit.md) |
+| FR-84 | MUST | Arrival in Paris triggers a receiving step: confirm the real count and assign rack, row and box. | [11](archive/11-flow-transit.md) |
+| FR-85 | SHOULD | A discrepancy between expected and received quantity is flagged. | [11](archive/11-flow-transit.md) |
+| FR-86 | COULD | The same model records the outbound journey after the event. | [11](archive/11-flow-transit.md) |
 
 ## Audit
 
@@ -110,7 +112,7 @@ event to run well · `COULD` valuable, first to be cut.
 |---|---|---|---|
 | FR-90 | MUST | Every **completed** submission and every database change is logged. Abandoned forms are not — nothing was committed. | [13](13-audit-and-privacy.md) |
 | FR-91 | MUST | Phone numbers are not fetched by default; a reveal is a separate, logged request. | [13](13-audit-and-privacy.md) |
-| FR-92 | MUST | Transit confirmations are logged with who confirmed and what changed. | [11](11-flow-transit.md) |
+| FR-92 | MUST | Transit confirmations are logged with who confirmed and what changed. | [11](archive/11-flow-transit.md) |
 | FR-93 | MUST | Audit access is the highest access level and is invisible to everyone else. | [13](13-audit-and-privacy.md) |
 | FR-96 | MUST | Every permission breach is logged — denied capability, out-of-scope lookup, refused sign-in. A `BOTH`-scoped user serving either gender is not a breach. | [13](13-audit-and-privacy.md) |
 | FR-94 | MUST | Only the owner may grant audit access; no one else can, including other auditors. | [12](12-access-control.md) |
@@ -131,8 +133,8 @@ event to run well · `COULD` valuable, first to be cut.
 | FR-110 | MUST | The person directory is imported from a supplied file. | [18](18-operations-runbook.md) |
 | FR-111 | MUST | The item catalogue is imported from a supplied file. | [18](18-operations-runbook.md) |
 | FR-112 | MUST | Re-importing an updated file is idempotent and does not orphan existing loans. | [18](18-operations-runbook.md) |
-| FR-113 | MUST | A Google Sheet mirror of the data is maintained on a schedule. | [17](17-backup-and-exports.md) |
-| FR-114 | MUST | An Excel export can be taken on demand. | [17](17-backup-and-exports.md) |
+| FR-113 | MUST | A Google Sheet mirror of the data is maintained on a schedule. | [17](archive/17-backup-and-exports.md) |
+| FR-114 | MUST | An Excel export can be taken on demand. | [17](archive/17-backup-and-exports.md) |
 | FR-115 | MUST | The backup is complete enough to run the desk from if the app is unavailable. | [18](18-operations-runbook.md) |
 | FR-116 | SHOULD | Items can be created and edited in the app, not only by import. | [14](14-ui-and-navigation.md) |
 
@@ -214,7 +216,7 @@ settled policy rather than assumptions.
 | ID | Question | Decision |
 |---|---|---|
 | Q-03 | Is the EoD check a daily sweep or continuous? | **Live queue, cleared daily.** Returns enter the queue immediately and are verified whenever; anything unchecked for over a day is flagged. See [08](08-flow-eod-checks.md) |
-| Q-05 | Can a group lead be changed after allocations are set? | **Before collection only.** The lead is freely editable while the group is a plan; once they have collected, the loan is theirs and the lead is fixed. See [10](10-flow-pny-groups.md) |
+| Q-05 | Can a group lead be changed after allocations are set? | **Before collection only.** The lead is freely editable while the group is a plan; once they have collected, the loan is theirs and the lead is fixed. See [10](archive/10-flow-pny-groups.md) |
 | Q-06 | Is there a retention date for personal data? | **No scheduled purge.** The owner triggers it manually. See [13](13-audit-and-privacy.md) |
 | Q-07 | Confirm the damage/loss stock rules (A-03 to A-06). | **Confirmed as specified.** Loan settles; damaged and lost both leave available stock; recorded total unchanged |
 | Q-08 | Do items already carry printed `P-000` / `C-000` codes? | **Codes are known but not printed.** The catalogue import supplies them and the app preserves them verbatim — it does not renumber. **No scanning, no barcodes, no QR** — typed entry only, confirmed twice |

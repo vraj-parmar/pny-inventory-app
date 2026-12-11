@@ -1,5 +1,7 @@
 # 13 — Audit and Privacy
 
+> **Status, December 2026.** Parts of this document describe features that were specified but removed or replaced in the August 2026 reset: the Sheet mirror and the bulk contact export. [README.md](README.md#what-was-actually-built) lists what the app does now.
+
 Two obligations that reinforce each other: **everything that happens is recorded**,
 and **personal data is not handed out casually**. The second is only credible because
 of the first.

@@ -1,5 +1,7 @@
 # 03 — Data Model
 
+> **Status, December 2026.** Parts of this document describe features that were specified but removed or replaced in the August 2026 reset: transit tables and reconciliation. [README.md](README.md#what-was-actually-built) lists what the app does now.
+
 The schema is the primary defence against the correctness bugs that plagued v1. Read
 [04-quantity-semantics.md](04-quantity-semantics.md) immediately after this — the two
 documents only make sense together.

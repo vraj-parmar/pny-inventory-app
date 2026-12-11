@@ -1,5 +1,7 @@
 # 16 — Architecture
 
+> **Status, December 2026.** The Google Sheets row in the stack table describes the backup mirror, which was removed in the August 2026 reset. [README.md](README.md#what-was-actually-built) lists what the app does now.
+
 How the system is built, and the three mechanisms that keep it correct under
 concurrent use: **transactions with row locks**, **idempotency keys**, and
 **audit-in-transaction**.
@@ -20,7 +22,7 @@ Satisfies NFR-04 to NFR-07, NFR-12.
 | ORM | Prisma | Typed schema plus migrations |
 | Auth | Auth.js (NextAuth v5), Google provider, database sessions | Instant revocation on deactivation |
 | Validation | Zod | One schema per operation boundary |
-| Spreadsheet | Google Sheets API via service account | Backup mirror ([17](17-backup-and-exports.md)) |
+| Spreadsheet | Google Sheets API via service account | Backup mirror ([17](archive/17-backup-and-exports.md)) |
 | Files | SheetJS | XLSX exports |
 
 **Serverless connection pooling is not optional.** Each Vercel function instance

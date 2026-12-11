@@ -85,7 +85,7 @@ single most likely misunderstanding.
 **Phone numbers.** Running the desk needs people, items, locations and outstanding
 loans — not contact details. Mirroring numbers into a spreadsheet on a schedule
 would quietly undo the entire reveal-on-request policy
-([13](13-audit-and-privacy.md)), because a spreadsheet has no concept of an audited
+([13](../13-audit-and-privacy.md)), because a spreadsheet has no concept of an audited
 read. Chasing overdue returns uses the per-person audited reveal, or the owner-only
 contact export.
 
@@ -234,7 +234,7 @@ Once downloaded the app cannot recall it. The runbook says so plainly.
    morning's worth of rows rather than a handful — and expect some of them to be
    movements the app already has. `DESK ENTRY` carries an "Entered into the app?"
    column for exactly this; tick as you go.
-4. Run reconciliation ([04](04-quantity-semantics.md#reconciliation)) and resolve
+4. Run reconciliation ([04](../04-quantity-semantics.md#reconciliation)) and resolve
    anything R1–R8 reports.
 
 ### Data loss in the database

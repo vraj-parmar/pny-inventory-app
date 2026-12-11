@@ -81,7 +81,7 @@ screen that hands over every number at once is a contact-list export wearing a
 different hat.
 
 A bulk contact export exists for genuine mass communication, and it is **owner-only
-and audited** — see [17-backup-and-exports.md](17-backup-and-exports.md).
+and audited** — see [17-backup-and-exports.md](archive/17-backup-and-exports.md).
 
 ---
 

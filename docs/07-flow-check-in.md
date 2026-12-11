@@ -103,7 +103,7 @@ lost units return to available stock. Worked example 4 in
 [04](04-quantity-semantics.md#4-damage-and-loss) shows the arithmetic.
 
 Damage and loss are exportable to Excel (FR-42) — see
-[17-backup-and-exports.md](17-backup-and-exports.md).
+[17-backup-and-exports.md](archive/17-backup-and-exports.md).
 
 ## Step 5 — Submit
 
