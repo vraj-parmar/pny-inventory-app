@@ -1,5 +1,5 @@
 /**
- * Dates, always in the event's timezone (NFR-12, docs/16-architecture.md).
+ * Dates, always in the event's timezone (NFR-12, docs/spec/16-architecture.md).
  *
  * "Today" is computed ONCE PER REQUEST on the server and passed down. Never
  * from the browser: two volunteers standing together, one with a phone set to

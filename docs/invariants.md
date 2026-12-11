@@ -27,7 +27,7 @@ Breaking any of these is a bug, however good the reason looks.
 ### Quantities
 
 1. **There are exactly three quantity views.** On loan, awaiting EoD, still owed.
-   Defined in [docs/04](04-quantity-semantics.md). If you are inventing a
+   Defined in [docs/04](spec/04-quantity-semantics.md). If you are inventing a
    fourth, stop.
 2. **Never display gross.** "Ever taken out, ignoring returns" must not reach a
    screen. v1 showed it on the return list and told people they owed items they had
@@ -180,7 +180,7 @@ Breaking any of these is a bug, however good the reason looks.
 
 ### Naming
 
-Use the vocabulary from [docs/04](04-quantity-semantics.md) exactly:
+Use the vocabulary from [docs/04](spec/04-quantity-semantics.md) exactly:
 `onLoan`, `awaitingEod`, `stillOwed`, `available`. Do not introduce synonyms —
 `outstanding`, `pending` and `remaining` all sound right and all mean something
 slightly different to the next reader.
@@ -285,7 +285,7 @@ slightly different to the next reader.
 
 ## Open questions
 
-Live in [docs/02-requirements.md](02-requirements.md#open-questions). Q-03,
+Live in [docs/spec/02-requirements.md](spec/02-requirements.md#open-questions). Q-03,
 Q-05, Q-06 and Q-07 were resolved by the owner on 2026-08-09.
 
 Still open and blocking: **Q-08** (when the import files arrive, and whether items

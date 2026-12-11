@@ -1,6 +1,6 @@
 # 12 — Access Control
 
-> **Status, December 2026.** Parts of this document describe features that were specified but removed or replaced in the August 2026 reset: transit and receiving capabilities. [README.md](README.md#what-was-actually-built) lists what the app does now.
+> **Status, December 2026.** Parts of this document describe features that were specified but removed or replaced in the August 2026 reset: transit and receiving capabilities. [README.md](../README.md#what-was-actually-built) lists what the app does now.
 
 Two independent dimensions: **what** you may do (role) and **whose data** you may do
 it to (gender scope). Keeping them separate is deliberate — folding gender into the

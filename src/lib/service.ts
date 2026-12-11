@@ -12,7 +12,7 @@ import type { Actor } from "@/lib/tx";
 export type { Actor } from "@/lib/tx";
 
 /**
- * THE SECURITY BOUNDARY (docs/12-access-control.md).
+ * THE SECURITY BOUNDARY (docs/spec/12-access-control.md).
  *
  * Middleware checks authentication only. Layout gating is a UX affordance. This
  * module is the layer that actually decides, and it runs regardless of how an

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 /**
- * Outbound mail (docs/13-audit-and-privacy.md).
+ * Outbound mail (docs/spec/13-audit-and-privacy.md).
  *
  * Nothing here sends. SMTP is unconfigured under test — which is itself one of
  * the guarantees — so these prove the shape rather than the delivery: that a

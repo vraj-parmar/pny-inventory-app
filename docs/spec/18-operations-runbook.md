@@ -1,6 +1,6 @@
 # 18 — Operations Runbook
 
-> **Status, December 2026.** Parts of this document describe features that were specified but removed or replaced in the August 2026 reset: the backup Sheet, reconciliation, the dashboard and transit. [README.md](README.md#what-was-actually-built) lists what the app does now.
+> **Status, December 2026.** Parts of this document describe features that were specified but removed or replaced in the August 2026 reset: the backup Sheet, reconciliation, the dashboard and transit. [README.md](../README.md#what-was-actually-built) lists what the app does now.
 
 Setting the system up, running it during the event, and what to do when something
 breaks.

@@ -2,7 +2,7 @@ import type { Capability, CapabilityHolder } from "@/lib/capabilities";
 import { hasCapability } from "@/lib/capabilities";
 
 /**
- * Navigation, derived from the capability matrix (docs/14-ui-and-navigation.md).
+ * Navigation, derived from the capability matrix (docs/spec/14-ui-and-navigation.md).
  *
  * An absent capability produces an ABSENT nav entry, never a disabled one.
  * Showing someone a greyed-out "Audit" tab tells them it exists.

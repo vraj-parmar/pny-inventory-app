@@ -1,6 +1,6 @@
 # 16 — Architecture
 
-> **Status, December 2026.** The Google Sheets row in the stack table describes the backup mirror, which was removed in the August 2026 reset. [README.md](README.md#what-was-actually-built) lists what the app does now.
+> **Status, December 2026.** The Google Sheets row in the stack table describes the backup mirror, which was removed in the August 2026 reset. [README.md](../README.md#what-was-actually-built) lists what the app does now.
 
 How the system is built, and the three mechanisms that keep it correct under
 concurrent use: **transactions with row locks**, **idempotency keys**, and

@@ -3,7 +3,7 @@ import type { ParsedSheet } from "@/lib/import/sheet";
 import { cell, hasColumn } from "@/lib/import/sheet";
 
 /**
- * Plans a directory import (docs/18-operations-runbook.md, FR-110/FR-112).
+ * Plans a directory import (docs/spec/18-operations-runbook.md, FR-110/FR-112).
  *
  * Pure: sheet in, plan out. Nothing here touches the database, which is what
  * makes the dry run trustworthy — the preview is produced by exactly the same

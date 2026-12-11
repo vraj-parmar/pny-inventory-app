@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /**
- * Outbound mail (docs/13-audit-and-privacy.md).
+ * Outbound mail (docs/spec/13-audit-and-privacy.md).
  *
  * The first thing this app sends to a PERSON rather than to a volunteer. Three
  * rules shape the whole module:

@@ -1,6 +1,6 @@
 # 14 — UI and Navigation
 
-> **Status, December 2026.** Parts of this document describe features that were specified but removed or replaced in the August 2026 reset: the dashboard, transit screens and reconciliation. [README.md](README.md#what-was-actually-built) lists what the app does now.
+> **Status, December 2026.** Parts of this document describe features that were specified but removed or replaced in the August 2026 reset: the dashboard, transit screens and reconciliation. [README.md](../README.md#what-was-actually-built) lists what the app does now.
 
 Mobile-first, not mobile-adapted. Every screen is designed for a volunteer holding a
 phone in one hand, standing in a tent, with someone waiting. Laptop use works but is

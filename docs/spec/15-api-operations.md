@@ -1,6 +1,6 @@
 # 15 — API Operations
 
-> **Status, December 2026.** Parts of this document describe features that were specified but removed or replaced in the August 2026 reset: transit, reconciliation and backup operations. [README.md](README.md#what-was-actually-built) lists what the app does now.
+> **Status, December 2026.** Parts of this document describe features that were specified but removed or replaced in the August 2026 reset: transit, reconciliation and backup operations. [README.md](../README.md#what-was-actually-built) lists what the app does now.
 
 Every server operation in the app. Each maps to exactly one capability from the
 matrix in [12-access-control.md](12-access-control.md) — **no blank cells**, no

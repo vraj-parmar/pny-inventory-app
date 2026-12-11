@@ -12,7 +12,7 @@ import { PrismaClient } from "@/generated/prisma/client";
  * Prisma 7 removed the bundled query engine, so a driver adapter is required.
  * We use node-postgres over the Neon pooler rather than Neon's serverless
  * WebSocket driver: this app leans heavily on interactive transactions with
- * `SELECT ... FOR UPDATE` row locks (docs/16-architecture.md), and plain TCP
+ * `SELECT ... FOR UPDATE` row locks (docs/spec/16-architecture.md), and plain TCP
  * through pgbouncer is the simpler, better-proven path for that on Vercel's
  * Node runtime.
  */
@@ -45,7 +45,7 @@ function resolveConnectionString(): string {
     // Fail loudly at startup rather than at the first query. A missing database
     // URL must never degrade into a half-working app.
     throw new Error(
-      "DATABASE_URL is not set. Copy .env.example to .env and fill it in — see docs/18-operations-runbook.md",
+      "DATABASE_URL is not set. Copy .env.example to .env and fill it in — see docs/spec/18-operations-runbook.md",
     );
   }
   return connectionString;

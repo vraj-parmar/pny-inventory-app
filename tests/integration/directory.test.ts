@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
  * The point of these tests is the scope boundary. A gents-scoped volunteer must
  * not be able to reach the ladies' list by editing the URL, by paging past the
  * end, or by counting rows they cannot see — a total that includes them is
- * itself a leak (docs/12-access-control.md).
+ * itself a leak (docs/spec/12-access-control.md).
  */
 
 const session = vi.hoisted(() => ({ userId: "" }));

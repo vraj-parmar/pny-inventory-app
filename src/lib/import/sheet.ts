@@ -4,7 +4,7 @@ import { ServiceError } from "@/lib/errors";
 /**
  * Reads a CSV or XLSX upload into rows keyed by normalised header.
  *
- * Headers are matched on TEXT, not position (docs/18-operations-runbook.md), so
+ * Headers are matched on TEXT, not position (docs/spec/18-operations-runbook.md), so
  * column order does not matter and extra columns are ignored. v1 hard-coded
  * column letters and they drifted twice; matching on text means a reordered
  * export still imports.

@@ -4,7 +4,7 @@ import type { PrismaClient } from "@/generated/prisma/client";
 /**
  * Audit logging.
  *
- * The guarantee (docs/13-audit-and-privacy.md): every mutation writes its audit
+ * The guarantee (docs/spec/13-audit-and-privacy.md): every mutation writes its audit
  * row in the SAME database transaction as the change. If the change commits, the
  * audit commits; if the audit write fails, the change rolls back. An un-audited
  * mutation must not be representable.

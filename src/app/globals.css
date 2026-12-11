@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /**
- * Design tokens — docs/14-ui-and-navigation.md.
+ * Design tokens — docs/spec/14-ui-and-navigation.md.
  *
  * Light only, deliberately. The app is used outdoors in a tent in daylight, and
  * a single high-contrast palette is one less thing to get wrong in four weeks.

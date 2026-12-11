@@ -9,7 +9,7 @@ import { revealPhone } from "@/lib/services/people";
  * The CALLER PICKS A KEY; THE SERVER OWNS THE WORDING. The audit log says why a
  * number was looked at, and that reason must not be a free-text string the
  * browser supplies — an attacker choosing their own justification is not an
- * audit trail (docs/13-audit-and-privacy.md).
+ * audit trail (docs/spec/13-audit-and-privacy.md).
  */
 
 const CONTEXTS = {

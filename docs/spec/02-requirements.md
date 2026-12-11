@@ -1,6 +1,6 @@
 # 02 — Requirements
 
-> **Status, December 2026.** Parts of this document describe features that were specified but removed or replaced in the August 2026 reset: transit (FR-80 to FR-86), groups (FR-70 to FR-77, now boxes), the Sheet mirror and most exports. [README.md](README.md#what-was-actually-built) lists what the app does now.
+> **Status, December 2026.** Parts of this document describe features that were specified but removed or replaced in the August 2026 reset: transit (FR-80 to FR-86), groups (FR-70 to FR-77, now boxes), the Sheet mirror and most exports. [README.md](../README.md#what-was-actually-built) lists what the app does now.
 
 Every requirement is numbered and traceable. Flow documents cite the requirements
 they satisfy; the verification sweep in [19-delivery-plan.md](19-delivery-plan.md)

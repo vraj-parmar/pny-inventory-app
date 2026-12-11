@@ -2,7 +2,7 @@ import type { StockStatus } from "@/lib/quantities";
 import { STOCK_STATUS_LABEL } from "@/lib/quantities";
 
 /**
- * Status chip (docs/14-ui-and-navigation.md).
+ * Status chip (docs/spec/14-ui-and-navigation.md).
  *
  * ALWAYS carries text, never colour alone — colour is not the sole carrier of
  * meaning (NFR-10), and this app is read outdoors in daylight by people who may

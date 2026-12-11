@@ -12,7 +12,7 @@ import { requireCapability, requireSubjectInScope } from "@/lib/service";
 import { auditedTransaction } from "@/lib/tx";
 
 /**
- * Person lookup and contact details (docs/06, docs/13-audit-and-privacy.md).
+ * Person lookup and contact details (docs/06, docs/spec/13-audit-and-privacy.md).
  *
  * TWO RULES GOVERN EVERYTHING HERE:
  *

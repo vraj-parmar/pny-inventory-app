@@ -1,7 +1,7 @@
 import type { Gender, GenderScope, Role } from "@/generated/prisma/client";
 
 /**
- * The capability matrix from docs/12-access-control.md, as executable data.
+ * The capability matrix from docs/spec/12-access-control.md, as executable data.
  *
  * Access has two INDEPENDENT dimensions:
  *   - Role  — WHAT you may do. Hierarchical.
@@ -249,7 +249,7 @@ export function capabilitiesFor(user: CapabilityHolder): Set<Capability> {
 }
 
 /**
- * Which roles this user may hand out (docs/12-access-control.md).
+ * Which roles this user may hand out (docs/spec/12-access-control.md).
  *
  * An admin may only assign roles strictly BELOW their own, so admins cannot
  * mint peers. Lives here rather than in the users service because it is pure

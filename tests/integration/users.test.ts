@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
  * Volunteer administration, exercised through the REAL service.
  *
  * Every test here is a privilege-escalation attempt. The UI hides these
- * controls, but hiding is not enforcement (docs/12-access-control.md) — so each
+ * controls, but hiding is not enforcement (docs/spec/12-access-control.md) — so each
  * one calls the service directly, exactly as a crafted request would.
  *
  * `session.userId` is swapped between cases so the same service sees a

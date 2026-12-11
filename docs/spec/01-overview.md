@@ -1,6 +1,6 @@
 # 01 — Overview
 
-> **Status, December 2026.** Parts of this document describe features that were specified but removed or replaced in the August 2026 reset: transit tracking and the backup Sheet. [README.md](README.md#what-was-actually-built) lists what the app does now.
+> **Status, December 2026.** Parts of this document describe features that were specified but removed or replaced in the August 2026 reset: transit tracking and the backup Sheet. [README.md](../README.md#what-was-actually-built) lists what the app does now.
 
 ## What this is
 
@@ -156,7 +156,7 @@ The v1 sheet is not migrated. It remains the live system until v2 takes over.
 
 ## Where to go next
 
-Read [docs/README.md](README.md) for the full index and reading order. The two
+Read [docs/README.md](../README.md) for the full index and reading order. The two
 documents everything else depends on are
 [03-data-model.md](03-data-model.md) and
 [04-quantity-semantics.md](04-quantity-semantics.md).

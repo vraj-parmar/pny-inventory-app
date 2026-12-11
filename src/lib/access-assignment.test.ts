@@ -4,7 +4,7 @@ import type { GenderScope, Role } from "@/generated/prisma/client";
 import { assignableRoles, assignableScopes } from "@/lib/capabilities";
 
 /**
- * Who may hand out what (docs/12-access-control.md).
+ * Who may hand out what (docs/spec/12-access-control.md).
  *
  * Pure functions, so they are tested directly. The self-edit and
  * owner-only-for-admins rules live in the service and are enforced against the

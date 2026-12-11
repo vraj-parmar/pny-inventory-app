@@ -7,8 +7,8 @@ import { lockItems } from "@/lib/tx";
  * Integration tests for the two database-level guarantees the whole design
  * rests on. Both run against the Neon "test" branch, never the live database.
  *
- *   1. AuditLog is append-only        — docs/13-audit-and-privacy.md
- *   2. Item row locks serialise       — docs/16-architecture.md, NFR-05
+ *   1. AuditLog is append-only        — docs/spec/13-audit-and-privacy.md
+ *   2. Item row locks serialise       — docs/spec/16-architecture.md, NFR-05
  *
  * These are guarantees, not behaviours: if either regresses, quantities can
  * drift and history can be rewritten, and neither failure is loud at runtime.

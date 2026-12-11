@@ -21,7 +21,7 @@ import { ROLE_DETAIL, ROLE_LABELS, SCOPE_LABELS, SCOPE_SHORT } from "@/lib/role-
 import type { UserRow } from "@/lib/services/users";
 
 /**
- * Volunteer administration (docs/12-access-control.md).
+ * Volunteer administration (docs/spec/12-access-control.md).
  *
  * Every restriction shown here is enforced again in the service. What this
  * layer adds is EXPLANATION: a locked control says why it is locked, because

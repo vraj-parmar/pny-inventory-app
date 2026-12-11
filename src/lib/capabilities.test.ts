@@ -13,7 +13,7 @@ import {
 
 /**
  * The permission matrix is a table, so it is tested as one
- * (docs/12-access-control.md).
+ * (docs/spec/12-access-control.md).
  *
  * EXPECTED below is transcribed from that document. If a change here makes a
  * test fail, the question is which of the two is wrong — do not just update the
