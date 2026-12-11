@@ -118,12 +118,19 @@ Roughly in order.
 > local sync silently overwrites the production backup with dev data. Unset, a
 > local run fails loudly instead. Use a throwaway sheet if you need to test.
 
-### Migrations run as part of the build
+### Migrations and the build
 
-`npm run build` is `prisma generate && prisma migrate deploy && next build`, so
-every deployment applies pending migrations before the new code serves traffic.
-`DIRECT_DATABASE_URL` is set on Vercel because migrations cannot go through the
-pooler.
+**Now (since December 2026):** `npm run build` is `prisma generate && next
+build`, and migrations are their own step, `npm run db:deploy`. There is no
+deployment any more, and a build that needs a live database cannot run in CI
+or on a reviewer's machine without one.
+
+**During the event,** `npm run build` was `prisma generate && prisma migrate
+deploy && next build`, so every deployment applied pending migrations before
+the new code served traffic. `DIRECT_DATABASE_URL` was set on Vercel because
+migrations cannot go through the pooler. If this app is ever deployed again,
+run `npm run db:deploy` as a release step that must succeed before the new
+code serves traffic, for the reason below.
 
 > **This was added on 2026-08-20, and the gap it closed is worth remembering.**
 > Until then the build only ran `generate`, so a deploy shipped code against an
@@ -138,7 +145,7 @@ pooler.
 Migrations are **forward-only during the event**. A rollback that drops a column
 drops live event data with it.
 
-**The test branch is migrated separately** — it is a different Neon database and
+**The test database is migrated separately.** It is a different database and
 nothing deploys to it:
 >
 > ```
