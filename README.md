@@ -10,6 +10,14 @@ below.
 
 ![CI](https://github.com/vraj-parmar/pny-inventory-app/actions/workflows/ci.yml/badge.svg)
 
+<p>
+  <img src="docs/screenshots/still-owed-desktop.png" width="520" alt="The still-owed list on a desktop: a box and a costume overdue for one person, with their number">
+  <img src="docs/screenshots/person-phone.png" width="180" alt="A person at the desk on a phone: the number check, what they are due and what they still hold">
+  <img src="docs/screenshots/end-of-day-phone.png" width="180" alt="End-of-day checks on a phone: returned lines counted back onto the shelf one by one">
+</p>
+
+<sub>Every person, SID and phone number shown is synthetic demo data.</sub>
+
 ---
 
 ## The problem
@@ -87,6 +95,18 @@ volunteer onto a "resume" screen.
   two browser contexts racing for one box.
 - **CI** on every push: lint, typecheck, the test suite and a production
   build, plus the end-to-end suite, each with its own Postgres service.
+
+## A re-skin, on its own branch
+
+The app has also been re-skinned in the shared design system of the
+organisation's other apps (a private package): its frame, navigation and
+tokens, with the desk's own rules kept, such as 44 px tap targets, a light,
+high-contrast palette for daylight, and stronger contrast than the shared
+defaults. It lives on a private branch, because a private package
+would stop anyone outside the organisation from installing this one; `main`
+stays runnable by anyone.
+
+<img src="docs/screenshots/reskin-before-after.png" width="760" alt="The still-owed list before and after the re-skin, side by side">
 
 ## Run it locally (about five minutes)
 
