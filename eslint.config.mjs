@@ -15,7 +15,7 @@ const eslintConfig = [
     ignores: [
       "node_modules/**",
       ".next/**",
-      // The end-to-end server's own build folder (playwright.config.ts).
+      // The end-to-end server's own build folder (tests/e2e/playwright.config.ts).
       ".next-e2e/**",
       "test-results/**",
       "playwright-report/**",

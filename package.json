@@ -19,9 +19,9 @@
     "db:deploy": "prisma migrate deploy",
     "db:studio": "prisma studio",
     "db:push": "prisma db push",
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "test:e2e": "playwright test",
+    "test": "vitest run --config tests/vitest.config.mts",
+    "test:watch": "vitest --config tests/vitest.config.mts",
+    "test:e2e": "playwright test --config tests/e2e/playwright.config.ts",
     "db:demo": "npm run db:deploy && tsx --env-file=.env prisma/seed/catalogue.ts import props && tsx --env-file=.env prisma/seed/catalogue.ts import costumes && prisma db seed && tsx --env-file=.env prisma/seed/scenarios.ts"
   },
   "prisma": {
