@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 
 import { toResult } from "@/lib/errors";
 import type { PersonDesk } from "@/lib/services/desk";
@@ -49,21 +50,37 @@ export async function submitReturnAction(
   });
 }
 
+/**
+ * Finishing and cancelling navigate FROM THE SERVER, with redirect(), in the
+ * same response as the revalidated data.
+ *
+ * They used to return, and the screen then called router.push(). On a slow
+ * machine the action's own refresh of the current page could land after that
+ * push and cancel it, leaving the volunteer on a finished list (seen in CI).
+ * redirect() makes the navigation part of the action's response, so nothing
+ * can overtake it. It throws, so it must sit outside run(), which catches.
+ */
 export async function completeReturnAction(returnId: string): Promise<Result<null>> {
-  return run(async () => {
+  const result = await run(async () => {
     await completeReturn(returnId);
     revalidatePath("/", "layout");
     return null;
   });
+  if (result.ok) redirect("/");
+  return result;
 }
 
 export async function cancelReturnAction(
   returnId: string,
   reason: string,
+  sid: string,
 ): Promise<Result<null>> {
-  return run(async () => {
+  const result = await run(async () => {
     await cancelReturn(returnId, reason);
     revalidatePath("/", "layout");
     return null;
   });
+  // Back to the person. `sid` only builds the destination.
+  if (result.ok) redirect(`/person/${encodeURIComponent(sid)}`);
+  return result;
 }

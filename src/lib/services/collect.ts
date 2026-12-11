@@ -155,6 +155,35 @@ export async function confirmCollection(
     const itemsById = new Map(items.map((item) => [item.id, item]));
 
     /**
+     * Lock the boxes too, and check them BEFORE stock.
+     *
+     * The LOCK order stays items, then boxes, ordered by id, the same order
+     * everywhere, so two desks cannot deadlock (invariant 21). Only the order
+     * of the CHECKS moves. A desk that lost a race waits on the item locks;
+     * when the winner commits, its stock check would fail first and report
+     * "only 0 available", which sends the volunteer looking for a stock
+     * problem. Checking the box first gives the true reason: another desk has
+     * just collected it. Re-reading inside the transaction is the real guard.
+     */
+    const boxIds = [...new Set(data.boxIds ?? [])].sort();
+    if (boxIds.length > 0) {
+      await tx.$queryRaw`SELECT id FROM "Box" WHERE id = ANY(${boxIds}::text[]) ORDER BY id FOR UPDATE`;
+
+      const boxes = await tx.box.findMany({
+        where: { id: { in: boxIds } },
+        select: { id: true, label: true, collectedAt: true },
+      });
+      for (const box of boxes) {
+        if (box.collectedAt) {
+          throw new ServiceError(
+            "INVALID_STATE",
+            `Box ${box.label} has already been collected. Refresh to see what is left.`,
+          );
+        }
+      }
+    }
+
+    /**
      * One query covering every item, not one per item.
      *
      * This runs with the item locks already held, so each extra round trip was
@@ -179,27 +208,9 @@ export async function confirmCollection(
       }
     }
 
-    /**
-     * Claim the boxes, under a lock, ordered by id — the same order items are
-     * locked in, so the two cannot deadlock. Re-reading inside the transaction
-     * is the actual guard.
-     */
-    const boxIds = [...new Set(data.boxIds ?? [])].sort();
+    // Claim the boxes once every check has passed. The rows are still locked
+    // from above, and a failed confirm rolls the whole transaction back.
     if (boxIds.length > 0) {
-      await tx.$queryRaw`SELECT id FROM "Box" WHERE id = ANY(${boxIds}::text[]) ORDER BY id FOR UPDATE`;
-
-      const boxes = await tx.box.findMany({
-        where: { id: { in: boxIds } },
-        select: { id: true, label: true, collectedAt: true },
-      });
-      for (const box of boxes) {
-        if (box.collectedAt) {
-          throw new ServiceError(
-            "INVALID_STATE",
-            `Box ${box.label} has already been collected. Refresh to see what is left.`,
-          );
-        }
-      }
       await tx.box.updateMany({
         where: { id: { in: boxIds }, collectedAt: null },
         data: { collectedAt: new Date(), collectedByPersonId: person.id },

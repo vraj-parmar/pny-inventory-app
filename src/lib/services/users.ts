@@ -9,7 +9,7 @@ import type { Actor } from "@/lib/service";
 import { auditedTransaction } from "@/lib/tx";
 
 /**
- * Volunteer accounts and access tiers (docs/12-access-control.md).
+ * Volunteer accounts and access tiers (docs/spec/12-access-control.md).
  *
  * Every rule here exists to stop someone quietly widening their own reach:
  *

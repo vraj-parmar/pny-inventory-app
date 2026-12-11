@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { isSendableAddress, sendMail } from "@/lib/mail";
 
 /**
- * Sending a person a message (docs/13-audit-and-privacy.md).
+ * Sending a person a message (docs/spec/13-audit-and-privacy.md).
  *
  * **Callers never handle an address.** They name a person by SID and pass the
  * words; this module resolves the address, sends, and audits. That is the whole

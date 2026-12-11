@@ -10,7 +10,7 @@ import type { AuditEntry } from "@/lib/services/audit-view";
  * The payload is rendered as-is rather than prettified per action: an audit
  * reader needs to see what was actually stored, not an interpretation of it.
  * There are no phone numbers in it to worry about — the reveal is logged as an
- * EVENT, never with the value (docs/13-audit-and-privacy.md).
+ * EVENT, never with the value (docs/spec/13-audit-and-privacy.md).
  */
 export function AuditRow({ entry }: { entry: AuditEntry }) {
   const [open, setOpen] = useState(false);

@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { FetchListView } from "@/components/desk/fetch-list";
@@ -20,16 +19,13 @@ import type { FetchList } from "@/lib/services/collect";
  * start should be told why they got a half-finished list instead, or the app
  * looks like it has invented one.
  */
-export function ResumeNotice({ list, sid }: { list: FetchList; sid: string }) {
-  const router = useRouter();
+export function ResumeNotice({ list }: { list: FetchList }) {
   const [open, setOpen] = useState(false);
 
   if (open) {
     return (
       <FetchListView
         list={list}
-        onDone={() => router.push("/")}
-        onCancelled={() => router.push(`/person/${encodeURIComponent(sid)}`)}
       />
     );
   }

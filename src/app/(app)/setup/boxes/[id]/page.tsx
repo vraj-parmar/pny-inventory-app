@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { EditBox, type PropOption } from "@/components/setup/edit-box";
 import { getBox } from "@/lib/services/boxes";
 import { listItems } from "@/lib/services/items";
+import { formatDay } from "@/lib/dates";
 
 /**
  * One box, editable.
@@ -44,7 +45,7 @@ export default async function EditBoxPage({
       <header className="mb-5">
         <h1 className="text-2xl font-semibold tracking-tight text-ink">Box {box.label}</h1>
         <p className="mt-1 text-sm text-ink-soft">
-          {box.eventName} · {box.eventDate}
+          {box.eventName} · {formatDay(box.eventDate)}
         </p>
         <p className="text-sm text-ink-faint">
           {box.isCollected

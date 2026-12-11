@@ -4,7 +4,7 @@ import { addDays, endOfDayInParis, startOfDayInParis, today as todayInParis } fr
 import { requireCapability } from "@/lib/service";
 
 /**
- * Reading the audit log (FR-95, docs/13-audit-and-privacy.md).
+ * Reading the audit log (FR-95, docs/spec/13-audit-and-privacy.md).
  *
  * READ-ONLY, and structurally so: nothing in this module writes, and the table
  * is append-only at the database level besides. `audit.view` is checked on

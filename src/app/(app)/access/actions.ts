@@ -18,7 +18,7 @@ import {
  * Thin by design: the service owns permissions, validation and audit. Nothing
  * here decides who may do what — a check written at this layer would be
  * bypassed the moment anything else calls the service
- * (docs/16-architecture.md).
+ * (docs/spec/16-architecture.md).
  */
 
 export interface FormState {

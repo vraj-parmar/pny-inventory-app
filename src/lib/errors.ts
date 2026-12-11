@@ -1,5 +1,5 @@
 /**
- * Service errors (docs/15-api-operations.md).
+ * Service errors (docs/spec/15-api-operations.md).
  *
  * Operations return a discriminated result rather than throwing strings — the
  * desk needs actionable errors, not stack traces.
@@ -53,7 +53,7 @@ export function fail<T>(
  *
  * Returning "this person exists but you may not serve them" would leak
  * membership of the other gender's list to a scoped volunteer
- * (docs/12-access-control.md). Always use this helper rather than writing a
+ * (docs/spec/12-access-control.md). Always use this helper rather than writing a
  * bespoke message at the call site.
  */
 export function notFoundOrOutOfScope(): ServiceError {

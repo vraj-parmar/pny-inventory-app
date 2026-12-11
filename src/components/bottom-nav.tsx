@@ -9,7 +9,7 @@ import type { NavItem } from "@/lib/nav";
 import { isActive } from "@/lib/nav";
 
 /**
- * Mobile navigation (docs/14-ui-and-navigation.md).
+ * Mobile navigation (docs/spec/14-ui-and-navigation.md).
  *
  * Fixed to the BOTTOM of the viewport, deliberately: the top of a phone screen
  * is out of thumb reach, and this app is used one-handed while holding

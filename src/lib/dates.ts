@@ -1,5 +1,5 @@
 /**
- * Dates, always in the event's timezone (NFR-12, docs/16-architecture.md).
+ * Dates, always in the event's timezone (NFR-12, docs/spec/16-architecture.md).
  *
  * "Today" is computed ONCE PER REQUEST on the server and passed down. Never
  * from the browser: two volunteers standing together, one with a phone set to
@@ -127,6 +127,24 @@ export function daysBetween(from: IsoDate, to: IsoDate): number {
   const a = Date.parse(`${from}T00:00:00.000Z`);
   const b = Date.parse(`${to}T00:00:00.000Z`);
   return Math.round((b - a) / 86_400_000);
+}
+
+const DAY_FOR_PEOPLE = new Intl.DateTimeFormat("en-GB", {
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+  // A DAY, not a moment: parsed as UTC midnight below and printed in UTC, so
+  // it cannot slip to the day before in any time zone, and the server and the
+  // browser print the same text.
+  timeZone: "UTC",
+});
+
+/**
+ * A day as a person reads it: "Wed 2 Sept". For screens only; exports keep
+ * ISO, which sorts and which every spreadsheet understands.
+ */
+export function formatDay(date: IsoDate): string {
+  return DAY_FOR_PEOPLE.format(new Date(`${date}T00:00:00.000Z`));
 }
 
 /** "Due today", "Overdue by 3 days", "Due in 2 days". */

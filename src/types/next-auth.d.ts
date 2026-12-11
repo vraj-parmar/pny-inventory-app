@@ -7,7 +7,7 @@ import type { GenderScope, Role } from "@/generated/prisma/client";
  *
  * These fields are for RENDERING convenience only. Authorisation decisions
  * always re-read the user from the database in the service layer — a session is
- * a claim, not a fact (docs/12-access-control.md).
+ * a claim, not a fact (docs/spec/12-access-control.md).
  */
 declare module "next-auth" {
   interface Session {

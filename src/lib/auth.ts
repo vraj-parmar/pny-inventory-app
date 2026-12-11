@@ -7,7 +7,7 @@ import { getRequestContext, writeAudit } from "@/lib/audit";
 import { db } from "@/lib/db";
 
 /**
- * Authentication (docs/12-access-control.md).
+ * Authentication (docs/spec/12-access-control.md).
  *
  * Google sign-in, restricted to an allowlist held in the database. There is no
  * self-registration and no "request access" flow: an unknown email is refused.
@@ -111,7 +111,7 @@ export const authConfig = {
      *
      * Convenience for rendering only. The service layer always re-reads the user
      * from the database and never trusts these values for an authorisation
-     * decision (docs/12-access-control.md).
+     * decision (docs/spec/12-access-control.md).
      */
     session({ session, user }) {
       if (session.user) {

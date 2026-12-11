@@ -8,6 +8,7 @@ import {
 } from "@/components/desk/person-actions";
 import { Card } from "@/components/ui/card";
 import { getPersonDesk } from "@/lib/services/desk";
+import { formatDay } from "@/lib/dates";
 
 /**
  * The person hub.
@@ -48,7 +49,7 @@ export default async function PersonPage({
   return (
     <PhoneGate>
       <div className="mx-auto max-w-2xl px-4 py-6 md:px-6 md:py-8">
-        <Link href="/" className="text-sm font-medium text-brand">
+        <Link href="/" className="inline-flex min-h-11 items-center text-sm font-medium text-brand">
           ← Someone else
         </Link>
 
@@ -121,7 +122,7 @@ export default async function PersonPage({
                     {event.eventName}
                   </p>
                   <p className="mt-0.5 text-sm text-ink-soft">
-                    Back by {event.date}
+                    Back by {formatDay(event.date)}
                   </p>
 
                   <ul className="mt-3 space-y-2">
@@ -200,7 +201,7 @@ export default async function PersonPage({
                       <p className="mt-0.5 text-sm text-ink-soft">
                         {group.lines.length} item
                         {group.lines.length === 1 ? "" : "s"}
-                        {group.dueDate ? ` · due ${group.dueDate}` : ""}
+                        {group.dueDate ? ` · due ${formatDay(group.dueDate)}` : ""}
                       </p>
                     </div>
                     <p className="tabular shrink-0 text-2xl font-semibold leading-none text-ink">

@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 
 import {
@@ -12,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, Notice } from "@/components/ui/card";
 import type { HeldGroup, HeldLine, PersonDesk } from "@/lib/services/desk";
 import type { ShelvingList } from "@/lib/services/returns";
+import { formatDay } from "@/lib/dates";
 
 /**
  * Taking things back.
@@ -37,8 +37,18 @@ interface Entry {
 /** Entries are keyed per (box, item): one prop can be owed from two boxes. */
 const entryKey = (boxId: string | null, itemId: string) => `${boxId ?? ""} ${itemId}`;
 
-export function ReturnFlow({ initial }: { initial: PersonDesk }) {
-  const router = useRouter();
+export function ReturnFlow({
+  initial,
+  onStart,
+}: {
+  initial: PersonDesk;
+  /**
+   * Called the moment the return is submitted, before the request goes, so
+   * `ReturnDesk` knows the return the revalidated page finds is this
+   * screen's own (see collect-desk.tsx for the full story).
+   */
+  onStart?: () => void;
+}) {
   const [desk, setDesk] = useState(initial);
   const [entries, setEntries] = useState<Map<string, Entry>>(new Map());
   const [shelving, setShelving] = useState<ShelvingList | null>(null);
@@ -71,7 +81,10 @@ export function ReturnFlow({ initial }: { initial: PersonDesk }) {
     return false;
   }, [desk.held, entries]);
 
-  const submit = () =>
+  const submit = () => {
+    // Urgent, outside the transition: it must land before the revalidated
+    // page can arrive with the request's response.
+    onStart?.();
     startTransition(async () => {
       setError(null);
 
@@ -107,13 +120,12 @@ export function ReturnFlow({ initial }: { initial: PersonDesk }) {
       }
       setShelving(result.data);
     });
+  };
 
   if (shelving) {
     return (
       <ShelvingListView
         list={shelving}
-        onDone={() => router.push("/")}
-        onCancelled={() => router.push(`/person/${encodeURIComponent(desk.person.sid)}`)}
       />
     );
   }
@@ -239,7 +251,7 @@ function ReturnBox({
           <p className="mt-0.5 text-sm text-ink-soft">
             {group.lines.length} item{group.lines.length === 1 ? "" : "s"} · {owed} unit
             {owed === 1 ? "" : "s"} still owed
-            {group.dueDate ? ` · due ${group.dueDate}` : ""}
+            {group.dueDate ? ` · due ${formatDay(group.dueDate)}` : ""}
           </p>
           {partial && (
             <p className="mt-1 text-sm font-medium text-brand">

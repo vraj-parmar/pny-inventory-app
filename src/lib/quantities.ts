@@ -2,7 +2,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import type { DbClient } from "@/lib/audit";
 
 /**
- * THE QUANTITY ENGINE (docs/04-quantity-semantics.md).
+ * THE QUANTITY ENGINE (docs/spec/04-quantity-semantics.md).
  *
  * For one person and one item there are three different numbers, and mixing
  * them up is the single easiest way to introduce a bug here. v1 shipped at

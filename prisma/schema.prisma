@@ -1,6 +1,6 @@
 // PNY Inventory App — database schema
 //
-// Specification: docs/03-data-model.md. Read docs/04-quantity-semantics.md before
+// Specification: docs/spec/03-data-model.md. Read docs/spec/04-quantity-semantics.md before
 // touching anything quantity-related; the counters here are load-bearing.
 //
 // Connection URLs come from prisma.config.ts (CLI) and src/lib/db.ts (runtime).
@@ -41,7 +41,7 @@ datasource db {
 
 /// Hierarchical: OWNER > ADMIN > LOGISTICS/EOD_CHECKER > VOLUNTEER.
 /// AUDITOR is deliberately NOT here — it is the orthogonal User.isAuditor flag,
-/// grantable only by OWNER. See docs/12-access-control.md.
+/// grantable only by OWNER. See docs/spec/12-access-control.md.
 enum Role {
   OWNER
   ADMIN
@@ -67,7 +67,7 @@ enum ItemType {
   COSTUME
 }
 
-/// Stock commits at AWAITING_HANDOVER, not at COMPLETED. See docs/05-state-machines.md.
+/// Stock commits at AWAITING_HANDOVER, not at COMPLETED. See docs/spec/05-state-machines.md.
 enum CheckoutStatus {
   AWAITING_HANDOVER
   COMPLETED
@@ -108,7 +108,7 @@ enum AuditOutcome {
   DENIED
 }
 
-/// Taxonomy defined in docs/13-audit-and-privacy.md.
+/// Taxonomy defined in docs/spec/13-audit-and-privacy.md.
 enum AuditAction {
   // Auth
   AUTH_SIGN_IN
@@ -267,7 +267,7 @@ model Account {
 }
 
 /// Database-backed sessions, deliberately not JWT: deactivating a user must take
-/// effect on their very next request. See docs/12-access-control.md.
+/// effect on their very next request. See docs/spec/12-access-control.md.
 model Session {
   id           String   @id @default(cuid())
   sessionToken String   @unique
@@ -335,7 +335,7 @@ model Person {
   @@index([isTemporary])
 }
 
-/// Contact details, quarantined from Person by design (docs/13-audit-and-privacy.md).
+/// Contact details, quarantined from Person by design (docs/spec/13-audit-and-privacy.md).
 /// The ONLY read path for `phone` is the audited person.revealPhone operation.
 /// Everything else reads a `hasPhone` boolean computed in the database.
 model PersonContact {
@@ -372,7 +372,7 @@ model Item {
   totalQty Int @default(0)
 
   /// Held out of circulation / written off. Neither returns to available stock.
-  /// totalQty is NEVER reduced by loss — see docs/02-requirements.md A-04.
+  /// totalQty is NEVER reduced by loss — see docs/spec/02-requirements.md A-04.
   damagedQty Int @default(0)
   lostQty    Int @default(0)
 
@@ -418,7 +418,7 @@ model Item {
 model CheckoutTransaction {
   id        String @id @default(cuid())
   /// Client-generated idempotency key, created when the form OPENS (not at
-  /// submit) so a retry reuses it. See docs/16-architecture.md.
+  /// submit) so a retry reuses it. See docs/spec/16-architecture.md.
   requestId String @unique @db.Uuid
 
   personId String
@@ -485,7 +485,7 @@ model CheckoutLine {
   ///   onLoan    = qty - verifiedReturnedQty
   ///   stillOwed = qty - verifiedReturnedQty - pendingReturnedQty
   ///
-  /// See docs/04-quantity-semantics.md.
+  /// See docs/spec/04-quantity-semantics.md.
   verifiedReturnedQty Int @default(0)
   pendingReturnedQty  Int @default(0)
 
@@ -572,7 +572,7 @@ model ReturnLine {
 
 /// THE link v1 never had: this return repays that specific check-out.
 /// Allocated FIFO by the checkout line's expectedReturnDate at the moment of
-/// return, so nothing downstream has to re-infer it. See docs/04-quantity-semantics.md.
+/// return, so nothing downstream has to re-infer it. See docs/spec/04-quantity-semantics.md.
 model ReturnAllocation {
   id String @id @default(cuid())
 

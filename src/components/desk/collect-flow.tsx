@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 
 import {
@@ -17,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Card, Notice } from "@/components/ui/card";
 import type { FetchList } from "@/lib/services/collect";
 import type { DueForEvent, PersonDesk } from "@/lib/services/desk";
+import { formatDay } from "@/lib/dates";
 
 /**
  * Collecting, end to end.
@@ -53,8 +53,21 @@ interface BasketLine {
 const boxKey = (id: string) => `box:${id}`;
 const costumeKey = (id: string) => `costume:${id}`;
 
-export function CollectFlow({ initial, today }: { initial: PersonDesk; today: string }) {
-  const router = useRouter();
+export function CollectFlow({
+  initial,
+  today,
+  onStart,
+}: {
+  initial: PersonDesk;
+  today: string;
+  /**
+   * Called the moment Confirm is pressed, before the request goes. The
+   * confirm revalidates the page, and the re-rendered page will find the
+   * collection this screen has just opened; `CollectDesk` uses this to know
+   * that collection is ours, not one left half-finished by somebody else.
+   */
+  onStart?: () => void;
+}) {
   const [desk, setDesk] = useState(initial);
   const [eventId, setEventId] = useState<string | null>(
     // One day means there is nothing to choose between.
@@ -202,7 +215,10 @@ export function CollectFlow({ initial, today }: { initial: PersonDesk; today: st
     setSelected(new Set([...selected].filter((key) => live.has(key))));
   }
 
-  const confirm = () =>
+  const confirm = () => {
+    // Urgent, outside the transition: it must land before the revalidated
+    // page can arrive with the request's response.
+    onStart?.();
     startTransition(async () => {
       setError(null);
       const result = await confirmCollectionAction({
@@ -231,13 +247,12 @@ export function CollectFlow({ initial, today }: { initial: PersonDesk; today: st
       }
       setFetchList(result.data);
     });
+  };
 
   if (fetchList) {
     return (
       <FetchListView
         list={fetchList}
-        onDone={() => router.push("/")}
-        onCancelled={() => router.push(`/person/${encodeURIComponent(desk.person.sid)}`)}
       />
     );
   }
@@ -306,7 +321,7 @@ export function CollectFlow({ initial, today }: { initial: PersonDesk; today: st
           <p className="text-sm font-semibold text-brand">
             Handing over {totalUnits} unit{totalUnits === 1 ? "" : "s"}
           </p>
-          <p className="mt-0.5 text-sm text-ink-soft">Back by {returnDate}</p>
+          <p className="mt-0.5 text-sm text-ink-soft">Back by {formatDay(returnDate)}</p>
         </Card>
       )}
 
@@ -364,7 +379,7 @@ function EventCard({
         <span className="min-w-0 flex-1">
           <span className="block text-base font-semibold text-ink">{event.eventName}</span>
           <span className="mt-0.5 block text-sm text-ink-soft">
-            {count} thing{count === 1 ? "" : "s"} · back by {event.date}
+            {count} thing{count === 1 ? "" : "s"} · back by {formatDay(event.date)}
           </span>
         </span>
       </button>

@@ -4,7 +4,7 @@ import type { NextRequest } from "next/server";
 /**
  * Edge middleware — AUTHENTICATION ONLY.
  *
- * This is an optimisation, not a security boundary (docs/12-access-control.md).
+ * This is an optimisation, not a security boundary (docs/spec/12-access-control.md).
  * It answers one cheap question: "does this request carry a session cookie?" If
  * not, it redirects to sign-in instead of rendering a shell the user cannot use.
  *

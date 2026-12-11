@@ -22,7 +22,7 @@ import { requireUser } from "@/lib/service";
  * NOT FOUND, NEVER FORBIDDEN. A 403 here would confirm the page exists to
  * somebody who should not know that it does — the audit area is not routed,
  * rendered or reachable for a non-auditor, and a wrong guess looks exactly like
- * a typo (docs/12-access-control.md).
+ * a typo (docs/spec/12-access-control.md).
  *
  * Filters are plain GET fields, so every view is a shareable URL: "here is the
  * exact query I ran" is most of what makes an audit trail useful to a second

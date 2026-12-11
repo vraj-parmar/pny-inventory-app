@@ -8,7 +8,7 @@ import { accessOptions, listUsers } from "@/lib/services/users";
 export const metadata = { title: "Access · PNY Inventory" };
 
 /**
- * Who can sign in, and what they can reach (docs/12-access-control.md).
+ * Who can sign in, and what they can reach (docs/spec/12-access-control.md).
  *
  * The capability check here is a UX affordance — it decides whether to render.
  * `listUsers` and every action re-check it server-side, because a route that

@@ -2,7 +2,7 @@ import Link from "next/link";
 
 import { Card, Notice } from "@/components/ui/card";
 import { db } from "@/lib/db";
-import { fromDbDate } from "@/lib/dates";
+import { formatDay, fromDbDate } from "@/lib/dates";
 import { requireCapability } from "@/lib/service";
 
 /**
@@ -188,7 +188,7 @@ export default async function SetupPage() {
                   <div className="min-w-0">
                     <p className="text-base font-semibold text-ink">{event.name}</p>
                     <p className="tabular text-sm text-ink-soft">
-                      {event.code} · back by {fromDbDate(event.date)}
+                      {event.code} · back by {formatDay(fromDbDate(event.date))}
                       {event.isActive ? "" : " · not active"}
                     </p>
                   </div>

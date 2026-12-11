@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { CollectFlow } from "@/components/desk/collect-flow";
-import { ResumeNotice } from "@/components/desk/resume-notice";
+import { CollectDesk } from "@/components/desk/collect-desk";
 import { getOpenCollectionFor } from "@/lib/services/collect";
 import { getPersonDesk } from "@/lib/services/desk";
 import { today } from "@/lib/dates";
@@ -33,7 +32,7 @@ export default async function CollectPage({ params }: { params: Promise<{ sid: s
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-6 md:px-6 md:py-8">
-      <Link href={`/person/${encodeURIComponent(desk.person.sid)}`} className="text-sm font-medium text-brand">
+      <Link href={`/person/${encodeURIComponent(desk.person.sid)}`} className="inline-flex min-h-11 items-center text-sm font-medium text-brand">
         ← Back
       </Link>
 
@@ -44,11 +43,8 @@ export default async function CollectPage({ params }: { params: Promise<{ sid: s
         </p>
       </header>
 
-      {open ? (
-        <ResumeNotice list={open} sid={desk.person.sid} />
-      ) : (
-        <CollectFlow initial={desk} today={today()} />
-      )}
+      {/* The client decides between resuming and starting: see CollectDesk. */}
+      <CollectDesk open={open} initial={desk} today={today()} />
     </div>
   );
 }
