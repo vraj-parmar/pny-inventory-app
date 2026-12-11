@@ -45,10 +45,10 @@ async function prepare(): Promise<void> {
     execFileSync(command, args, { env, stdio: ["ignore", "ignore", "inherit"] });
 
   run("npx", ["prisma", "migrate", "reset", "--force"]);
-  run("npx", ["tsx", "prisma/catalogue-io.ts", "import", "props"]);
-  run("npx", ["tsx", "prisma/catalogue-io.ts", "import", "costumes"]);
-  run("npx", ["tsx", "prisma/seed.ts"]);
-  run("npx", ["tsx", "prisma/seed-scenarios.ts"]);
+  run("npx", ["tsx", "prisma/seed/catalogue.ts", "import", "props"]);
+  run("npx", ["tsx", "prisma/seed/catalogue.ts", "import", "costumes"]);
+  run("npx", ["tsx", "prisma/seed/users.ts"]);
+  run("npx", ["tsx", "prisma/seed/scenarios.ts"]);
 
   // Test fixture, e2e database only: deep stock, so tests running one after
   // another never compete for the same few units. The demo catalogue holds

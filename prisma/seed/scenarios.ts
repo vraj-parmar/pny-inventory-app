@@ -1,6 +1,6 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 
-import { PrismaClient } from "../src/generated/prisma/client";
+import { PrismaClient } from "../../src/generated/prisma/client";
 
 /**
  * Demo people, one per situation the tent will actually hit.
@@ -11,8 +11,8 @@ import { PrismaClient } from "../src/generated/prisma/client";
  * failing test and a misbehaving screen are the same scenario and you can look
  * at either one.
  *
- *   npx tsx prisma/seed-scenarios.ts          seed or refresh them
- *   npx tsx prisma/seed-scenarios.ts --clear  remove them again
+ *   npx tsx prisma/seed/scenarios.ts          seed or refresh them
+ *   npx tsx prisma/seed/scenarios.ts --clear  remove them again
  *
  * SAFETY. It only ever touches SIDs beginning 99 and the boxes those people
  * lead, and it refuses to run if the directory already holds one of them. The member directory and the real prop catalogue are read,

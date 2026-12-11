@@ -11,7 +11,7 @@ import {
 
 /**
  * The desk, end to end, against synthetic scenario people (SIDs 99xxx from
- * prisma/seed-scenarios.ts). Each test uses its own person, so the order of
+ * prisma/seed/scenarios.ts). Each test uses its own person, so the order of
  * the tests does not matter; the database is rebuilt once per run.
  *
  * The service tests prove the rules. These prove the screens drive them.

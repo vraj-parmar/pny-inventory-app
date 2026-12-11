@@ -20,10 +20,10 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "db:demo": "npm run db:deploy && tsx --env-file=.env prisma/catalogue-io.ts import props && tsx --env-file=.env prisma/catalogue-io.ts import costumes && prisma db seed && tsx --env-file=.env prisma/seed-scenarios.ts"
+    "db:demo": "npm run db:deploy && tsx --env-file=.env prisma/seed/catalogue.ts import props && tsx --env-file=.env prisma/seed/catalogue.ts import costumes && prisma db seed && tsx --env-file=.env prisma/seed/scenarios.ts"
   },
   "prisma": {
-    "seed": "tsx prisma/seed.ts"
+    "seed": "tsx prisma/seed/users.ts"
   },
   "overrides": {
     "postcss": "^8.5.26",

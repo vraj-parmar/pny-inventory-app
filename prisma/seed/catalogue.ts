@@ -1,7 +1,7 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { readFileSync, writeFileSync } from "node:fs";
 
-import { PrismaClient } from "../src/generated/prisma/client";
+import { PrismaClient } from "../../src/generated/prisma/client";
 
 /**
  * The catalogue in and out, as files.
@@ -11,10 +11,10 @@ import { PrismaClient } from "../src/generated/prisma/client";
  * database afterwards — production included, where the paste screens will not
  * exist until the UI rebuild reaches them.
  *
- *   npx tsx prisma/catalogue-io.ts export props     [file]
- *   npx tsx prisma/catalogue-io.ts export costumes  [file]
- *   npx tsx prisma/catalogue-io.ts import props     [file]
- *   npx tsx prisma/catalogue-io.ts import costumes  [file]
+ *   npx tsx prisma/seed/catalogue.ts export props     [file]
+ *   npx tsx prisma/seed/catalogue.ts export costumes  [file]
+ *   npx tsx prisma/seed/catalogue.ts import props     [file]
+ *   npx tsx prisma/seed/catalogue.ts import costumes  [file]
  *
  * The two worlds keep their own shapes because they are genuinely different
  * (AD-21). A prop is one catalogue row with a stock count. A costume is a
@@ -35,8 +35,8 @@ const db = new PrismaClient({
 });
 
 const DEFAULTS = {
-  props: "prisma/props-export.tsv",
-  costumes: "prisma/costumes-export.tsv",
+  props: "prisma/data/props.tsv",
+  costumes: "prisma/data/costumes.tsv",
 } as const;
 
 /** Header names the existing catalogue importer already recognises. */
@@ -266,13 +266,13 @@ function int(cell: string | undefined): number {
 async function main() {
   const [mode, world, file] = process.argv.slice(2);
   if (world !== "props" && world !== "costumes") {
-    throw new Error("Usage: catalogue-io.ts export|import props|costumes [file]");
+    throw new Error("Usage: prisma/seed/catalogue.ts export|import props|costumes [file]");
   }
   const path = file ?? DEFAULTS[world];
 
   if (mode === "export") return world === "props" ? exportProps(path) : exportCostumes(path);
   if (mode === "import") return world === "props" ? importProps(path) : importCostumes(path);
-  throw new Error("Usage: catalogue-io.ts export|import props|costumes [file]");
+  throw new Error("Usage: prisma/seed/catalogue.ts export|import props|costumes [file]");
 }
 
 main()
