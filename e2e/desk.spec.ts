@@ -135,12 +135,10 @@ test.describe("two desks, one box", () => {
     await deskA.getByRole("button", { name: "Confirm and fetch" }).click();
     await expect(confirmed(deskA)).toBeVisible();
 
-    // Desk B is refused, visibly, and cannot press on. (Today the refusal
-    // names stock, "only 0 available", because the stock check runs before
-    // the box claim; the outcome is what matters here.)
+    // Desk B is refused, visibly, with the true reason, and cannot press on.
     await deskB.getByRole("button", { name: "Confirm and fetch" }).click();
     await expect(deskB.locator("main").getByRole("alert")).toContainText(
-      /already been collected|available/,
+      /Box 90\d has already been collected/,
     );
     await expect(deskB.getByText(/fetch these from storage/i)).toHaveCount(0);
     await expect(deskB.getByRole("button", { name: "Confirm and fetch" })).toBeDisabled();

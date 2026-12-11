@@ -56,6 +56,7 @@ let eventB = "";
 let prop = "";
 let prop2 = "";
 let scarce = "";
+let lastUnit = "";
 let costume = "";
 
 async function makePerson(key: string, gender: "GENTS" | "LADIES" = "GENTS") {
@@ -137,6 +138,7 @@ beforeAll(async () => {
   prop = await mk(`P-${p}`, "PROP", p, 100);
   prop2 = await mk(`P-${p + 1}`, "PROP", p + 1, 100);
   scarce = await mk(`P-${p + 2}`, "PROP", p + 2, 1);
+  lastUnit = await mk(`P-${p + 3}`, "PROP", p + 3, 1);
   costume = await mk(`C-${c}`, "COSTUME", c, 100);
 
   const mkEvent = async (code: string, date: string) =>
@@ -166,6 +168,7 @@ beforeAll(async () => {
   await makePerson("07", "LADIES");
   await makeBox("08", eventA, await makePerson("08"), [scarce]);
   await makeBox("09", eventA, await makePerson("09"), [scarce]);
+  await makeBox("30", eventA, await makePerson("30"), [lastUnit]);
 });
 
 afterAll(async () => {
@@ -185,7 +188,7 @@ afterAll(async () => {
   await db.box.deleteMany({ where: { leadPersonId: { in: all } } });
   await db.person.deleteMany({ where: { id: { in: all } } });
   await db.event.deleteMany({ where: { id: { in: [eventA, eventB] } } });
-  await db.item.deleteMany({ where: { id: { in: [prop, prop2, scarce, costume] } } });
+  await db.item.deleteMany({ where: { id: { in: [prop, prop2, scarce, lastUnit, costume] } } });
   await db.user.deleteMany({ where: { id: TEST_USER_ID } });
   await db.$disconnect();
 });
@@ -297,6 +300,34 @@ describe("two desks, one box", () => {
     expect(
       await db.box.count({ where: { id: target.boxId, collectedAt: { not: null } } }),
     ).toBe(1);
+  });
+
+  it("30 · the desk that loses is told the box went, not that stock ran out", async () => {
+    // The box holds the item's ONLY unit, so the winner takes all the stock.
+    // The loser waited on the item locks; had stock been checked before the
+    // box, it would read "only 0 available" and send the volunteer hunting
+    // for a stock problem that does not exist.
+    const desk = await getPersonDesk(sid("30"));
+    const target = desk!.due[0]!.boxes[0]!;
+    const attempt = () =>
+      confirmCollection({
+        requestId: randomUUID(),
+        personId: person["30"]!,
+        eventId: eventA,
+        boxIds: [target.boxId],
+        lines: target.lines.map((l) => ({
+          itemId: l.itemId,
+          qty: l.plannedQty,
+          boxId: target.boxId,
+          expectedReturnDate: "2026-09-02",
+        })),
+      });
+
+    const results = await Promise.allSettled([attempt(), attempt()]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+
+    const rejected = results.find((r) => r.status === "rejected");
+    expect((rejected as PromiseRejectedResult).reason.message).toMatch(/already been collected/);
   });
 
   it("08/09 · two boxes cannot share the last unit of a scarce prop", async () => {
