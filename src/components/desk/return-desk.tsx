@@ -26,7 +26,7 @@ export function ReturnDesk({
   const [startedHere, setStartedHere] = useState(false);
 
   if (open && !startedHere) {
-    return <ResumeReturnNotice list={open} sid={initial.person.sid} />;
+    return <ResumeReturnNotice list={open} />;
   }
   return <ReturnFlow initial={initial} onStart={() => setStartedHere(true)} />;
 }

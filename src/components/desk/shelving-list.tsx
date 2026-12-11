@@ -25,15 +25,7 @@ import type { ShelvingList } from "@/lib/services/returns";
 
 const tickKey = (id: string) => `pny.shelving.${id}`;
 
-export function ShelvingListView({
-  list,
-  onDone,
-  onCancelled,
-}: {
-  list: ShelvingList;
-  onDone: () => void;
-  onCancelled: () => void;
-}) {
+export function ShelvingListView({ list }: { list: ShelvingList }) {
   const [ticked, setTicked] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
@@ -87,26 +79,40 @@ export function ShelvingListView({
     }
   };
 
+  /**
+   * Finishing and cancelling navigate from the SERVER (the actions redirect),
+   * so a successful call does not come back here. The ticks are cleared just
+   * before, and put back if the server refuses, so a failed attempt loses
+   * nothing.
+   */
+  const restoreTicks = (keys: Set<string>) => {
+    try {
+      window.localStorage.setItem(tickKey(list.returnId), JSON.stringify([...keys]));
+    } catch {
+      /* non-fatal */
+    }
+  };
+
   const finish = () =>
     startTransition(async () => {
-      const result = await completeReturnAction(list.returnId);
-      if (!result.ok) {
-        setError(result.message);
-        return;
-      }
+      const kept = ticked;
       clearTicks();
-      onDone();
+      const result = await completeReturnAction(list.returnId);
+      if (result && !result.ok) {
+        restoreTicks(kept);
+        setError(result.message);
+      }
     });
 
   const cancel = () =>
     startTransition(async () => {
-      const result = await cancelReturnAction(list.returnId, reason);
-      if (!result.ok) {
-        setError(result.message);
-        return;
-      }
+      const kept = ticked;
       clearTicks();
-      onCancelled();
+      const result = await cancelReturnAction(list.returnId, reason, list.personSid);
+      if (result && !result.ok) {
+        restoreTicks(kept);
+        setError(result.message);
+      }
     });
 
   const stops = list.groups;

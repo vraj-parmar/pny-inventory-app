@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 
 import {
@@ -69,7 +68,6 @@ export function CollectFlow({
    */
   onStart?: () => void;
 }) {
-  const router = useRouter();
   const [desk, setDesk] = useState(initial);
   const [eventId, setEventId] = useState<string | null>(
     // One day means there is nothing to choose between.
@@ -255,8 +253,6 @@ export function CollectFlow({
     return (
       <FetchListView
         list={fetchList}
-        onDone={() => router.push("/")}
-        onCancelled={() => router.push(`/person/${encodeURIComponent(desk.person.sid)}`)}
       />
     );
   }

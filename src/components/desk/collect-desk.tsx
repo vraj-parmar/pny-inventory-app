@@ -35,7 +35,7 @@ export function CollectDesk({
   const [startedHere, setStartedHere] = useState(false);
 
   if (open && !startedHere) {
-    return <ResumeNotice list={open} sid={initial.person.sid} />;
+    return <ResumeNotice list={open} />;
   }
   return <CollectFlow initial={initial} today={today} onStart={() => setStartedHere(true)} />;
 }

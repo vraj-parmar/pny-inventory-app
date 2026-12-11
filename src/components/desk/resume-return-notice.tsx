@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { ShelvingListView } from "@/components/desk/shelving-list";
@@ -17,16 +16,13 @@ import type { ShelvingList } from "@/lib/services/returns";
  * Return expecting a fresh start should be told why they got a half-finished
  * list instead.
  */
-export function ResumeReturnNotice({ list, sid }: { list: ShelvingList; sid: string }) {
-  const router = useRouter();
+export function ResumeReturnNotice({ list }: { list: ShelvingList }) {
   const [open, setOpen] = useState(false);
 
   if (open) {
     return (
       <ShelvingListView
         list={list}
-        onDone={() => router.push("/")}
-        onCancelled={() => router.push(`/person/${encodeURIComponent(sid)}`)}
       />
     );
   }

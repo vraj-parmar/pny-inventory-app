@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 
 import { toResult } from "@/lib/errors";
 import type { ConfirmCollectionInput, FetchList } from "@/lib/services/collect";
@@ -57,23 +58,40 @@ export async function confirmCollectionAction(
   });
 }
 
+/**
+ * Finishing and cancelling navigate FROM THE SERVER, with redirect(), in the
+ * same response as the revalidated data.
+ *
+ * They used to return, and the screen then called router.push(). On a slow
+ * machine the action's own refresh of the current page could land after that
+ * push and cancel it, leaving the volunteer on a finished list (seen in CI).
+ * redirect() makes the navigation part of the action's response, so nothing
+ * can overtake it. It throws, so it must sit outside run(), which catches.
+ */
 export async function completeCollectionAction(collectionId: string): Promise<Result<null>> {
-  return run(async () => {
+  const result = await run(async () => {
     await completeCollection(collectionId);
     revalidatePath("/", "layout");
     return null;
   });
+  if (result.ok) redirect("/");
+  return result;
 }
 
 export async function cancelCollectionAction(
   collectionId: string,
   reason: string,
+  sid: string,
 ): Promise<Result<null>> {
-  return run(async () => {
+  const result = await run(async () => {
     await cancelCollection(collectionId, reason);
     revalidatePath("/", "layout");
     return null;
   });
+  // Back to the person, whose collection is still due. `sid` only builds the
+  // destination; the service checked the collection itself.
+  if (result.ok) redirect(`/person/${encodeURIComponent(sid)}`);
+  return result;
 }
 
 export interface ExtraItem {

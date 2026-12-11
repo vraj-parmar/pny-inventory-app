@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
 
 import {
@@ -50,7 +49,6 @@ export function ReturnFlow({
    */
   onStart?: () => void;
 }) {
-  const router = useRouter();
   const [desk, setDesk] = useState(initial);
   const [entries, setEntries] = useState<Map<string, Entry>>(new Map());
   const [shelving, setShelving] = useState<ShelvingList | null>(null);
@@ -128,8 +126,6 @@ export function ReturnFlow({
     return (
       <ShelvingListView
         list={shelving}
-        onDone={() => router.push("/")}
-        onCancelled={() => router.push(`/person/${encodeURIComponent(desk.person.sid)}`)}
       />
     );
   }

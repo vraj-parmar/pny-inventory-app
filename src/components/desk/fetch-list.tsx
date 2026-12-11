@@ -36,15 +36,7 @@ import type { FetchList } from "@/lib/services/collect";
 
 const tickKey = (id: string) => `pny.fetch.${id}`;
 
-export function FetchListView({
-  list,
-  onDone,
-  onCancelled,
-}: {
-  list: FetchList;
-  onDone: () => void;
-  onCancelled: () => void;
-}) {
+export function FetchListView({ list }: { list: FetchList }) {
   const [ticked, setTicked] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -100,26 +92,40 @@ export function FetchListView({
     }
   };
 
+  /**
+   * Finishing and cancelling navigate from the SERVER (the actions redirect),
+   * so a successful call does not come back here. The ticks are cleared just
+   * before, and put back if the server refuses, so a failed attempt loses
+   * nothing.
+   */
+  const restoreTicks = (keys: Set<string>) => {
+    try {
+      window.localStorage.setItem(tickKey(list.collectionId), JSON.stringify([...keys]));
+    } catch {
+      /* non-fatal */
+    }
+  };
+
   const complete = () =>
     startTransition(async () => {
-      const result = await completeCollectionAction(list.collectionId);
-      if (!result.ok) {
-        setError(result.message);
-        return;
-      }
+      const kept = ticked;
       clearTicks();
-      onDone();
+      const result = await completeCollectionAction(list.collectionId);
+      if (result && !result.ok) {
+        restoreTicks(kept);
+        setError(result.message);
+      }
     });
 
   const cancel = () =>
     startTransition(async () => {
-      const result = await cancelCollectionAction(list.collectionId, reason);
-      if (!result.ok) {
-        setError(result.message);
-        return;
-      }
+      const kept = ticked;
       clearTicks();
-      onCancelled();
+      const result = await cancelCollectionAction(list.collectionId, reason, list.personSid);
+      if (result && !result.ok) {
+        restoreTicks(kept);
+        setError(result.message);
+      }
     });
 
   // Anything more than a few minutes old was abandoned, not just started.

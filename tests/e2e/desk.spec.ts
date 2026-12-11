@@ -59,6 +59,22 @@ test.describe("check-out", () => {
     expect(interrupted).toBe(false);
     await expect(page.getByText(/fetch these from storage/i)).toBeVisible();
   });
+
+  test("a half-finished collection can be cancelled, and the box comes back", async ({ page }) => {
+    // The test above leaves 99008's collection open. A volunteer who walks up
+    // to it is offered the resume notice; cancelling sends them back to the
+    // person, where the costume is due again.
+    await signInAs(page, "admin@example.test");
+    await page.goto("/person/99008/collect");
+    await page.getByRole("button", { name: "Open it" }).click();
+    await page.getByRole("button", { name: "Something is missing — cancel this collection" }).click();
+    await page.getByLabel("Why is this being cancelled?").fill("Not on the shelf");
+    await page.getByRole("button", { name: "Cancel this collection" }).click();
+
+    await expect(page).toHaveURL("/person/99008");
+    await expect(page.getByText(/to collect/i)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Open it" })).toHaveCount(0);
+  });
 });
 
 test.describe("check-in and end of day", () => {
