@@ -37,7 +37,18 @@ interface Entry {
 /** Entries are keyed per (box, item): one prop can be owed from two boxes. */
 const entryKey = (boxId: string | null, itemId: string) => `${boxId ?? ""} ${itemId}`;
 
-export function ReturnFlow({ initial }: { initial: PersonDesk }) {
+export function ReturnFlow({
+  initial,
+  onStart,
+}: {
+  initial: PersonDesk;
+  /**
+   * Called the moment the return is submitted, before the request goes, so
+   * `ReturnDesk` knows the return the revalidated page finds is this
+   * screen's own (see collect-desk.tsx for the full story).
+   */
+  onStart?: () => void;
+}) {
   const router = useRouter();
   const [desk, setDesk] = useState(initial);
   const [entries, setEntries] = useState<Map<string, Entry>>(new Map());
@@ -71,7 +82,10 @@ export function ReturnFlow({ initial }: { initial: PersonDesk }) {
     return false;
   }, [desk.held, entries]);
 
-  const submit = () =>
+  const submit = () => {
+    // Urgent, outside the transition: it must land before the revalidated
+    // page can arrive with the request's response.
+    onStart?.();
     startTransition(async () => {
       setError(null);
 
@@ -107,6 +121,7 @@ export function ReturnFlow({ initial }: { initial: PersonDesk }) {
       }
       setShelving(result.data);
     });
+  };
 
   if (shelving) {
     return (

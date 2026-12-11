@@ -23,22 +23,6 @@ export async function saveNumberIfAsked(page: Page): Promise<void> {
   }
 }
 
-/**
- * After a confirm, the next step appears and is then replaced, once the
- * revalidated page arrives, by the "already open" notice (pinned as a known
- * issue in desk.spec.ts). Today that replacement always comes, so wait for it
- * and step through it; the rest of each flow is still exercised. When the
- * issue is fixed, this helper becomes a no-op wait and should be removed.
- */
-export async function openIfInterrupted(page: Page): Promise<void> {
-  const openIt = page.getByRole("button", { name: "Open it" });
-  const interrupted = await openIt
-    .waitFor({ state: "visible", timeout: 10_000 })
-    .then(() => true)
-    .catch(() => false);
-  if (interrupted) await openIt.click();
-}
-
 /** Selects a day on the collect screen, if it is not selected already. */
 export async function chooseEvent(page: Page, event: string): Promise<void> {
   const day = page.getByRole("button", { name: new RegExp(`^(✓ )?${event}`) });
@@ -69,7 +53,6 @@ export async function collectDay(page: Page, sid: string, event: string): Promis
   await chooseEvent(page, event);
   await tickEverything(page);
   await page.getByRole("button", { name: "Confirm and fetch" }).click();
-  await openIfInterrupted(page);
 
   await expect(page.getByText(/fetch these from storage/i)).toBeVisible();
   const notFound = page.getByRole("button", { name: /Not found yet/ });
@@ -88,7 +71,6 @@ export async function returnEverything(page: Page, sid: string): Promise<void> {
   await expect(allBack.first()).toBeVisible();
   for (const button of await allBack.all()) await button.click();
   await page.getByRole("button", { name: /^Take back \d+ units?$/ }).click();
-  await openIfInterrupted(page);
 
   await expect(page.getByText(/put these back/i)).toBeVisible();
   const stops = page.locator("main li > button");

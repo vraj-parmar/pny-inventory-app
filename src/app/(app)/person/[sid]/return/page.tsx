@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { ResumeReturnNotice } from "@/components/desk/resume-return-notice";
-import { ReturnFlow } from "@/components/desk/return-flow";
+import { ReturnDesk } from "@/components/desk/return-desk";
 import { getPersonDesk } from "@/lib/services/desk";
 import { getOpenReturnFor } from "@/lib/services/returns";
 
@@ -36,11 +35,8 @@ export default async function ReturnPage({ params }: { params: Promise<{ sid: st
         </p>
       </header>
 
-      {open ? (
-        <ResumeReturnNotice list={open} sid={desk.person.sid} />
-      ) : (
-        <ReturnFlow initial={desk} />
-      )}
+      {/* The client decides between resuming and starting: see ReturnDesk. */}
+      <ReturnDesk open={open} initial={desk} />
     </div>
   );
 }

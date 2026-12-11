@@ -1,9 +1,8 @@
-import { type Page, expect, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
 import {
   chooseEvent,
   collectDay,
-  openIfInterrupted,
   returnEverything,
   saveNumberIfAsked,
   signInAs,
@@ -17,19 +16,6 @@ import {
  *
  * The service tests prove the rules. These prove the screens drive them.
  */
-
-/**
- * After a successful confirm the page shows the fetch list and then, once the
- * revalidated page lands, the "already open" notice (the known issue below).
- * Either one proves the collection was opened; which one a check sees first
- * is timing, so never assert on just one of them here.
- */
-function confirmed(page: Page) {
-  return page
-    .getByText(/fetch these from storage/i)
-    .or(page.getByRole("button", { name: "Open it" }))
-    .first();
-}
 
 test.describe("check-out", () => {
   test("a box and a costume go out and appear on the still-owed list", async ({ page }) => {
@@ -53,28 +39,25 @@ test.describe("check-out", () => {
     await expect(page.getByText("Priya")).toHaveCount(0);
   });
 
-  test("after confirming, the fetch list follows directly (known issue)", async ({ page }) => {
+  test("after confirming, the volunteer stays on the fetch list", async ({ page }) => {
+    // Regression test. Confirming revalidates the page, and the re-render
+    // used to find the collection just opened and replace the fetch list with
+    // the "already open… never finished" notice (fixed by CollectDesk).
     await signInAs(page, "admin@example.test");
     await page.goto("/person/99008/collect");
     await saveNumberIfAsked(page);
     await chooseEvent(page, "Procession Day");
     await tickEverything(page);
-    await expect(page.getByRole("button", { name: "Confirm and fetch" })).toBeEnabled();
     await page.getByRole("button", { name: "Confirm and fetch" }).click();
-    // The confirm went through: either screen proves an open collection.
-    await expect(confirmed(page)).toBeVisible();
 
-    // Everything above must work. Only what follows is the known issue: the
-    // confirm action revalidates the page, which re-renders into the
-    // "already open… never finished" notice for the collection the volunteer
-    // has only just started. Remove this marker once that is fixed.
-    test.fail(true, "Confirm re-renders into the resume notice instead of the fetch list");
+    await expect(page.getByText(/fetch these from storage/i)).toBeVisible();
     const interrupted = await page
       .getByRole("button", { name: "Open it" })
-      .waitFor({ state: "visible", timeout: 10_000 })
+      .waitFor({ state: "visible", timeout: 5_000 })
       .then(() => true)
       .catch(() => false);
     expect(interrupted).toBe(false);
+    await expect(page.getByText(/fetch these from storage/i)).toBeVisible();
   });
 });
 
@@ -89,6 +72,35 @@ test.describe("check-in and end of day", () => {
 
     await page.goto("/eod");
     await expect(page.getByRole("listitem").filter({ hasText: "SID 99001" }).first()).toBeVisible();
+  });
+
+  test("after taking a return, the volunteer stays on the shelving list", async ({ page }) => {
+    // Regression test, the return-side twin of the check-out one (ReturnDesk).
+    await signInAs(page, "admin@example.test");
+    // A box, because the box rows carry "All back" (costumes return item by
+    // item). The end-of-day test below then verifies these lines too.
+    await collectDay(page, "99004", "Procession Day");
+
+    await page.goto("/person/99004/return");
+    const allBack = page.getByRole("button", { name: /^All back$/ });
+    await expect(allBack.first()).toBeVisible();
+    for (const button of await allBack.all()) await button.click();
+    await page.getByRole("button", { name: /^Take back \d+ units?$/ }).click();
+
+    await expect(page.getByText(/put these back/i)).toBeVisible();
+    const interrupted = await page
+      .getByRole("button", { name: "Open it" })
+      .waitFor({ state: "visible", timeout: 5_000 })
+      .then(() => true)
+      .catch(() => false);
+    expect(interrupted).toBe(false);
+    await expect(page.getByText(/put these back/i)).toBeVisible();
+
+    // Finish the return: no test leaves unfinished work for the next.
+    const stops = page.locator("main li > button");
+    for (const stop of await stops.all()) await stop.click();
+    await page.getByRole("button", { name: "All shelved — done" }).click();
+    await expect(page).toHaveURL("/");
   });
 
   test("an end-of-day checker verifies every returned line", async ({ page }) => {
@@ -133,7 +145,7 @@ test.describe("two desks, one box", () => {
     }
 
     await deskA.getByRole("button", { name: "Confirm and fetch" }).click();
-    await expect(confirmed(deskA)).toBeVisible();
+    await expect(deskA.getByText(/fetch these from storage/i)).toBeVisible();
 
     // Desk B is refused, visibly, with the true reason, and cannot press on.
     await deskB.getByRole("button", { name: "Confirm and fetch" }).click();
@@ -144,7 +156,6 @@ test.describe("two desks, one box", () => {
     await expect(deskB.getByRole("button", { name: "Confirm and fetch" })).toBeDisabled();
 
     // Desk A's collection is whole: it hands over, and both boxes are owed once.
-    await openIfInterrupted(deskA);
     const notFound = deskA.getByRole("button", { name: /Not found yet/ });
     while ((await notFound.count()) > 0) await notFound.first().click();
     await deskA.getByRole("button", { name: "All found — hand over" }).click();

@@ -53,7 +53,21 @@ interface BasketLine {
 const boxKey = (id: string) => `box:${id}`;
 const costumeKey = (id: string) => `costume:${id}`;
 
-export function CollectFlow({ initial, today }: { initial: PersonDesk; today: string }) {
+export function CollectFlow({
+  initial,
+  today,
+  onStart,
+}: {
+  initial: PersonDesk;
+  today: string;
+  /**
+   * Called the moment Confirm is pressed, before the request goes. The
+   * confirm revalidates the page, and the re-rendered page will find the
+   * collection this screen has just opened; `CollectDesk` uses this to know
+   * that collection is ours, not one left half-finished by somebody else.
+   */
+  onStart?: () => void;
+}) {
   const router = useRouter();
   const [desk, setDesk] = useState(initial);
   const [eventId, setEventId] = useState<string | null>(
@@ -202,7 +216,10 @@ export function CollectFlow({ initial, today }: { initial: PersonDesk; today: st
     setSelected(new Set([...selected].filter((key) => live.has(key))));
   }
 
-  const confirm = () =>
+  const confirm = () => {
+    // Urgent, outside the transition: it must land before the revalidated
+    // page can arrive with the request's response.
+    onStart?.();
     startTransition(async () => {
       setError(null);
       const result = await confirmCollectionAction({
@@ -231,6 +248,7 @@ export function CollectFlow({ initial, today }: { initial: PersonDesk; today: st
       }
       setFetchList(result.data);
     });
+  };
 
   if (fetchList) {
     return (
