@@ -6,7 +6,7 @@ import { PrismaClient } from "@/generated/prisma/client";
  * Runtime database client.
  *
  * Uses the POOLED connection (DATABASE_URL). Migrations use the direct
- * connection instead, configured separately in prisma.config.ts — migrations
+ * connection instead, configured separately in .config/prisma.ts — migrations
  * cannot run through a connection pooler.
  *
  * Prisma 7 removed the bundled query engine, so a driver adapter is required.

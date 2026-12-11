@@ -1,5 +1,11 @@
 import "dotenv/config";
+import path from "node:path";
+
 import { defineConfig } from "prisma/config";
+
+// Prisma reads this file from .config/ (its supported config folder) and
+// resolves the paths below from here, so they are anchored to the root.
+const ROOT = path.resolve(__dirname, "..");
 
 /**
  * Prisma CLI configuration (migrate, studio, db pull/push).
@@ -12,9 +18,9 @@ import { defineConfig } from "prisma/config";
  * direct endpoint, works without extra configuration.
  */
 export default defineConfig({
-  schema: "prisma/schema.prisma",
+  schema: path.join(ROOT, "prisma/schema.prisma"),
   migrations: {
-    path: "prisma/migrations",
+    path: path.join(ROOT, "prisma/migrations"),
     seed: "tsx prisma/seed/users.ts",
   },
   datasource: {

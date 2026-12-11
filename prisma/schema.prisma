@@ -3,7 +3,7 @@
 // Specification: docs/spec/03-data-model.md. Read docs/spec/04-quantity-semantics.md before
 // touching anything quantity-related; the counters here are load-bearing.
 //
-// Connection URLs come from prisma.config.ts (CLI) and src/lib/db.ts (runtime).
+// Connection URLs come from .config/prisma.ts (CLI) and src/lib/db.ts (runtime).
 
 generator client {
   provider = "prisma-client"

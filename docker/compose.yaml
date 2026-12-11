@@ -15,7 +15,7 @@
 #   npm run db:down     stop, keeping the data
 #   npm run db:down -- -v   stop and wipe
 #
-# `prisma.config.ts` already falls back from DIRECT_DATABASE_URL to
+# `.config/prisma.ts` already falls back from DIRECT_DATABASE_URL to
 # DATABASE_URL, so a plain local Postgres needs no further configuration.
 
 # Pinned, so the project (and its volume) keeps this name although the file
