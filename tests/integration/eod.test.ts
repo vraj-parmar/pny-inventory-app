@@ -27,7 +27,7 @@ vi.mock("@/lib/auth", () => ({
    * a role or scope changed mid-test takes effect on the next call.
    */
   auth: async () => {
-    const { sessionForUser } = await import("./auth-mock");
+    const { sessionForUser } = await import("./support/auth-mock");
     return sessionForUser(TEST_USER_ID);
   },
   signIn: async () => undefined,

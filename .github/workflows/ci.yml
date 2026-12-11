@@ -93,7 +93,7 @@ jobs:
           --health-retries 20
 
     env:
-      # e2e/prepare-db.ts creates and rebuilds pny_e2e on this server.
+      # tests/e2e/prepare-db.ts creates and rebuilds pny_e2e on this server.
       E2E_DATABASE_URL: postgresql://pny:pny@localhost:5432/pny_e2e
       AUTH_SECRET: ci-only-not-a-secret
       EVENT_TIMEZONE: Europe/Paris

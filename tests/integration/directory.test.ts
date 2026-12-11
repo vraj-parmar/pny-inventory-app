@@ -18,7 +18,7 @@ vi.mock("@/lib/auth", () => ({
    * the next call.
    */
   auth: async () => {
-    const { sessionForUser } = await import("./auth-mock");
+    const { sessionForUser } = await import("./support/auth-mock");
     return sessionForUser(session.userId);
   },
   signIn: async () => undefined,

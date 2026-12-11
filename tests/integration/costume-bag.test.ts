@@ -22,7 +22,7 @@ const TEST_USER_ID = "test-user-costume-bag";
 
 vi.mock("@/lib/auth", () => ({
   auth: async () => {
-    const { sessionForUser } = await import("./auth-mock");
+    const { sessionForUser } = await import("./support/auth-mock");
     return sessionForUser(TEST_USER_ID);
   },
   signIn: async () => undefined,

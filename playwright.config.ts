@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-import { E2E_DATABASE_URL, E2E_PORT } from "./e2e/env";
+import { E2E_DATABASE_URL, E2E_PORT } from "./tests/e2e/env";
 
 /**
  * End-to-end tests: a real browser against `next dev` and a real database.
@@ -10,7 +10,7 @@ import { E2E_DATABASE_URL, E2E_PORT } from "./e2e/env";
  * folder, so it can run beside a developer's server without touching it.
  */
 export default defineConfig({
-  testDir: "e2e",
+  testDir: "tests/e2e",
   // One shared database: run in order, one at a time.
   fullyParallel: false,
   workers: 1,
@@ -24,7 +24,7 @@ export default defineConfig({
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
-    command: `npx tsx e2e/prepare-db.ts && npx next dev --turbopack -p ${E2E_PORT}`,
+    command: `npx tsx tests/e2e/prepare-db.ts && npx next dev --turbopack -p ${E2E_PORT}`,
     url: `http://localhost:${E2E_PORT}/sign-in`,
     reuseExistingServer: false,
     timeout: 180_000,

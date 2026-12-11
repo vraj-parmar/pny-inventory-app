@@ -1,10 +1,10 @@
 import { type Browser, test } from "@playwright/test";
 
-import { collectDay, returnEverything, signInAs } from "./helpers";
+import { collectDay, returnEverything, signInAs } from "../helpers";
 
 /**
  * The README's images, reproducibly: `README_IMAGES=1 npm run test:e2e --
- * readme-images`. Synthetic data only (the 99xxx scenario people and their
+ * capture/readme-images`. Synthetic data only (the 99xxx scenario people and their
  * synthetic phone number). Writes straight to docs/screenshots/.
  *
  * Viewport captures, not full pages: what a person actually sees on the

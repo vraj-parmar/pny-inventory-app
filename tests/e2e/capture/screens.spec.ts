@@ -1,6 +1,6 @@
 import { type Page, test } from "@playwright/test";
 
-import { collectDay, returnEverything, signInAs } from "./helpers";
+import { collectDay, returnEverything, signInAs } from "../helpers";
 
 /**
  * Screenshots of every main screen, desktop and phone, with synthetic data.
