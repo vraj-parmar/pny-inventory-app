@@ -219,7 +219,7 @@ slightly different to the next reader.
   import `db`, so a value import drags all of Prisma into the browser bundle and
   the build dies with an opaque chunking error about `node:module`. Types are
   fine — they are erased. Put shared constants in a pure module instead
-  (`eod-reasons.ts`, `reconciliation-checks.ts`, `role-labels.ts`). This has now
+  (`eod-reasons.ts`, `role-labels.ts`). This has now
   bitten three times.
 
 ### Running it

@@ -21,6 +21,11 @@ that ran at the event, after the reset of 2026-08-23, does this:
 | People and access | Directory search, user administration | Roles and gender scope ([12](12-access-control.md)) |
 | Audit | Owner and auditor log | 404 to everyone else (invariant 19) |
 
+The August revamp that produced this app has its own short specification:
+[revamp/requirements.md](revamp/requirements.md) and
+[revamp/architecture.md](revamp/architecture.md). Where they and the older
+documents below disagree, the revamp documents win.
+
 **Specified but not built, or removed:** international transit and Paris
 receiving, the Google Sheet backup mirror, reconciliation, the dashboard,
 damage and loss exports, and the bulk contact export. Their documents are in
