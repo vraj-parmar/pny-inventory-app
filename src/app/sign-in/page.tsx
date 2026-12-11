@@ -1,6 +1,11 @@
 import { redirect } from "next/navigation";
 
+import { Select } from "@/components/ui/input";
 import { auth, signIn } from "@/lib/auth";
+import { ROLE_LABELS, SCOPE_SHORT } from "@/lib/role-labels";
+import { listDevUsers } from "@/lib/services/dev-sign-in";
+
+import { devSignIn } from "./dev-actions";
 
 /**
  * Landing page (FR-01).
@@ -39,6 +44,8 @@ export default async function SignInPage({
   if (session?.user) redirect("/");
 
   const { error, callbackUrl } = await searchParams;
+  // Empty unless `next dev` AND DEV_SIGN_IN=true (src/lib/dev-sign-in.ts).
+  const devUsers = await listDevUsers();
   const problem = error
     ? (ERROR_MESSAGES[error] ?? {
         title: "Could not sign you in",
@@ -88,6 +95,41 @@ export default async function SignInPage({
             Sign in with Google
           </button>
         </form>
+
+        {devUsers.length > 0 && (
+          <form
+            action={devSignIn}
+            aria-labelledby="dev-sign-in-heading"
+            className="mt-6 rounded-card border border-dashed border-line p-4"
+          >
+            <h2 id="dev-sign-in-heading" className="text-sm font-semibold text-ink">
+              Development sign-in
+            </h2>
+            <p className="mt-1 text-xs text-ink-soft">
+              Local only. Signs in as a synthetic demo account.
+            </p>
+            <label htmlFor="dev-email" className="mt-3 block text-sm font-medium text-ink">
+              Demo account
+            </label>
+            <Select id="dev-email" name="email" className="mt-1" required>
+              {devUsers.map((u) => (
+                <option key={u.email} value={u.email}>
+                  {(u.name ?? u.email) +
+                    " · " +
+                    ROLE_LABELS[u.role] +
+                    " · " +
+                    SCOPE_SHORT[u.genderScope]}
+                </option>
+              ))}
+            </Select>
+            <button
+              type="submit"
+              className="mt-3 flex min-h-12 w-full items-center justify-center rounded-control border border-line bg-surface px-4 text-sm font-medium text-ink transition-colors hover:bg-surface-sunken active:bg-surface-sunken"
+            >
+              Sign in as this account
+            </button>
+          </form>
+        )}
 
         <p className="mt-6 text-center text-xs leading-relaxed text-ink-faint">
           Access is limited to volunteers added by an admin.
