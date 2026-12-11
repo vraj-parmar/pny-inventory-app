@@ -23,7 +23,7 @@ export default async function ReturnPage({ params }: { params: Promise<{ sid: st
     <div className="mx-auto max-w-2xl px-4 py-6 md:px-6 md:py-8">
       <Link
         href={`/person/${encodeURIComponent(desk.person.sid)}`}
-        className="text-sm font-medium text-brand"
+        className="inline-flex min-h-11 items-center text-sm font-medium text-brand"
       >
         ← Back
       </Link>

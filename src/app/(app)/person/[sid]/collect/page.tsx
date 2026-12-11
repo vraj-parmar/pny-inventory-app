@@ -32,7 +32,7 @@ export default async function CollectPage({ params }: { params: Promise<{ sid: s
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-6 md:px-6 md:py-8">
-      <Link href={`/person/${encodeURIComponent(desk.person.sid)}`} className="text-sm font-medium text-brand">
+      <Link href={`/person/${encodeURIComponent(desk.person.sid)}`} className="inline-flex min-h-11 items-center text-sm font-medium text-brand">
         ← Back
       </Link>
 
