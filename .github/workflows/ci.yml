@@ -20,7 +20,7 @@ jobs:
 
     services:
       postgres:
-        # Same version and credentials as docker-compose.yml. A throwaway
+        # Same version and credentials as docker/compose.yaml. A throwaway
         # container: the password is not a secret.
         image: postgres:17
         env:

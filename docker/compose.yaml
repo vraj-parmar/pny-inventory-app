@@ -11,12 +11,16 @@
 # container's own pg_dump/psql can talk to Neon, which a Homebrew 14 client
 # cannot.
 #
-#   docker compose up -d          start
-#   docker compose down           stop, keeping the data
-#   docker compose down -v        stop and wipe
+#   npm run db:up       start (docker compose -f docker/compose.yaml up -d --wait)
+#   npm run db:down     stop, keeping the data
+#   npm run db:down -- -v   stop and wipe
 #
 # `prisma.config.ts` already falls back from DIRECT_DATABASE_URL to
 # DATABASE_URL, so a plain local Postgres needs no further configuration.
+
+# Pinned, so the project (and its volume) keeps this name although the file
+# lives in docker/ rather than at the repository root.
+name: pny-inventory-app
 
 services:
   db:
@@ -33,9 +37,9 @@ services:
       - "5432:5432"
     volumes:
       - pny-pgdata:/var/lib/postgresql/data
-      - ./docker/initdb:/docker-entrypoint-initdb.d:ro
+      - ./initdb:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      # `docker compose up -d --wait` blocks on this, so a script can start the
+      # `npm run db:up` (compose's --wait) blocks on this, so a script can start the
       # database and immediately migrate without a sleep.
       test: ["CMD-SHELL", "pg_isready -U pny -d pny_dev"]
       interval: 3s

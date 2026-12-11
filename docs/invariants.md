@@ -224,7 +224,7 @@ slightly different to the next reader.
 
 ### Running it
 
-- **The database is local. `docker compose up -d --wait` before anything.**
+- **The database is local. `npm run db:up` before anything.**
   Neon bills compute-hours, not queries, so a test run that woke the branch for
   a 100-second suite kept billing for the whole autosuspend window afterwards,
   and every save against `next dev` re-woke the dev branch. Both now run against

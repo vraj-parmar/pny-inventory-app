@@ -116,7 +116,7 @@ cd pny-inventory-app
 npm ci
 cp .env.example .env
 sed -i.bak "s|^AUTH_SECRET=\"\"|AUTH_SECRET=\"$(openssl rand -base64 32)\"|" .env
-docker compose up -d --wait
+npm run db:up
 npm run db:demo
 npm run dev
 ```
