@@ -130,6 +130,24 @@ npm test          # integration and unit tests (needs the Docker database)
 npm run test:e2e  # end-to-end tests (rebuilds a separate pny_e2e database)
 ```
 
+## Repository layout
+
+```
+.config/    tool configuration that can live outside the root (Prisma)
+.github/    CI: lint, typecheck, tests, build and end-to-end on every push
+docker/     local Postgres 17: compose.yaml and its init script
+docs/       invariants, design, retrospective, and the original specification
+prisma/     schema, migrations, seed scripts and the demo catalogue
+src/        the app: routes (app/), components, and lib/ (services and rules)
+tests/      integration tests (real Postgres) and end-to-end tests (Playwright),
+            with their runners' configs; unit tests sit beside the code in src/
+```
+
+The files left at the root are the ones their tools only read from there:
+`package.json` and its lockfile, the Next.js, TypeScript, PostCSS (Tailwind)
+and ESLint configs, `.gitignore`, and `.env.example`, which is copied to the
+`.env` that Next.js and Prisma load.
+
 ## Stack
 
 Next.js 15 (App Router) · React 19 · TypeScript (strict) · Tailwind CSS 4 ·
