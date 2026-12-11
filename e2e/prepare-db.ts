@@ -55,6 +55,9 @@ async function prepare(): Promise<void> {
   // just two wooden thrones, and several scenario boxes contain one, so
   // without this the third collection of a run is refused for stock, which is
   // the app behaving correctly but not what those tests are about.
+  // README images keep the real demo stock, so no screenshot shows a
+  // fixture's numbers ("of 500 total").
+  if (process.env["README_IMAGES"]) return;
   const db = new Client({ connectionString: E2E_DATABASE_URL });
   await db.connect();
   try {
