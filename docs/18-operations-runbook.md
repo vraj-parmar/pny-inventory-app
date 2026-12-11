@@ -145,20 +145,19 @@ nothing deploys to it:
 
 ### Scheduling the mirror
 
-The 2-hourly sync runs from the **GitHub Actions workflow**
-`.github/workflows/backup.yml`, not from Vercel Cron.
+During the event the sync ran from a GitHub Actions workflow rather than from
+Vercel Cron, and from 2026-08-16 it ran only when triggered by hand (see
+[17](17-backup-and-exports.md)).
 
 > Vercel **Hobby accounts allow only daily crons**, and a sub-daily entry such as
 > `0 */2 * * *` in `vercel.json` does not degrade — it is rejected at build time
 > and blocks **every deployment of the project**. This presented as "the git
 > webhook has stopped firing"; the webhook was firing and the build was being
-> refused. Two hours is still sub-daily, so the workflow stays where it is.
+> refused.
 
-`vercel.json` keeps a daily cron as a backstop in case the workflow is disabled.
-Both paths hit the same endpoint and a sync is a full rewrite, so overlapping
-runs are harmless. Repository secrets `CRON_SECRET` and `BACKUP_CRON_URL` drive
-the workflow. On a Pro plan, delete the workflow and move the `0 */2` schedule
-into `vercel.json`.
+The workflow, `vercel.json` and the repository secrets that drove them were
+removed in December 2026, when the deployment was retired. The endpoint
+`POST /api/cron/backup` remains and can still be called directly.
 
 The dashboard calls the backup "behind" once the last successful run is more than
 **5 hours** old — two missed runs plus a margin, because GitHub schedules on a
@@ -281,12 +280,8 @@ failure this is designed to make impossible.
 
 1. Check the service account still has editor access to the Sheet.
 2. Check `GOOGLE_SERVICE_ACCOUNT_JSON` and `BACKUP_SHEET_ID`.
-3. Trigger it manually — Actions → "Backup mirror" → Run workflow, or
+3. Trigger it manually from the dashboard button, or with
    `curl -X POST -H "Authorization: Bearer $CRON_SECRET" <url>/api/cron/backup`.
-4. Check the GitHub Actions schedule has not been disabled. GitHub turns
-   scheduled workflows off after 60 days without repository activity, and runs
-   are best-effort and can be late under load — which is why the Sheet states
-   its own sync time rather than letting anyone infer freshness.
 4. If it stays broken, take an on-demand export at least hourly until it is fixed.
    The database is still safe; what is lost is the ability to keep serving if the app
    goes down.

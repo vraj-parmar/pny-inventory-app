@@ -227,3 +227,8 @@ telemetry ([13](13-audit-and-privacy.md)). Log SIDs and entity ids.
 - The audit table's grants (`INSERT`, `SELECT`, no `UPDATE`/`DELETE`) are applied by
   migration and verified after each deploy.
 - Point-in-time recovery is enabled before go-live, not after.
+
+> **Status, December 2026.** The event is over and the Vercel and Neon
+> deployment has been retired, along with `vercel.json`, `.vercelignore` and the
+> backup workflow. The app now runs locally only, against Postgres 17 in
+> Docker. This section records how it was deployed during the event.

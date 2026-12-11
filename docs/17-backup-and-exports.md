@@ -30,7 +30,7 @@ standing at a desk with a queue. Two mechanisms, addressing different failures:
 
 A one-way sync, **app → Sheet**, run **on demand** from a button.
 
-A Vercel cron job calls `POST /api/cron/backup`, authenticated by `CRON_SECRET`,
+The refresh calls `POST /api/cron/backup`, authenticated by `CRON_SECRET`,
 which rewrites each tab from current data via a Google service account. Each run
 writes a `BACKUP_SYNCED` audit row, and the dashboard shows the last successful sync
 time — a backup nobody can see the freshness of is a backup nobody trusts.
@@ -52,9 +52,9 @@ outright that nothing refreshes it on its own. Press it when the tent opens,
 after any busy period, and before closing.
 
 `POST /api/cron/backup` still exists, authenticated by `CRON_SECRET`, so the
-mirror can be fired when the app itself is the suspect. The GitHub workflow
-`.github/workflows/backup.yml` keeps a `workflow_dispatch` trigger for the same
-reason. Neither runs on a timer. Restoring a schedule is one `schedule:` block.
+mirror can be fired when the app itself is the suspect. It does not run on a
+timer. During the event a manually triggered GitHub workflow could fire it for
+the same reason; that workflow was removed in December 2026 with the deployment.
 
 ### Tabs
 
