@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Card, Notice } from "@/components/ui/card";
 import type { HeldGroup, HeldLine, PersonDesk } from "@/lib/services/desk";
 import type { ShelvingList } from "@/lib/services/returns";
+import { formatDay } from "@/lib/dates";
 
 /**
  * Taking things back.
@@ -254,7 +255,7 @@ function ReturnBox({
           <p className="mt-0.5 text-sm text-ink-soft">
             {group.lines.length} item{group.lines.length === 1 ? "" : "s"} · {owed} unit
             {owed === 1 ? "" : "s"} still owed
-            {group.dueDate ? ` · due ${group.dueDate}` : ""}
+            {group.dueDate ? ` · due ${formatDay(group.dueDate)}` : ""}
           </p>
           {partial && (
             <p className="mt-1 text-sm font-medium text-brand">

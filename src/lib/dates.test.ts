@@ -5,6 +5,7 @@ import {
   daysBetween,
   describeDueDate,
   endOfDayInParis,
+  formatDay,
   fromDbDate,
   isValidIsoDate,
   startOfDayInParis,
@@ -147,5 +148,26 @@ describe("startOfDayInParis and endOfDayInParis", () => {
     expect(startOfDayInParis("2026-09-05").toISOString()).not.toBe(
       toDbDate("2026-09-05").toISOString(),
     );
+  });
+});
+
+describe("formatDay", () => {
+  it("shows a day the British way", () => {
+    expect(formatDay("2026-09-02")).toBe("Wed 2 Sept");
+    expect(formatDay("2026-12-11")).toBe("Fri 11 Dec");
+  });
+
+  it("never moves the day, whatever the machine's time zone", () => {
+    // A day, not a moment: the 1st must stay the 1st even where it is still
+    // the 31st of the month before.
+    const original = process.env.TZ;
+    try {
+      for (const zone of ["America/New_York", "Pacific/Kiritimati", "Europe/Paris"]) {
+        process.env.TZ = zone;
+        expect(formatDay("2027-01-01")).toBe("Fri 1 Jan");
+      }
+    } finally {
+      process.env.TZ = original;
+    }
   });
 });

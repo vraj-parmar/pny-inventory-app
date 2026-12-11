@@ -5,6 +5,7 @@ import { hasCapability } from "@/lib/capabilities";
 import { requireUser } from "@/lib/service";
 import { EmptyState } from "@/components/states";
 import { getStillOwed, type OwedRow } from "@/lib/services/owed";
+import { formatDay } from "@/lib/dates";
 
 /**
  * Who still owes what.
@@ -53,7 +54,7 @@ export default async function OwedPage({
         <p className="mt-1 text-sm text-ink-soft">
           {nothing
             ? "Nothing is out."
-            : `${owed.totalUnits} unit${owed.totalUnits === 1 ? "" : "s"} out · today is ${owed.today}`}
+            : `${owed.totalUnits} unit${owed.totalUnits === 1 ? "" : "s"} out · today is ${formatDay(owed.today)}`}
         </p>
       </header>
 
@@ -180,7 +181,7 @@ function Section({
                 </p>
                 <p className="text-sm text-ink-soft">
                   {row.eventName ? `${row.eventName} · ` : ""}
-                  {row.lines.length} item{row.lines.length === 1 ? "" : "s"} · due {row.dueDate}
+                  {row.lines.length} item{row.lines.length === 1 ? "" : "s"} · due {formatDay(row.dueDate)}
                   {row.daysOverdue > 0 &&
                     ` · ${row.daysOverdue} day${row.daysOverdue === 1 ? "" : "s"} late`}
                 </p>

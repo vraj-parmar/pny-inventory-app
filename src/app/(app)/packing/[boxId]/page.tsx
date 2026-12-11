@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 
 import { PackBox } from "@/components/packing/pack-box";
 import { getBoxToPack } from "@/lib/services/packing";
+import { formatDay } from "@/lib/dates";
 
 /**
  * One box, open for counting.
@@ -38,7 +39,7 @@ export default async function PackBoxPage({
           {box.leadName} · SID {box.leadSid}
         </p>
         <p className="text-sm text-ink-faint">
-          {box.eventName} · {box.eventDate}
+          {box.eventName} · {formatDay(box.eventDate)}
         </p>
       </header>
 
