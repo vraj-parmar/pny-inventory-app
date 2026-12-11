@@ -5,8 +5,8 @@ web app that volunteers used in an outdoor tent to check props and costumes
 out and back in for **around 1,000 people a day** across the two main event
 days, Procession Day and Parade Day (September 2026). Many of those
 collected for friends and family too, so more people than that wore what the
-desk handed out. Built in four weeks to replace a spreadsheet-backed v1 whose bugs shaped every design decision
-below.
+desk handed out. Built in four weeks to replace a spreadsheet-backed v1
+whose bugs shaped every design decision below.
 
 ![CI](https://github.com/vraj-parmar/pny-inventory-app/actions/workflows/ci.yml/badge.svg)
 
@@ -96,17 +96,15 @@ volunteer onto a "resume" screen.
 - **CI** on every push: lint, typecheck, the test suite and a production
   build, plus the end-to-end suite, each with its own Postgres service.
 
-## A re-skin, on its own branch
+## A re-skin, kept private
 
 The app has also been re-skinned in the shared design system of the
-organisation's other apps (a private package): its frame, navigation and
-tokens, with the desk's own rules kept, such as 44 px tap targets, a light,
-high-contrast palette for daylight, and stronger contrast than the shared
-defaults. It lives on a private branch, because a private package
-would stop anyone outside the organisation from installing this one; `main`
-stays runnable by anyone.
-
-<img src="docs/screenshots/reskin-before-after.png" width="760" alt="The still-owed list before and after the re-skin, side by side">
+organisation's other apps: their frame, navigation and tokens, with the
+desk's own rules kept, such as 44 px tap targets, a light, high-contrast
+palette for daylight, and stronger contrast than the shared defaults. That
+version depends on a private package that only the organisation can
+install, so it lives in a private repository; this public version keeps the
+original look and stays runnable by anyone.
 
 ## Run it locally (about five minutes)
 
@@ -144,3 +142,8 @@ locally only.
 - [docs/invariants.md](docs/invariants.md): the rules, and the bug behind each
 - [docs/README.md](docs/README.md): the specification, and what was actually built
 - [docs/retrospective.md](docs/retrospective.md): what worked, what broke, what I'd change
+
+## Licence
+
+All rights reserved. The code is published so it can be read and reviewed;
+it is not licensed for reuse.
