@@ -57,7 +57,7 @@ export default function AppError({
               window.location.href = "/";
             }}
           >
-            Back to the dashboard
+            Back to the desk
           </Button>
         </div>
       </Card>

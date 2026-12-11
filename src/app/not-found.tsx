@@ -27,7 +27,7 @@ export default function NotFound() {
         The link may be wrong, or whatever it pointed at may have been removed.
       </p>
       <Link href="/" className={`${buttonVariants()} mt-6`}>
-        Back to the dashboard
+        Back to the desk
       </Link>
     </div>
   );
