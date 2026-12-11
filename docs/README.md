@@ -87,7 +87,7 @@ If you read nothing else before touching code:
 - Each flow document ends with **"What must not happen"** — the invariants for that
   flow. Treat them as a review checklist.
 - Design decisions cite the v1 failure they respond to. That history is in
-  `../v1-app/docs/invariants.md` and is worth reading once.
+  v1's project notes (`../v1-app`, not published) and is worth reading once.
 
 ## Keeping these current
 

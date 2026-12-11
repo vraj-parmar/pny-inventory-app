@@ -166,7 +166,7 @@ Run before implementation is called done.
 |---|---|
 | **Traceability** | Every FR in [02](02-requirements.md) appears in at least one flow doc; every flow doc cites requirements. No orphans either way |
 | **Worked examples** | S1–S16 produce the numbers in [04](04-quantity-semantics.md) |
-| **v1 regression sweep** | Every entry in `../v1-app/docs/invariants.md`'s operational notes is either structurally prevented or accepted with a reason below |
+| **v1 regression sweep** | Every entry in v1's operational notes is either structurally prevented or accepted with a reason below |
 | **Permission matrix** | Every operation in [15](15-api-operations.md) has a capability in [12](12-access-control.md). No blank cells |
 | **Privacy sweep** | No screen or payload exposes a phone number outside the audited reveal; the Sheet mirror contains none |
 

@@ -73,7 +73,7 @@ A working v1 runs the event today: `../v1-app`, a React SPA on Cloudflare backed
 a Google Sheet and Apps Script. It stays live until this replaces it. Nothing is
 migrated programmatically — the directory and catalogue are supplied as import files.
 
-v1's `docs/invariants.md` documents a series of correctness bugs caused by using a spreadsheet
+v1's project notes document a series of correctness bugs caused by using a spreadsheet
 as a database. **Making those bug classes structurally impossible is this project's
 main engineering goal**, and most design decisions here cite the specific v1 failure
 they answer. See the decision log in

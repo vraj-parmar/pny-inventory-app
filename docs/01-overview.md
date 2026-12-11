@@ -97,7 +97,7 @@ needed, proceed as normal. See [10-flow-pny-groups.md](10-flow-pny-groups.md).
 A working v1 exists at `../v1-app` — a React SPA on Cloudflare reading and writing
 a Google Sheet through Apps Script. It runs the event today.
 
-Its `docs/invariants.md` documents a series of hard-won correctness bugs caused by using a
+Its project notes document a series of hard-won correctness bugs caused by using a
 spreadsheet as a database. **v2's primary engineering goal is to make those bug
 classes structurally impossible**, not to avoid them by care:
 
